@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room Planner</title>
+<meta name="claude:search" content="A 3D room planner for DIY projects and home staging. Load several LiDAR room scans as GLB files, stitch them together by tapping matching points, place lamps, adjust warmth and daylight, and check whether project ideas fit the space, your tools and your 3D printer.">
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#222;--mute:#6b665f;--line:#ddd7ce;--acc:#b4532a}
+@media (prefers-color-scheme:dark){:root{--bg:#181715;--card:#242220;--ink:#eee9e2;--mute:#a8a199;--line:#3a3733;--acc:#e8875a}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;display:flex;flex-wrap:wrap;height:100vh;height:100dvh}
+#view{flex:1 1 60%;min-width:300px;min-height:55vh;position:relative;touch-action:none}
+#view canvas{display:block}
+#side{flex:1 1 300px;max-width:100%;height:100%;overflow:auto;padding:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+h2{font-size:15px;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.on{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.4;cursor:default}
+label{display:block;color:var(--mute);margin:6px 0 2px}
+input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.num{width:86px}
+.item{border-top:1px solid var(--line);padding:8px 0}
+small,.mute{color:var(--mute)}
+#status{position:absolute;left:10px;top:10px;right:10px;pointer-events:none;font-size:13px}
+#status span{background:var(--card);border-radius:8px;padding:5px 9px;display:inline-block}
+</style>
+</head>
+<body>
+<div id="view"><div id="status"><span id="msg">Sample room. Add your scans to replace it.</span></div></div>
+<div id="side">
+<style>
+.scan{border-top:1px solid var(--line);padding:8px 0;cursor:pointer}
+.scan.cur{box-shadow:inset 3px 0 0 var(--acc);padding-left:8px}
+.scan input{flex:1;min-width:110px}
+#alignBox{border:2px solid var(--acc);border-radius:10px;padding:10px;margin-top:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+.pad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;margin:6px 0}
+.pad button{padding:8px 0}
+</style>
+<section><h2>Scans</h2>
+<div class="row"><input type="file" id="file" accept=".glb" multiple></div>
+<small>GLB exports from your scanning app. Add several at once. They stay on this device.</small>
+<div id="scanList"></div>
+<div id="alignBox" hidden></div>
+<div id="nudge" hidden>
+<label>Fine-tune <b id="nudgeName"></b> (moves relative to your view)</label>
+<div class="row" style="align-items:flex-start;gap:12px">
+<div class="pad">
+<button data-r="1" title="Rotate left">⟲</button><button data-m="0,1" title="Away">↑</button><button data-r="-1" title="Rotate right">⟳</button>
+<button data-m="-1,0" title="Left">←</button><button data-m="0,-1" title="Toward you">↓</button><button data-m="1,0" title="Right">→</button>
+<button data-y="1" title="Raise">Up</button><button data-y="-1" title="Lower">Down</button>
+</div>
+<div><label style="margin-top:0">Step</label><select id="stepSel"><option value="0.01,0.5">1 cm · 0.5°</option><option value="0.05,2" selected>5 cm · 2°</option><option value="0.2,10">20 cm · 10°</option></select></div>
+</div>
+</div>
+<label>Cutaway height (hide ceiling)</label><input type="range" id="cut" min="0.5" max="4" step="0.05" value="4">
+</section>
+<section><h2>Lighting</h2>
+<label>Time of day: <span id="timeOut"></span></label><input type="range" id="time" min="0" max="24" step="0.25" value="15">
+<label>Sun direction</label><input type="range" id="dir" min="0" max="360" value="40">
+<div class="row" style="margin-top:8px"><button id="addLamp">+ Add lamp</button><button id="delLamp">Remove</button><select id="lampSel"></select></div>
+<small>Tap a surface to move the selected lamp there.</small>
+<label>Brightness</label><input type="range" id="power" min="0" max="20" step="0.5">
+<label>Warmth: <span id="kOut"></span></label><input type="range" id="kelvin" min="2200" max="6500" step="100">
+<label>Saved lighting scenes</label>
+<div class="row"><button id="saveScene">Save this look</button></div>
+<div class="row" id="scenes" style="margin-top:6px"></div>
+</section>
+<section><h2>Projects</h2>
+<div class="row"><input id="pName" placeholder="Idea name" style="flex:1"></div>
+<div class="row" style="margin-top:6px"><input class="num" id="pW" type="number" placeholder="W cm"><input class="num" id="pD" type="number" placeholder="D cm"><input class="num" id="pH" type="number" placeholder="H cm"></div>
+<div class="row" style="margin-top:6px"><input id="pTools" placeholder="Tools needed, comma separated" style="flex:1"><button id="addP">Add</button></div>
+<div id="projects"></div>
+</section>
+<section><h2>Your tools</h2>
+<input id="myTools" style="width:100%" placeholder="drill, saw, sander, 3d printer">
+<label>Printer build size, cm (W, D, H)</label>
+<div class="row"><input class="num" id="bW" type="number"><input class="num" id="bD" type="number"><input class="num" id="bH" type="number"></div>
+</section>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+// load textures through <img>, which the page's security rules allow
+window.createImageBitmap = undefined;
+
+const $=id=>document.getElementById(id), view=$('view'), msg=t=>$('msg').textContent=t;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('rp-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('rp-'+k,JSON.stringify(v))}catch{}}};
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+
+// ---------- scene ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(50,1,.05,300);
+camera.position.set(4.5,4,5);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,.8,0);
+const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),4); renderer.clippingPlanes=[clip];
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(view);
+
+const hemi=new THREE.HemisphereLight(0xcfe0ff,0x6b5a48,.5), sun=new THREE.DirectionalLight(0xffffff,2);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-.001; sun.shadow.normalBias=.03;
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,far:60});
+scene.add(hemi,sun,sun.target);
+
+// ---------- sample room ----------
+function box(w,h,d,x,y,z,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.85}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m}
+const sampleRoom=new THREE.Group();scene.add(sampleRoom);
+sampleRoom.add(
+ box(4.2,.1,3.6,0,-.05,0,0xa9845c),box(4.2,2.5,.1,0,1.25,-1.85,0xe8e2d8),box(.1,2.5,3.6,-2.15,1.25,0,0xd9d2c6),
+ box(2,.4,.85,-.6,.2,-1.3,0x5f7a6b),box(2,.45,.2,-.6,.6,-1.62,0x5f7a6b),box(1,.05,.55,-.6,.4,-.2,0x7a5638),
+ box(.9,.05,.5,1.5,.75,-1.5,0x7a5638),box(.05,.75,.45,1.1,.37,-1.5,0x333333),box(.05,.75,.45,1.9,.37,-1.5,0x333333));
+
+// ---------- scan storage (IndexedDB) ----------
+const idb=(()=>{let p;
+ const open=()=>p??=new Promise((res,rej)=>{try{const r=indexedDB.open('room-planner',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+ const run=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('s',mode);const q=fn(t.objectStore('s'));t.oncomplete=()=>res(q.result);t.onerror=()=>rej(t.error)})};
+ return{get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k))}})();
+
+// ---------- scans ----------
+// Each scan: outer group (alignment: x,y,z + yaw) > inner group (centres the scan, floor at 0) > model (tilt fix)
+const scansGroup=new THREE.Group();scene.add(scansGroup);
+let scans=[],cur=-1,align=null;
+const saveMeta=()=>store.set('scans',scans.map(({id,name,visible,x,y,z,yaw,tilt})=>({id,name,visible,x,y,z,yaw,tilt})));
+const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+const parse=buf=>new Promise((res,rej)=>loader.parse(buf,'',g=>res(g.scene),rej));
+const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+
+function applyT(s){s.outer.position.set(s.x,s.y,s.z);s.outer.rotation.set(0,s.yaw,0);s.outer.updateMatrixWorld(true)}
+function fitScan(s){
+ s.model.rotation.set(s.tilt*Math.PI/2,0,0);s.inner.position.set(0,0,0);
+ s.outer.position.set(0,0,0);s.outer.rotation.set(0,0,0);s.outer.updateMatrixWorld(true);
+ const b=new THREE.Box3().setFromObject(s.model),c=b.getCenter(new THREE.Vector3());
+ s.size=b.getSize(new THREE.Vector3());s.inner.position.set(-c.x,-b.min.y,-c.z);applyT(s)}
+async function addScan(buf,d,isNew){
+ const model=await parse(buf);
+ model.traverse(o=>{if(!o.isMesh)return;
+  if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
+  const a=o.material;
+  o.material=new THREE.MeshStandardMaterial({map:a.map,color:a.color,vertexColors:a.vertexColors,roughness:.9,side:THREE.DoubleSide});
+  o.castShadow=o.receiveShadow=true});
+ const outer=new THREE.Group(),inner=new THREE.Group();inner.add(model);outer.add(inner);
+ const s={id:d.id||newId(),name:d.name||`Scan ${scans.length+1}`,visible:d.visible??true,x:0,y:0,z:0,yaw:d.yaw||0,tilt:d.tilt||0,outer,inner,model};
+ fitScan(s);
+ if(d.x===undefined&&scans.some(o=>o.visible)){ // place new scans beside the others so they're easy to see
+  const b=new THREE.Box3();scans.forEach(o=>o.visible&&b.expandByObject(o.outer,true));
+  s.x=b.max.x+s.size.x/2+.5;s.z=(b.min.z+b.max.z)/2}
+ else if(d.x!==undefined)Object.assign(s,{x:d.x,y:d.y,z:d.z});
+ applyT(s);scansGroup.add(outer);scans.push(s);
+ if(isNew)await idb.put('scan:'+s.id,buf);
+ return s}
+function removeScan(s){scansGroup.remove(s.outer);s.outer.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose?.()});
+ scans.splice(scans.indexOf(s),1);cur=Math.min(cur,scans.length-1);idb.del('scan:'+s.id).catch(()=>{});saveMeta()}
+
+function updateVisibility(){
+ scans.forEach(s=>{let v=s.visible;
+  if(align){if(align.step===0)v=s===align.scan;else if(align.step===1)v=s!==align.scan&&s.visible;else v=s.visible||s===align.scan}
+  s.outer.visible=v});
+ sampleRoom.visible=!scans.length;markA.visible=!align||align.step!==1}
+function summary(){const vis=scans.filter(s=>s.visible);
+ if(!scans.length)return msg('Sample room. Add your scans to replace it.');
+ const b=new THREE.Box3();vis.forEach(s=>b.expandByObject(s.outer,true));const z=b.getSize(new THREE.Vector3());
+ msg(vis.length?`${vis.length} of ${scans.length} scans shown: about ${z.x.toFixed(1)} × ${z.z.toFixed(1)} m`:'All scans hidden')}
+function frame(){const vis=scans.filter(s=>s.outer.visible);if(!vis.length)return;
+ const b=new THREE.Box3();vis.forEach(s=>b.expandByObject(s.outer));const c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()/2;
+ const dir=camera.position.clone().sub(controls.target).normalize();controls.target.set(c.x,Math.min(c.y,1),c.z);
+ camera.position.copy(controls.target).addScaledVector(dir,Math.max(2,r*1.8))}
+
+// ---------- scan list UI ----------
+function drawScans(){const list=$('scanList');list.innerHTML='';
+ scans.forEach((s,i)=>{
+  const name=el('input',{value:s.name,onchange:e=>{s.name=e.target.value||`Scan ${i+1}`;saveMeta();drawAlign()}});
+  const show=el('button',{textContent:s.visible?'Hide':'Show',onclick:()=>{s.visible=!s.visible;updateVisibility();saveMeta();summary();drawScans()}});
+  const al=el('button',{textContent:'Align',title:'Line this scan up with the others',disabled:scans.length<2||!!align,onclick:()=>startAlign(s)});
+  const up=el('button',{textContent:'Upright ↻',title:'Use if this scan loaded on its side',onclick:()=>{s.tilt=(s.tilt+1)%4;fitScan(s);saveMeta();summary()}});
+  let armed=false;const del=el('button',{textContent:'Delete',onclick:()=>{if(!armed){armed=true;del.textContent='Sure?';del.className='on';setTimeout(()=>{armed=false;del.textContent='Delete';del.className=''},3000);return}
+   if(align?.scan===s)endAlign();removeScan(s);updateVisibility();summary();drawScans()}});
+  const row=el('div',{className:'scan'+(i===cur?' cur':'')},el('div',{className:'row'},name),el('div',{className:'row',style:'margin-top:6px'},show,al,up,del));
+  row.onclick=e=>{if(e.target.tagName==='BUTTON')return;if(cur!==i){cur=i;drawScans()}};
+  list.append(row)});
+ const s=scans[cur];$('nudge').hidden=!s;if(s)$('nudgeName').textContent=s.name;
+ if(!scans.length)list.append(el('small',{className:'mute',textContent:' No scans yet, so you see the sample room.'}))}
+
+$('file').onchange=async e=>{const files=[...e.target.files];e.target.value='';
+ for(const [i,f] of files.entries()){msg(`Loading ${f.name} (${i+1} of ${files.length})…`);
+  try{const s=await addScan(await f.arrayBuffer(),{name:f.name.replace(/\.glb$/i,'')},true);cur=scans.indexOf(s)}
+  catch(err){msg(`Could not read ${f.name}. Export it as GLB.`);console.error(err);continue}}
+ saveMeta();updateVisibility();drawScans();frame();summary();
+ if(scans.length>1)msg(`${scans.length} scans loaded side by side. Tap Align on a scan to stitch it to the others.`)};
+$('cut').oninput=e=>clip.constant=+e.target.value;
+
+// fine-tune pad: moves relative to the camera so "up arrow" always means "away from me"
+document.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>{const s=scans[cur];if(!s)return;
+ const [st,deg]=$('stepSel').value.split(',').map(Number);
+ if(b.dataset.r)s.yaw+=+b.dataset.r*deg*Math.PI/180;
+ else if(b.dataset.y)s.y+=+b.dataset.y*st;
+ else{const [dx,dz]=b.dataset.m.split(',').map(Number),f=new THREE.Vector3();camera.getWorldDirection(f);f.y=0;f.normalize();
+  s.x+=(-f.z*dx+f.x*dz)*st;s.z+=(f.x*dx+f.z*dz)*st}
+ applyT(s);saveMeta()});
+
+// ---------- 3-point alignment ----------
+const COLORS=['#e5484d','#30a46c','#3e63dd'];
+const markA=new THREE.Group(),markB=new THREE.Group();scene.add(markA,markB);
+function marker(p,i){const m=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),new THREE.MeshBasicMaterial({color:COLORS[i],depthTest:false}));
+ m.renderOrder=10;m.position.copy(p);m.add(new THREE.Mesh(new THREE.RingGeometry(.06,.08,24),new THREE.MeshBasicMaterial({color:COLORS[i],depthTest:false,side:THREE.DoubleSide})));
+ m.children[0].renderOrder=10;m.children[0].lookAt(camera.position.clone().sub(p));return m}
+const clearMarks=()=>[markA,markB].forEach(g=>{g.children.forEach(m=>m.traverse(o=>{o.geometry?.dispose();o.material?.dispose()}));g.clear()});
+function startAlign(s){align={scan:s,step:0,a:[],b:[]};cur=scans.indexOf(s);clearMarks();updateVisibility();frame();drawScans();drawAlign()}
+function endAlign(){align=null;clearMarks();updateVisibility();drawScans();drawAlign();summary()}
+function solve(){
+ const {a,b,scan:s}=align,mean=p=>p.reduce((m,v)=>m.add(v),new THREE.Vector3()).divideScalar(p.length);
+ const ca=mean(a),cb=mean(b);let num=0,den=0;
+ a.forEach((p,i)=>{const ax=p.x-ca.x,az=p.z-ca.z,bx=b[i].x-cb.x,bz=b[i].z-cb.z;num+=ax*bz-az*bx;den+=ax*bx+az*bz});
+ // Scans from LiDAR are already level, so only a turn around the vertical axis plus a move is needed.
+ const turn=-Math.atan2(num,den),R=new THREE.Matrix4().makeRotationY(turn);
+ align.prev={x:s.x,y:s.y,z:s.z,yaw:s.yaw};
+ const p=new THREE.Vector3(s.x,s.y,s.z).sub(ca).applyMatrix4(R).add(cb);
+ Object.assign(s,{x:p.x,y:p.y,z:p.z,yaw:s.yaw+turn});applyT(s);
+ let e=0;a.forEach((q,i)=>{const w=q.clone().sub(ca).applyMatrix4(R).add(cb);markA.children[i].position.copy(w);e+=w.distanceToSquared(b[i])});
+ align.err=Math.sqrt(e/a.length)*100;align.step=2;saveMeta();updateVisibility();frame()}
+function alignPick(point){const list=align.step===0?align.a:align.b,g=align.step===0?markA:markB;
+ if(list.length>=3)return;list.push(point.clone());g.add(marker(point,list.length-1));
+ if(list.length===3){if(align.step===0){align.step=1;frame()}else solve()}
+ updateVisibility();drawAlign()}
+function drawAlign(){const box=$('alignBox');box.hidden=!align;if(!align)return;box.innerHTML='';
+ const s=align.scan,dots=n=>COLORS.map((c,i)=>`<span class="dot" style="background:${c};opacity:${i<n?1:.25}"></span>`).join('');
+ const btn=(t,f,cls='')=>el('button',{textContent:t,onclick:f,className:cls});
+ const h=el('div');box.append(h);
+ if(align.step<2){const list=align.step===0?align.a:align.b,g=align.step===0?markA:markB;
+  h.innerHTML=align.step===0
+   ?`<b>Step 1 of 2.</b> On <b></b>, tap 3 spots you can also see in another scan: door corners, outlets, window edges. Spread them out.`
+   :`<b>Step 2 of 2.</b> Now tap the <b>same 3 spots in the same order</b> on the other scans.`;
+  if(align.step===0)h.querySelector('b:nth-of-type(2)').textContent=s.name;
+  box.append(el('div',{style:'margin:8px 0',innerHTML:dots(list.length)+` <span class="mute">${list.length} of 3</span>`}),
+   el('div',{className:'row'},btn('Undo point',()=>{if(list.length){list.pop();const m=g.children.at(-1);g.remove(m)}else if(align.step===1){align.step=0;align.a.pop();markA.remove(markA.children.at(-1));updateVisibility()}drawAlign()}),btn('Cancel',endAlign)))}
+ else{const e=align.err,good=e<3,ok=e<8;
+  h.innerHTML=`<b>Aligned.</b> The spots you picked now line up within <b>${e.toFixed(1)} cm</b>. `+(good?'That\'s a tight fit.':ok?'Close. Use the fine-tune arrows below to tidy it.':'That\'s a loose fit. A spot may have been tapped out of order. Try again with spots further apart.');
+  box.append(el('div',{className:'row',style:'margin-top:8px'},btn('Keep',endAlign,'on'),btn('Undo',()=>{Object.assign(align.scan,align.prev);applyT(align.scan);saveMeta();endAlign()}),btn('Try again',()=>{const s=align.scan;Object.assign(s,align.prev);applyT(s);saveMeta();startAlign(s)})))}}
+
+// ---------- lighting ----------
+function kColor(k){const t=k/100;const c=v=>Math.min(255,Math.max(0,v))/255;
+ return new THREE.Color().setRGB(1,c(99.47*Math.log(t)-161.12),t>=66?1:t<=19?0:c(138.52*Math.log(t-10)-305.04),THREE.SRGBColorSpace)}
+let lamps=[],sel=0;
+const persist=()=>store.set('look',look());
+const look=()=>({time:+$('time').value,dir:+$('dir').value,lamps:lamps.map(l=>({p:l.light.position.toArray(),power:l.power,k:l.k}))});
+function addLamp(d={p:[controls.target.x+.6,1.6,controls.target.z],power:5,k:2700}){
+ const light=new THREE.PointLight(0xffffff,1,0,2);light.position.fromArray(d.p);
+ if(lamps.length<3){light.castShadow=true;light.shadow.bias=-.003;light.shadow.normalBias=.03}
+ light.add(new THREE.Mesh(new THREE.SphereGeometry(.07,16,12),new THREE.MeshBasicMaterial()));
+ scene.add(light);const l={light,power:d.power,k:d.k};lamps.push(l);apply(l);sel=lamps.length-1;refresh()}
+function apply(l){l.light.color=kColor(l.k);l.light.intensity=l.power;l.light.children[0].material.color=l.light.color}
+function refresh(){$('lampSel').innerHTML=lamps.map((_,i)=>`<option value="${i}">Lamp ${i+1}</option>`).join('');
+ const l=lamps[sel];if(l){$('lampSel').value=sel;$('power').value=l.power;$('kelvin').value=l.k;$('kOut').textContent=l.k+' K'}else $('kOut').textContent=''}
+function daylight(){const t=+$('time').value,a=(t-6)/12*Math.PI,h=Math.max(0,Math.sin(a)),d=+$('dir').value*Math.PI/180;
+ sun.target.position.copy(controls.target);sun.position.set(controls.target.x+Math.cos(d)*8,1+h*9,controls.target.z+Math.sin(d)*8);
+ sun.intensity=h*2.5;sun.color=kColor(2500+h*3500);
+ hemi.intensity=.08+h*.6;scene.background=new THREE.Color(0x14151c).lerp(new THREE.Color(0xc9d9e8),h);
+ $('timeOut').textContent=`${Math.floor(t)%24}:${String((t%1)*60).padStart(2,'0')}`}
+function setLook(s){$('time').value=s.time;$('dir').value=s.dir;daylight();lamps.forEach(l=>scene.remove(l.light));lamps=[];s.lamps.forEach(addLamp);sel=0;refresh();persist()}
+$('time').oninput=$('dir').oninput=()=>{daylight();persist()};
+$('addLamp').onclick=()=>{addLamp();persist()};
+$('delLamp').onclick=()=>{const l=lamps.splice(sel,1)[0];if(l)scene.remove(l.light);sel=0;refresh();persist()};
+$('lampSel').onchange=e=>{sel=+e.target.value;refresh()};
+$('power').oninput=e=>{const l=lamps[sel];if(l){l.power=+e.target.value;apply(l);persist()}};
+$('kelvin').oninput=e=>{const l=lamps[sel];if(l){l.k=+e.target.value;apply(l);refresh();persist()}};
+
+let scenes=store.get('scenes',[]);
+function drawScenes(){$('scenes').innerHTML='';scenes.forEach((s,i)=>$('scenes').append(el('button',{textContent:'Look '+(i+1),onclick:()=>setLook(s)})));
+ if(scenes.length)$('scenes').append(el('button',{textContent:'Delete last',onclick:()=>{scenes.pop();store.set('scenes',scenes);drawScenes()}}))}
+$('saveScene').onclick=()=>{scenes.push(look());store.set('scenes',scenes);drawScenes()};
+
+// ---------- taps ----------
+let down;const ray=new THREE.Raycaster(),ghost=new THREE.Group();scene.add(ghost);let placing=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const r=renderer.domElement.getBoundingClientRect();
+ ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},camera);
+ const targets=scans.length?scans.filter(s=>s.outer.visible).map(s=>s.outer):[sampleRoom];
+ const hit=ray.intersectObjects(targets,true).find(h=>h.point.y<=clip.constant);if(!hit)return;
+ handleHit(hit.point,hit)});
+function handleHit(point,hit){
+ if(align&&align.step<2)return alignPick(point);
+ if(placing!==null){const p=projects[placing];p.pos=point.toArray();store.set('projects',projects);showBox(p)}
+ else if(lamps[sel]){const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  if(n.dot(ray.ray.direction)>0)n.negate();lamps[sel].light.position.copy(point).addScaledVector(n,.2);persist()}}
+
+// ---------- projects ----------
+let projects=store.get('projects',[]);
+const list=s=>s.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+function showBox(p){ghost.clear();if(!p||!p.pos)return;const [w,d,h]=[p.w,p.d,p.h].map(v=>v/100);
+ const g=new THREE.BoxGeometry(w,h,d),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xe8875a,transparent:true,opacity:.35,depthWrite:false}));
+ m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xe8875a})));
+ m.position.fromArray(p.pos);m.position.y+=h/2;ghost.add(m)}
+function drawProjects(){const have=list($('myTools').value),bed=['bW','bD','bH'].map(i=>+$(i).value);
+ $('projects').innerHTML='';projects.forEach((p,i)=>{
+  const missing=p.tools.filter(t=>!have.includes(t));
+  const fits=bed.every(Boolean)&&p.h<=bed[2]&&Math.min(p.w,p.d)<=Math.min(bed[0],bed[1])&&Math.max(p.w,p.d)<=Math.max(bed[0],bed[1]);
+  const info=el('div',{className:'mute',textContent:`${p.w} × ${p.d} × ${p.h} cm. `+(missing.length?'Missing: '+missing.join(', ')+'. ':p.tools.length?'You have the tools. ':'')+(bed.every(Boolean)?(fits?'Fits the printer in one piece.':'Too big to print in one piece.'):'')});
+  const place=el('button',{textContent:placing===i?'Tap the room… (done)':'Place in room',className:placing===i?'on':'',onclick:()=>{placing=placing===i?null:i;showBox(placing===null?null:p);drawProjects()}});
+  const del=el('button',{textContent:'Delete',onclick:()=>{projects.splice(i,1);placing=null;ghost.clear();store.set('projects',projects);drawProjects()}});
+  $('projects').append(el('div',{className:'item'},el('b',{textContent:p.name}),info,el('div',{className:'row'},place,del)))})}
+$('addP').onclick=()=>{const [w,d,h]=['pW','pD','pH'].map(i=>+$(i).value);
+ if(!$('pName').value||!(w>0&&d>0&&h>0)){msg('A project needs a name and all three sizes.');return}
+ projects.push({name:$('pName').value,w,d,h,tools:list($('pTools').value)});store.set('projects',projects);
+ ['pName','pW','pD','pH','pTools'].forEach(i=>$(i).value='');drawProjects()};
+['myTools','bW','bD','bH'].forEach(i=>{$(i).value=store.get(i,'');$(i).oninput=()=>{store.set(i,$(i).value);drawProjects()}});
+
+// ---------- start ----------
+async function boot(){let meta=store.get('scans',null);
+ try{
+  if(!meta){const old=await idb.get('scan'); // move a scan saved by the first version
+   if(old){meta=[{id:'scan-1',name:'Scan 1',visible:true,x:0,y:0,z:0,yaw:0,tilt:0}];await idb.put('scan:scan-1',old);await idb.del('scan');store.set('scans',meta)}}
+  for(const [i,d] of (meta||[]).entries()){msg(`Loading saved scans (${i+1} of ${meta.length})…`);const buf=await idb.get('scan:'+d.id);if(buf)await addScan(buf,d,false)}
+ }catch(e){console.error(e);msg('Could not load saved scans.')}
+ if(scans.length)cur=0;saveMeta();updateVisibility();drawScans();frame();summary();daylight()}
+setLook(store.get('look',{time:15,dir:40,lamps:[{p:[1.5,1.2,-1.4],power:4,k:2700}]}));drawScenes();drawProjects();drawScans();boot();
+controls.addEventListener('end',daylight);
+window.__rp={scans:()=>scans,handleHit,THREE};
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+</script>
+</body>
+</html>

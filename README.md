@@ -1,1 +1,282 @@
-# lighthouse
+# Room Planner
+
+A 3D planning tool for my home. I capture each room with iPad Pro LiDAR, then plan DIY projects, lighting and staging inside an accurate model of the space. It also checks each idea against the space available, the tools I own and my 3D printer.
+
+> Status: a prototype works (single HTML file, three.js). This repo turns it into a real app: a static site (PWA) that can be hosted for free.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # local dev server
+npm test           # unit tests (Vitest)
+npm run build      # static site in dist/
+npm run preview    # serve dist/ locally
+```
+
+The build is plain static files with a relative base path, so `dist/` works on any static host (GitHub Pages, Cloudflare Pages, Netlify) and from any sub-folder. The original prototype ships alongside it at `prototype/`.
+
+### Hosting on GitHub Pages (free)
+
+`.github/workflows/deploy.yml` builds, tests and publishes `dist/` on every push to `main`. One-time setup: in the repo's **Settings → Pages**, set **Source** to **GitHub Actions**. The site then lives at `https://<owner>.github.io/<repo>/`.
+
+---
+
+## Goals
+
+1. **Capture the whole home in 3D**, room by room, from LiDAR scans.
+2. **Plan lighting and staging.** Place lamps, set brightness and warmth, simulate daylight by time of day, and save "looks" to compare.
+3. **Plan DIY projects within real limits.** Each idea has a size, a place in the room, required tools and materials. The app flags what won't fit, what tools I'm missing, and what's too big to 3D print in one piece.
+4. **Hold 500+ ideas** without the app becoming a mess: searchable, taggable and linked to rooms.
+
+### Non-goals (for now)
+- Building my own scanner or photogrammetry pipeline. Use existing scanning apps.
+- Physically accurate light simulation (lux and photometric data). Lighting is for mood and staging.
+- Multi-user collaboration or cloud sync. The app is local-first.
+
+---
+
+## Capture workflow
+
+| Step | Detail |
+|---|---|
+| App | **3d Scanner App** (Laan Labs): free, no account, processes on the device, exports GLB. Skipped Scaniverse (don't trust Niantic) and Polycam (free tier exports GLTF only, cloud-leaning). Voxelio is a newer no-account option to watch. |
+| Mode | **LiDAR** for textured room meshes. **LiDAR Advanced** if detail or range needs tuning (keep detail moderate; very fine settings on big spaces can crash). **RoomPlan** later, for clean walls, doors and windows. Skip Point Cloud, Photos and TrueDepth for rooms. |
+| Scan | Room lights on. Move slowly, sweep up and down, cover corners, floor and the area near the ceiling. |
+| Split big spaces | Full-room scans get huge, so scan in **several overlapping parts** (about 1 m of overlap that includes something distinct, like a doorway or furniture) and stitch them in the app. |
+| Export | **GLB**, uncompressed, in metres. |
+| Accuracy | LiDAR is within a few cm. Tape-measure anything that needs a tight fit and store the measurement as an override. |
+| Lighting caveat | Scan textures keep the lighting at capture time. Virtual lamps add to it; they don't relight it. |
+
+---
+
+## Prototype: what already works
+
+The single-file prototype (`prototype/room-planner.html`) has:
+
+- **Scans:** load several GLBs at once. Each is centred with its floor at y=0 and placed beside the others. Show or hide, rename, delete (two-tap confirm) and an "Upright" fix (90° steps around X) for scans that load on their side. All saved in IndexedDB. The sample room shows when there are no scans.
+- **Stitching scans together:**
+  - **3-point match.** Tap 3 spots on the scan you're moving (only that scan is shown), then the same 3 spots in the same order on the other scans (only those are shown). Markers are colour-coded red, green and blue.
+  - **Solver:** LiDAR scans are already level, so the solver finds only a **turn around the vertical axis plus a move** (2D Procrustes/Kabsch on x and z using the point centroids; height from the centroid difference). That's more robust to slightly-off taps than a full 3D fit.
+  - **Fit report:** after aligning it shows the average mismatch in cm (tight under 3 cm, loose over 8 cm) with Keep, Undo and Try again.
+  - **Fine-tune pad:** moves relative to the camera (↑ always means "away from me"), Up and Down, rotate left and right; steps of 1 cm / 0.5°, 5 cm / 2° or 20 cm / 10°.
+  - The alignment (x, y, z, yaw) is saved per scan, so the original files are never changed.
+  - Tested with synthetic overlapping scans (35° turn plus offset): aligned to about 1 cm.
+- **Cutaway slider:** a clipping plane hides the ceiling and upper walls.
+- **Lighting:**
+  - Sun from time of day (0 to 24 h) and compass direction, with soft shadows and sky colour.
+  - Point-light lamps: add, remove, select, brightness, colour temperature (2200 to 6500 K).
+  - Tap a surface to move the selected lamp (offset along the surface normal).
+  - Save and recall lighting "looks".
+- **Projects:**
+  - Name, W × D × H (cm), tools needed.
+  - "Place in room": tap to drop a translucent box with outlines at the right size.
+  - Missing tools checked against my tool list.
+  - Printer fit check against build volume (W, D, H).
+- **Storage:** localStorage for settings, projects and scan alignment; IndexedDB for scan files (keys `scan:<id>`; the first version's single `scan` key is migrated automatically).
+
+### Prototype limitations to fix
+- Everything is in one file, with no types or tests.
+- Scans aren't grouped into rooms or floors yet; it's one shared space.
+- `window.createImageBitmap = undefined` was a workaround for the artifact sandbox; it isn't needed in a normal app.
+- Meshopt-compressed GLBs load; Draco ones don't (the decoder needs a network fetch the sandbox blocks).
+- Tapping on very large meshes may lag: raycasting is brute force. Use `three-mesh-bvh` in the real app.
+- Stitching is manual only: no automatic refinement (ICP) and no export of the merged model as one GLB.
+- Projects are boxes only. You can't rotate them, use custom shapes or import STL.
+- Lamps are point lights only (no spot, strip or pendant). Only the first 3 cast shadows.
+- Local storage only, with no export or backup.
+- Not yet tested with a real 3d Scanner App scan.
+
+---
+
+## Proposed stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Build | **Vite + TypeScript** | Fast, simple, good for learning |
+| 3D | **three.js** via **React Three Fiber** + **drei** | Declarative scene; drei offers controls, transform gizmos and helpers |
+| UI | React; Tailwind or CSS modules | Side panels, forms, lists |
+| State | **Zustand** | Small, works well with R3F |
+| Storage | **IndexedDB via Dexie** | Large binary scans and structured data, local-first |
+| Packaging | **PWA** (installable on iPad, works offline) | Scan on iPad, plan on iPad, no app store |
+| Tests | Vitest (logic), Playwright (smoke render) | |
+
+Later, optionally: a sync backend on the home server (self-hosted, e.g. PocketBase) so the iPad and desktop share data.
+
+---
+
+## Data model (draft)
+
+```ts
+type Id = string;
+
+interface Home    { id: Id; name: string; rooms: Id[] }
+interface Room    {
+  id: Id; name: string; floor?: string;
+  scans: Id[];                    // one room can be stitched from several scans
+  measurements: Measurement[];    // tape-measured overrides
+}
+interface Scan    {
+  id: Id; name: string; roomId?: Id;
+  blobId: Id;                     // original GLB in IndexedDB, never modified
+  visible: boolean;
+  tilt: 0 | 1 | 2 | 3;            // 90° steps around X, for scans that load sideways
+  align: { x: number; y: number; z: number; yaw: number };  // metres, radians
+  anchor?: boolean;               // the scan others are aligned to
+  fitErrorCm?: number;            // average mismatch from the last alignment
+}
+interface Measurement { label: string; valueCm: number; from: Vec3; to: Vec3 }
+
+interface Lamp {
+  id: Id; roomId: Id; name: string;
+  kind: 'point' | 'spot' | 'strip' | 'area';
+  position: Vec3; target?: Vec3;
+  lumens?: number; intensity: number; kelvin: number;
+  castShadow: boolean;
+}
+interface LightingLook {
+  id: Id; roomId: Id; name: string;
+  timeOfDay: number; sunAzimuth: number;
+  lamps: Pick<Lamp, 'id' | 'intensity' | 'kelvin'>[];  // on/off and settings per look
+}
+
+interface Project {
+  id: Id; name: string; notes?: string; tags: string[];
+  status: 'idea' | 'planned' | 'in-progress' | 'done';
+  roomId?: Id; placement?: { position: Vec3; rotationY: number };
+  size: { w: number; d: number; h: number };      // cm
+  geometry?: { kind: 'box' } | { kind: 'stl' | 'glb'; blobId: Id };
+  tools: Id[]; materials: MaterialLine[];
+  printParts?: { name: string; size: Size3 }[];   // checked against the printer
+}
+interface Tool    { id: Id; name: string; owned: boolean; category?: string }
+interface Printer { name: string; buildVolume: { w: number; d: number; h: number } } // cm
+interface MaterialLine { name: string; qty: number; unit: string; cost?: number }
+```
+
+---
+
+## Roadmap
+
+### v0.1: port the prototype
+- [x] Vite + TS + R3F scaffold, PWA manifest, GitHub Pages deploy
+- [x] GLB loader with Draco and meshopt support; centre, floor and orientation fix (rotate 90° buttons)
+- [ ] Multi-scan stitching: port the 3-point match, fit report and fine-tune pad (solver ported and tested in `src/lib/align.ts`; UI to do)
+- [x] Faster tapping on big meshes with `three-mesh-bvh`
+- [x] Orbit controls, cutaway plane
+- [x] Sun and lamps, saved looks
+- [ ] Box projects with placement; tools and printer checks
+- [ ] Dexie storage, plus JSON export and import for backup (scans in Dexie; lighting in localStorage for now; export to do)
+- [ ] Test with real 3d Scanner App scans (3 overlapping parts of the first room)
+
+### v0.2: whole home
+- [ ] Multiple rooms; room switcher; group scans into rooms
+- [ ] Automatic refinement after the 3-point match (ICP on sampled vertices, yaw-only to stay level)
+- [ ] Export stitched rooms as one GLB (GLTFExporter), with optional mesh simplification to shrink files
+- [ ] Load scans on demand (only the current room) to keep big homes fast on the iPad
+- [ ] Measure tool (tap two points to get the distance); save measurements
+- [ ] Rotate and drag placed projects with a transform gizmo; collision and clearance warnings
+- [ ] First-person "walk" camera at eye height
+
+### v0.3: better lighting
+- [ ] Spot, strip (LED) and pendant lamp types
+- [ ] Lumens-based presets (e.g. "60 W equivalent, 800 lm")
+- [ ] Before and after comparison of looks; screenshot export for staging
+
+### v0.4: project library
+- [ ] Idea inbox for fast capture (name plus photo plus tags), then refine later
+- [ ] Search, filter by room, status, tag and "can do now" (all tools owned and fits)
+- [ ] Materials list and cost roll-up; shopping list across projects
+- [ ] Tool wishlist ranked by how many projects each tool unlocks
+
+### v0.5: 3D printing
+- [ ] Import STL and preview it in the room at true scale
+- [ ] Per-part fit check, with a "split needed" warning
+- [ ] Link to the slicer file and notes
+
+### Later
+- [ ] Sync with the home server
+- [ ] AR preview on iPad (USDZ / WebXR)
+- [ ] Apple RoomPlan import for clean walls, doors and windows as separate objects
+
+---
+
+## Suggested repo layout
+
+```
+room-planner/
+├─ prototype/room-planner.html   # original single-file prototype
+├─ src/
+│  ├─ app/            # layout, routing, panels
+│  ├─ scene/          # R3F canvas, RoomModel, Lamps, Sun, Cutaway, Placement
+│  ├─ features/
+│  │  ├─ rooms/
+│  │  ├─ lighting/
+│  │  ├─ projects/
+│  │  └─ tools/
+│  ├─ lib/            # kelvinToRGB, fit checks, units
+│  ├─ db/             # Dexie schema, export and import
+│  └─ store/          # Zustand stores
+├─ public/            # manifest, icons
+└─ tests/
+```
+
+---
+
+## Useful snippets from the prototype
+
+**Colour temperature to RGB** (Tanner Helland approximation, valid for about 1000 to 40000 K):
+
+```ts
+export function kelvinToRGB(k: number): [number, number, number] {
+  const t = k / 100, c = (v: number) => Math.min(255, Math.max(0, v)) / 255;
+  const r = 1;                                       // for t <= 66
+  const g = c(99.47 * Math.log(t) - 161.12);
+  const b = t >= 66 ? 1 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04);
+  return [r, g, b];                                  // sRGB, 0 to 1
+}
+```
+
+**Printer fit check** (allows a 90° turn on the bed):
+
+```ts
+const fits = (p: Size3, bed: Size3) =>
+  p.h <= bed.h &&
+  Math.min(p.w, p.d) <= Math.min(bed.w, bed.d) &&
+  Math.max(p.w, p.d) <= Math.max(bed.w, bed.d);
+```
+
+**Stitching: level 3-point alignment** (yaw plus translation from matched point pairs):
+
+```ts
+// a = points tapped on the moving scan, b = same spots on the reference (world space)
+function alignYaw(a: Vector3[], b: Vector3[]) {
+  const mean = (p: Vector3[]) => p.reduce((m, v) => m.add(v), new Vector3()).divideScalar(p.length);
+  const ca = mean(a), cb = mean(b);
+  let num = 0, den = 0;
+  a.forEach((p, i) => {
+    const ax = p.x - ca.x, az = p.z - ca.z, bx = b[i].x - cb.x, bz = b[i].z - cb.z;
+    num += ax * bz - az * bx;
+    den += ax * bx + az * bz;
+  });
+  const turn = -Math.atan2(num, den);            // three.js rotation.y convention
+  const R = new Matrix4().makeRotationY(turn);
+  // new scan position = R·(oldPosition − ca) + cb ; new yaw = oldYaw + turn
+  return { turn, apply: (pos: Vector3) => pos.clone().sub(ca).applyMatrix4(R).add(cb) };
+}
+```
+
+**Sun position from time of day:**
+
+```ts
+const elevation = Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI)); // 0 at night
+sun.position.set(Math.cos(azimuth) * 6, 1 + elevation * 7, Math.sin(azimuth) * 6);
+sun.intensity = elevation * 2.5;
+```
+
+---
+
+## Open questions
+- Which printer? Its build volume becomes the default.
+- How many overlapping scans per room before the iPad slows down? (Decides when on-demand loading and simplification are needed.)
+- Should the main device be the iPad only, or iPad plus desktop? This decides when sync matters.

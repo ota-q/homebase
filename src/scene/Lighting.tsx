@@ -1,0 +1,60 @@
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
+import { kelvinToRGB } from '../lib/kelvin';
+import { sunFor } from '../lib/sun';
+import { useView } from '../store/useView';
+
+const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
+const NIGHT = new THREE.Color(0x14151c), DAY = new THREE.Color(0xc9d9e8);
+
+export function Lighting({ target }: { target: [number, number, number] }) {
+  const { timeOfDay, sunAzimuth, lamps, selectedLamp } = useView();
+  const sun = sunFor(timeOfDay, sunAzimuth);
+  const scene = useThree((s) => s.scene);
+  scene.background = useMemo(() => NIGHT.clone().lerp(DAY, sun.elevation), [sun.elevation]);
+  const sunTarget = useMemo(() => new THREE.Object3D(), []);
+  sunTarget.position.set(...target);
+
+  return (
+    <>
+      <hemisphereLight args={['#cfe0ff', '#6b5a48', 0.08 + sun.elevation * 0.6]} />
+      <primitive object={sunTarget} />
+      <directionalLight
+        position={[target[0] + sun.offset[0], sun.offset[1], target[2] + sun.offset[2]]}
+        target={sunTarget}
+        intensity={sun.intensity}
+        color={kColor(sun.kelvin)}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.001}
+        shadow-normalBias={0.03}
+        shadow-camera-left={-15}
+        shadow-camera-right={15}
+        shadow-camera-top={15}
+        shadow-camera-bottom={-15}
+        shadow-camera-far={60}
+      />
+      {lamps.map((l) => {
+        const c = kColor(l.kelvin);
+        return (
+          <pointLight
+            key={l.id + l.castShadow}
+            position={l.position}
+            intensity={l.intensity}
+            color={c}
+            decay={2}
+            castShadow={l.castShadow}
+            shadow-bias={-0.003}
+            shadow-normalBias={0.03}
+          >
+            <mesh>
+              <sphereGeometry args={[l.id === selectedLamp ? 0.09 : 0.07, 16, 12]} />
+              <meshBasicMaterial color={c} />
+            </mesh>
+          </pointLight>
+        );
+      })}
+    </>
+  );
+}

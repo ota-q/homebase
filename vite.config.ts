@@ -1,0 +1,47 @@
+import { cpSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// Ship the original single-file prototype untouched at /prototype/ so it stays usable while the port happens.
+const copyPrototype = (): Plugin => ({
+  name: 'copy-prototype',
+  apply: 'build',
+  closeBundle() {
+    cpSync(resolve('prototype/room-planner.html'), resolve('dist/prototype/index.html'));
+  },
+});
+
+export default defineConfig({
+  // Relative base: the built site works from any folder, e.g. GitHub Pages at /<repo>/.
+  base: './',
+  plugins: [
+    react(),
+    copyPrototype(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg'],
+      manifest: {
+        name: 'Room Planner',
+        short_name: 'Rooms',
+        description: 'Plan DIY projects, lighting and staging inside LiDAR scans of your home.',
+        theme_color: '#b4532a',
+        background_color: '#f4f1ec',
+        display: 'standalone',
+        start_url: '.',
+        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,wasm}'],
+        globIgnores: ['prototype/**'],
+        navigateFallbackDenylist: [/\/prototype\//],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+      },
+    }),
+  ],
+  test: {
+    include: ['tests/**/*.test.ts'],
+  },
+});

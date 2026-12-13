@@ -1,0 +1,70 @@
+// Data model from the README. Units: metres and radians in the scene, centimetres for project sizes.
+import type { Size3, Vec3 } from '../lib/types';
+import type { Pose } from '../lib/align';
+
+export type Id = string;
+
+export interface Room { id: Id; name: string; floor?: string; measurements: Measurement[] }
+export interface Measurement { label: string; valueCm: number; from: Vec3; to: Vec3 }
+
+export interface Scan {
+  id: Id;
+  name: string;
+  roomId?: Id;
+  /** Original GLB in the blobs table, never modified. */
+  blobId: Id;
+  visible: boolean;
+  /** 90° steps around X, for scans that load on their side. */
+  tilt: 0 | 1 | 2 | 3;
+  align: Pose;
+  anchor?: boolean;
+  fitErrorCm?: number;
+  createdAt: number;
+}
+
+export interface StoredBlob { id: Id; data: ArrayBuffer }
+
+export interface Lamp {
+  id: Id;
+  roomId?: Id;
+  name: string;
+  kind: 'point' | 'spot' | 'strip' | 'area';
+  position: [number, number, number];
+  target?: [number, number, number];
+  lumens?: number;
+  intensity: number;
+  kelvin: number;
+  castShadow: boolean;
+}
+
+export interface LightingLook {
+  id: Id;
+  roomId?: Id;
+  name: string;
+  timeOfDay: number;
+  sunAzimuth: number;
+  lamps: Lamp[];
+}
+
+export interface MaterialLine { name: string; qty: number; unit: string; cost?: number }
+
+export interface Project {
+  id: Id;
+  name: string;
+  notes?: string;
+  tags: string[];
+  status: 'idea' | 'planned' | 'in-progress' | 'done';
+  roomId?: Id;
+  placement?: { position: [number, number, number]; rotationY: number };
+  size: Size3;
+  geometry?: { kind: 'box' } | { kind: 'stl' | 'glb'; blobId: Id };
+  tools: string[];
+  materials: MaterialLine[];
+  printParts?: { name: string; size: Size3 }[];
+}
+
+export interface Tool { id: Id; name: string; owned: boolean; category?: string }
+export interface Printer { name: string; buildVolume: Size3 }
+
+export const newId = (): Id =>
+  crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
