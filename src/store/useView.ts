@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { newId, type Lamp, type LightingLook } from '../db/schema';
+import type { ItemSizes } from '../lib/planEdit';
+import type { WallItemKind } from '../lib/openings';
 
 type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans';
 
@@ -11,6 +13,9 @@ interface ViewState {
   display: Display;
   /** Hide the parts of the scans outside the floor plan (reflections, the street…). */
   trimScans: boolean;
+  /** Sizes new doors, windows… start at (yours, saved; built-in ones otherwise). */
+  itemSizes: ItemSizes;
+  setItemSize: (kind: WallItemKind, size: { width: number; height: number; sill: number } | undefined) => void;
   cutaway: number;
   timeOfDay: number;
   sunAzimuth: number;
@@ -38,6 +43,13 @@ export const useView = create<ViewState>()(
     (set, get) => ({
       display: 'scans',
       trimScans: true,
+      itemSizes: {},
+      setItemSize: (kind, size) => set((s) => {
+        const itemSizes = { ...s.itemSizes };
+        if (size) itemSizes[kind] = size;
+        else delete itemSizes[kind];
+        return { itemSizes };
+      }),
       cutaway: 4,
       timeOfDay: 15,
       sunAzimuth: 40,

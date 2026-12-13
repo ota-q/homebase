@@ -121,3 +121,30 @@ export function loftTris(): Tri[] {
   tris.push(...boxTris({ x0: 4.5, x1: 6.5, z0: 0.3, z1: 1.2, h: 0.85 })); // sofa downstairs
   return tris;
 }
+
+/** A wall from a to b, 0..h high, with rectangular holes cut in it (t along the wall, y up). */
+export function wallWithHoles(ax: number, az: number, bx: number, bz: number, h: number, holes: { t0: number; t1: number; y0: number; y1: number }[]): Tri[] {
+  const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+  const at = (t: number): [number, number] => [ax + ux * t, az + uz * t];
+  const ts = [...new Set([0, L, ...holes.flatMap((o) => [o.t0, o.t1])])].sort((p, q) => p - q);
+  const out: Tri[] = [];
+  for (let i = 0; i < ts.length - 1; i++) {
+    const t0 = ts[i], t1 = ts[i + 1], mid = (t0 + t1) / 2;
+    const cut = holes.filter((o) => o.t0 <= mid && mid <= o.t1).sort((p, q) => p.y0 - q.y0);
+    let y = 0;
+    const [x0, z0] = at(t0), [x1, z1] = at(t1);
+    for (const o of cut) { if (o.y0 > y) out.push(...quadV(x0, z0, x1, z1, y, o.y0)); y = Math.max(y, o.y1); }
+    if (y < h) out.push(...quadV(x0, z0, x1, z1, y, h));
+  }
+  return out;
+}
+
+/** A straight flight of `n` steps from (x0, z) climbing along +x, each `rise` up and `run` deep, `w` wide. */
+export function stairTris(x0: number, z0: number, w: number, n: number, rise: number, run: number): Tri[] {
+  const out: Tri[] = [];
+  for (let k = 0; k < n; k++) {
+    const x = x0 + k * run, y = (k + 1) * rise;
+    out.push(...quadV(x, z0, x, z0 + w, k * rise, y), ...quadH(x, x + run, z0, z0 + w, y, true));
+  }
+  return out;
+}

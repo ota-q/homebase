@@ -1,5 +1,11 @@
 import { detectLevels, features, points2, type Points2 } from './features';
 import { Grid } from './grid';
+import { detectStairs, detectWallItems, type LevelPoints, type Stair, type WallItem } from './openings';
+
+export type { Stair, WallItem, WallItemKind } from './openings';
+
+let nextId = 0;
+const autoId = (p: string) => `${p}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 import type { Samples } from './samples';
 
 /**
@@ -30,6 +36,11 @@ export interface PlanRoom {
   holeHeights: number[][];
   area: number;
   perimeter: number;
+  /** Doors, windows, mirrors and railings in its walls. */
+  items?: WallItem[];
+  name?: string;
+  /** Outdoor space (balcony, terrace): no ceiling, drawn as a deck. */
+  kind?: 'room' | 'balcony';
 }
 
 /** What the scans saw on a level, top-down, for the editor's background. Cells are in the plan's turned frame. */
@@ -49,6 +60,8 @@ export interface PlanLevel {
   /** Typical wall height on this level, metres. */
   height: number;
   rooms: PlanRoom[];
+  /** Stairs climbing from this level. */
+  stairs?: Stair[];
   evidence?: Evidence;
 }
 
@@ -86,13 +99,13 @@ export function buildFloorplan(s: Samples, opts: PlanOptions = {}): Floorplan {
     const a = s.n[3 * i], b = s.n[3 * i + 2];
     nx[i] = c * a - sn * b; nz[i] = sn * a + c * b;
   }
-  const levels = ys.map((y) => buildLevel(s, { tx, tz, nx, nz }, y, angle, opts)).filter((l) => l.rooms.length);
+  const levels = ys.map((y, k) => buildLevel(s, { tx, tz, nx, nz }, y, angle, opts, ys[k + 1] ?? y + 3.5)).filter((l) => l.rooms.length);
   return { levels, angle };
 }
 
 type Turned = { tx: Float32Array; tz: Float32Array; nx: Float32Array; nz: Float32Array };
 
-function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: PlanOptions): PlanLevel {
+function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: PlanOptions, yNext: number): PlanLevel {
   const cell = opts.cell ?? 0.025, minRoom = opts.minRoom ?? 1, tol = opts.tolerance ?? 0.08;
   const squareWithin = (opts.squareWithin ?? 12) * Math.PI / 180, reach = opts.reach ?? 1;
   const N = s.count, ny = (i: number) => s.n[3 * i + 1], yy = (i: number) => s.p[3 * i + 1];
@@ -118,11 +131,17 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
     if (vertical && y > yL + 0.05 && y < yL + 0.9) low.add(x, z, 1);
     if (Math.abs(up) < 0.35 && y > yL + 0.1) wallList.push(i);
   }
-  // walls taller than furniture (taken from above the occupancy band)
+  // walls taller than furniture (taken from above the occupancy band), and what has a ceiling over it
+  const ceilG = g.like();
+  const near: number[] = []; // samples around this level, for doors, windows and stairs
   for (let i = 0; i < N; i++) {
     const y = yy(i);
     if (Math.abs(ny(i)) < 0.5 && y > yL + 2.1 && y < yL + 2.7) tallG.add(t.tx[i], t.tz[i], 1);
+    if (ny(i) < -0.9 && y > yL + 1.8 && y < yL + 7) ceilG.add(t.tx[i], t.tz[i], 1);
+    if (y > yL - 4 && y < Math.max(yL + 2.6, yNext)) near.push(i);
   }
+  const roofed = ceilG.map((v) => (v > 0 ? 1 : 0)).dilate(2);
+  const pts: LevelPoints = { tx: t.tx, tz: t.tz, y: yy, ny, area: (i) => s.a[i], idx: near, yL };
   const wall = points2(wallList.length);
   wallList.forEach((i, k) => {
     wall.x[k] = t.tx[i]; wall.z[k] = t.tz[i]; wall.w[k] = s.a[i];
@@ -147,7 +166,11 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
   const wc = components(walk, true);
   const biggest = Math.max(0, ...wc.size.slice(1));
   // keep the main floor, and other floor areas almost as big (rooms whose connecting door wasn't scanned)
-  const keepComp = wc.size.map((n, id) => id > 0 && n >= 0.5 * biggest && n * cell * cell >= minRoom);
+  // ... and smaller ones with no ceiling over them (a balcony scanned on its own); those still need
+  // walls or railings round most of their edge, checked below
+  const roofShare = new Float64Array(wc.size.length);
+  for (let k = 0; k < walk.v.length; k++) if (wc.label[k] && roofed.v[k]) roofShare[wc.label[k]]++;
+  const keepComp = wc.size.map((n, id) => id > 0 && n * cell * cell >= minRoom && (n >= 0.5 * biggest || (n * cell * cell >= 2 && roofShare[id] < 0.25 * n)));
 
   // 3. grow over furniture and wall surfaces, at most `reach`, never out of a head-height wall
   const tall = tallG.map((v) => (v > 0 ? 1 : 0)).dilate(1);
@@ -179,7 +202,12 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
   const loops = traceLoops(filled, label);
   const wallIndex = bucket(wall, 0.25), heightIndex = bucket(hp, 0.25);
   const rooms: PlanRoom[] = [];
-  const outer = new Map<number, { pts: Pt[]; h: number[] }>(), holes = new Map<number, { pts: Pt[]; h: number[] }[]>();
+  const outer = new Map<number, { pts: Pt[]; turned: Pt[]; h: number[]; items: Omit<WallItem, 'id' | 'loop'>[]; outdoor: boolean }>();
+  const holes = new Map<number, { pts: Pt[]; h: number[] }[]>();
+  // share of each final area with a ceiling over it
+  const fl = components(filled, true);
+  const roof = new Float64Array(fl.size.length);
+  for (let k = 0; k < filled.v.length; k++) if (fl.label[k] && roofed.v[k]) roof[fl.label[k]]++;
   const allHeights: number[] = [];
   for (const loop of loops) {
     const clean = cleanLoop(loop.pts.map(([i, j]) => [g.x0 + i * cell, g.z0 + j * cell] as Pt), wall, wallIndex, tol, squareWithin);
@@ -194,25 +222,48 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
         total += len;
         if (h[k] >= 0.8) walled += len;
       });
-      if (walled < 0.3 * total) continue;
+      const outdoor = roof[loop.comp] < 0.25 * fl.size[loop.comp];
+      if (walled < (outdoor ? 0.5 : 0.3) * total) continue;
     }
     allHeights.push(...h.filter((v) => v > 0));
     const merged = mergeStraight(clean, h);
     const back = { pts: merged.pts.map(([x, z]) => rot(x, z, angle)), h: merged.h };
     if (loop.hole) holes.set(loop.comp, [...(holes.get(loop.comp) ?? []), back]);
-    else outer.set(loop.comp, back);
+    else outer.set(loop.comp, { ...back, turned: merged.pts, items: detectWallItems(merged.pts, merged.h, pts), outdoor: roof[loop.comp] < 0.25 * fl.size[loop.comp] });
   }
   allHeights.sort((a, b) => a - b);
   const typical = allHeights.length ? allHeights[Math.floor(allHeights.length / 2)] : 2.4;
   const fix = (h: number[]) => h.map((v) => (v > 0 ? v : typical));
+  // an outdoor area is a balcony only if a door from indoors opens onto it; otherwise it's
+  // something seen through glass (a reflection, the neighbours' terrace)
+  const doors: Pt[] = [];
+  for (const o of outer.values()) {
+    if (o.outdoor) continue;
+    for (const it of o.items) {
+      if (it.kind !== 'door' && it.kind !== 'sliding') continue;
+      const a = o.turned[it.edge], b = o.turned[(it.edge + 1) % o.turned.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      doors.push([a[0] + ((b[0] - a[0]) * it.d) / L, a[1] + ((b[1] - a[1]) * it.d) / L]);
+    }
+  }
+  const nearLoop = (loop: Pt[], p: Pt, r: number) => loop.some((a, i) => {
+    const b = loop[(i + 1) % loop.length], dx = b[0] - a[0], dz = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz) < r;
+  });
   for (const [c, o] of outer) {
+    if (o.outdoor && !doors.some((d) => nearLoop(o.turned, d, 0.5))) continue;
     const hs = holes.get(c) ?? [];
     const area = Math.abs(signedArea(o.pts)) - hs.reduce((t, h) => t + Math.abs(signedArea(h.pts)), 0);
     if (area < minRoom) continue;
-    rooms.push({ outline: o.pts, holes: hs.map((h) => h.pts), heights: fix(o.h), holeHeights: hs.map((h) => fix(h.h)), area, perimeter: perimeter(o.pts) });
+    rooms.push({
+      outline: o.pts, holes: hs.map((h) => h.pts), heights: fix(o.h), holeHeights: hs.map((h) => fix(h.h)), area, perimeter: perimeter(o.pts),
+      items: o.items.map((it) => ({ ...it, id: autoId('w'), loop: -1 })),
+      kind: o.outdoor ? 'balcony' : 'room',
+    });
   }
   rooms.sort((a, b) => b.area - a.area);
-  return { y: yL, height: typical, rooms, evidence: evidence(g, floor, low, tallG, occ) };
+  const stairs = detectStairs(pts, yNext).map((st) => ({ ...st, id: autoId('s'), at: rot(st.at[0], st.at[1], angle), angle: st.angle + angle }));
+  return { y: yL, height: typical, rooms, stairs, evidence: evidence(g, floor, low, tallG, occ) };
 }
 
 /**

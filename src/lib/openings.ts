@@ -1,0 +1,218 @@
+import type { Pt } from './floorplan';
+
+/**
+ * Finding doors, windows, mirrors and stairs in the scans of one level. Everything here works in
+ * the plan's turned frame (main walls along the axes), on the level's samples.
+ */
+
+export type WallItemKind = 'window' | 'door' | 'sliding' | 'barn' | 'mirror' | 'railing' | 'opening';
+
+/** Something in or on a wall: placed by its centre, `d` metres from the wall's start. */
+export interface WallItem {
+  id: string;
+  kind: WallItemKind;
+  /** -1 = the room's outline, 0, 1… = one of its holes. */
+  loop: number;
+  /** Wall (edge) index in that loop. */
+  edge: number;
+  d: number;
+  width: number;
+  /** Bottom of the item above the floor (windows, mirrors), m. */
+  sill: number;
+  /** Height of the item itself, m. */
+  height: number;
+  /** Set when found in the scans rather than placed by hand. */
+  auto?: boolean;
+}
+
+export interface Stair {
+  id: string;
+  /** Centre of the stair's footprint (world x, z). */
+  at: Pt;
+  width: number;
+  /** Footprint length along the climb. */
+  length: number;
+  /** Direction of the climb (world), radians: 0 = +x. */
+  angle: number;
+  /** How high it climbs from its level's floor. */
+  rise: number;
+  auto?: boolean;
+}
+
+export const ITEM_DEFAULTS: Record<WallItemKind, { width: number; height: number; sill: number; label: string }> = {
+  window: { width: 1.2, height: 1.2, sill: 0.9, label: 'Window' },
+  door: { width: 0.82, height: 2.04, sill: 0, label: 'Door' },
+  sliding: { width: 2.4, height: 2.1, sill: 0, label: 'Sliding glass door' },
+  barn: { width: 0.9, height: 2.1, sill: 0, label: 'Barn door' },
+  mirror: { width: 0.8, height: 1.4, sill: 0.6, label: 'Mirror' },
+  railing: { width: 2, height: 1.0, sill: 0, label: 'Railing' },
+  opening: { width: 0.9, height: 2.1, sill: 0, label: 'Opening' },
+};
+
+/** Item kinds that take the wall away where they are (you can see or walk through). */
+export const cutsWall = (k: WallItemKind) => k !== 'mirror';
+
+export interface LevelPoints {
+  tx: Float32Array;
+  tz: Float32Array;
+  /** height, and the vertical part of the normal */
+  y: (i: number) => number;
+  ny: (i: number) => number;
+  area: (i: number) => number;
+  /** sample indices worth looking at (around this level) */
+  idx: number[];
+  yL: number;
+}
+
+const COL = 0.1, ROW = 0.1;
+
+/**
+ * Doors, windows and mirrors along each wall of an outline (turned frame, counter-clockwise).
+ * A stretch of wall counts as an opening where the wall surface is missing AND the scanner saw
+ * things beyond it (so it was looked through, not just missed). Openings down to the floor are
+ * doors (wide ones sliding doors); higher ones are windows, or mirrors when what's seen "beyond"
+ * is floor at this level's height, as a reflection of the room is. Low walls become railings.
+ */
+export function detectWallItems(loop: Pt[], heights: number[], pts: LevelPoints): Omit<WallItem, 'id' | 'loop'>[] {
+  const out: Omit<WallItem, 'id' | 'loop'>[] = [];
+  const n = loop.length;
+  for (let e = 0; e < n; e++) {
+    const a = loop[e], b = loop[(e + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), H = heights[e] ?? 0;
+    if (L < 0.4) continue;
+    if (H >= 0.6 && H < 1.3) {
+      out.push({ kind: 'railing', edge: e, d: L / 2, width: L, sill: 0, height: H, auto: true });
+      continue;
+    }
+    if (H < 1.3) continue;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, ox = uz, oz = -ux; // outward = right of a CCW outline
+    const nc = Math.ceil(L / COL), nr = Math.min(24, Math.floor(Math.min(H, 2.4) / ROW));
+    const wallA = new Float64Array(nc * nr), beyond = new Int32Array(nc), beyondFloor = new Int32Array(nc);
+    for (const i of pts.idx) {
+      const px = pts.tx[i] - a[0], pz = pts.tz[i] - a[1];
+      const t = px * ux + pz * uz;
+      if (t < 0 || t >= L) continue;
+      const s = px * ox + pz * oz, c = Math.floor(t / COL), y = pts.y(i) - pts.yL, ny = pts.ny(i);
+      if (Math.abs(s) < 0.08 && Math.abs(ny) < 0.5) {
+        const r = Math.floor(y / ROW);
+        if (r >= 0 && r < nr) wallA[c * nr + r] += pts.area(i);
+      } else if (s > 0.25 && s < 10) {
+        beyond[c]++;
+        if (ny > 0.9 && Math.abs(y) < 0.08) beyondFloor[c]++;
+      }
+    }
+    // per column: the open run of rows (the longest stretch with too little wall)
+    type Col = { kind: 'door' | 'window' | ''; lo: number; hi: number; mirror: boolean };
+    const cols: Col[] = [];
+    for (let c = 0; c < nc; c++) {
+      const none: Col = { kind: '', lo: 0, hi: 0, mirror: false };
+      const tc = (c + 0.5) * COL;
+      if (tc < 0.12 || tc > L - 0.12 || beyond[c] < 3) { cols.push(none); continue; }
+      let best = [0, 0], run = -1;
+      for (let r = 0; r <= nr; r++) {
+        const open = r < nr && wallA[c * nr + r] < 0.4 * COL * ROW;
+        if (open && run < 0) run = r;
+        if (!open && run >= 0) { if (r - run > best[1] - best[0]) best = [run, r]; run = -1; }
+      }
+      const [lo, hi] = best;
+      if (hi - lo < 4) { cols.push(none); continue; }
+      const reachesTop = hi >= nr && H > 2.45; // open to the top of what's measured: no head above it
+      if (lo <= 2 && hi >= 18) cols.push({ kind: 'door', lo: 0, hi: reachesTop ? Math.min(nr, 21) : hi, mirror: false });
+      else if (lo >= 3 && hi - lo >= 4) cols.push({ kind: 'window', lo, hi, mirror: beyondFloor[c] >= 2 });
+      else cols.push(none);
+    }
+    // join neighbouring columns of the same kind (allowing one odd one out)
+    for (let c = 0; c < nc; ) {
+      const k = cols[c].kind;
+      if (!k) { c++; continue; }
+      let end = c + 1;
+      while (end < nc && (cols[end].kind === k || (end + 1 < nc && cols[end + 1].kind === k && !cols[end].kind))) end++;
+      const run = cols.slice(c, end).filter((x) => x.kind === k);
+      const width = (end - c) * COL;
+      const med = (v: number[]) => v.sort((p, q) => p - q)[Math.floor(v.length / 2)];
+      if (k === 'door' && width >= 0.6) {
+        const height = Math.max(1.9, med(run.map((x) => x.hi)) * ROW);
+        out.push({ kind: width >= 1.4 ? 'sliding' : 'door', edge: e, d: (c + end) * COL / 2, width, sill: 0, height, auto: true });
+      } else if (k === 'window' && width >= 0.3) {
+        const sill = med(run.map((x) => x.lo)) * ROW, top = med(run.map((x) => x.hi)) * ROW;
+        const mirror = run.filter((x) => x.mirror).length >= 0.5 * run.length;
+        out.push({ kind: mirror ? 'mirror' : 'window', edge: e, d: (c + end) * COL / 2, width, sill, height: top - sill, auto: true });
+      }
+      c = end;
+    }
+  }
+  return out;
+}
+
+/**
+ * Stairs: a run of small level surfaces (treads), each 13–23 cm above the last and stepping
+ * 20–40 cm along the same direction, at least four of them. Returns footprints in the turned frame.
+ */
+export function detectStairs(pts: LevelPoints, top: number): Omit<Stair, 'id'>[] {
+  const bin = 0.01, lo = pts.yL + 0.1, hi = Math.min(top - 0.05, pts.yL + 4);
+  if (hi <= lo) return [];
+  const nb = Math.ceil((hi - lo) / bin);
+  const area = new Float64Array(nb);
+  const members: number[][] = Array.from({ length: nb }, () => []);
+  for (const i of pts.idx) {
+    if (pts.ny(i) < 0.9) continue;
+    const y = pts.y(i);
+    if (y < lo || y >= hi) continue;
+    const k = Math.floor((y - lo) / bin);
+    area[k] += pts.area(i);
+    members[k].push(i);
+  }
+  // treads: peaks of 0.1–2.5 m² of level surface, with their centres
+  type Tread = { y: number; x: number; z: number; idx: number[] };
+  const treads: Tread[] = [];
+  for (let k = 0; k < nb; k++) {
+    const sm = (area[k - 1] ?? 0) + area[k] + (area[k + 1] ?? 0);
+    if (sm < 0.1 || sm > 2.5) continue;
+    if ((area[k - 1] ?? 0) > area[k] || (area[k + 1] ?? 0) >= area[k]) continue; // local peak only
+    const idx = [...(members[k - 1] ?? []), ...members[k], ...(members[k + 1] ?? [])];
+    // a tread is compact: most of it within 1.5 m of its centre
+    let x = 0, z = 0, w = 0;
+    for (const i of idx) { x += pts.tx[i] * pts.area(i); z += pts.tz[i] * pts.area(i); w += pts.area(i); }
+    x /= w; z /= w;
+    treads.push({ y: lo + (k + 0.5) * bin, x, z, idx });
+  }
+  // the longest chain of treads climbing in a steady direction
+  let best: Tread[] = [];
+  for (let s = 0; s < treads.length; s++) {
+    for (let t = s + 1; t < treads.length; t++) {
+      const dy = treads[t].y - treads[s].y, dx = treads[t].x - treads[s].x, dz = treads[t].z - treads[s].z, run = Math.hypot(dx, dz);
+      if (dy < 0.13 || dy > 0.23 || run < 0.2 || run > 0.4) continue;
+      const dir = Math.atan2(dz, dx), chain = [treads[s], treads[t]];
+      for (let cur = t; ; ) {
+        const prev = treads[cur];
+        const next = treads.find((q) => {
+          const ey = q.y - prev.y, ex = q.x - prev.x, ez = q.z - prev.z, r = Math.hypot(ex, ez);
+          return ey >= 0.13 && ey <= 0.23 && r >= 0.2 && r <= 0.4 && Math.abs(Math.atan2(Math.sin(Math.atan2(ez, ex) - dir), Math.cos(Math.atan2(ez, ex) - dir))) < 0.35;
+        });
+        if (!next) break;
+        chain.push(next);
+        cur = treads.indexOf(next);
+      }
+      if (chain.length > best.length) best = chain;
+    }
+  }
+  if (best.length < 4) return [];
+  const first = best[0], last = best[best.length - 1];
+  const angle = Math.atan2(last.z - first.z, last.x - first.x), ux = Math.cos(angle), uz = Math.sin(angle);
+  // footprint across: the spread of the tread points sideways
+  const across: number[] = [];
+  const along: number[] = [];
+  for (const tr of best) for (const i of tr.idx) {
+    const px = pts.tx[i] - first.x, pz = pts.tz[i] - first.z;
+    across.push(-px * uz + pz * ux);
+    along.push(px * ux + pz * uz);
+  }
+  across.sort((p, q) => p - q);
+  along.sort((p, q) => p - q);
+  const q = (v: number[], f: number) => v[Math.floor(f * (v.length - 1))];
+  const w0 = q(across, 0.02), w1 = q(across, 0.98), l0 = q(along, 0.02), l1 = q(along, 0.98);
+  const steps = best.length, riser = (last.y - first.y) / (steps - 1);
+  const start = l0, end = l1;
+  const cx = first.x + ux * (start + end) / 2 - uz * (w0 + w1) / 2, cz = first.z + uz * (start + end) / 2 + ux * (w0 + w1) / 2;
+  const rise = Math.min(top - pts.yL, last.y - pts.yL + riser);
+  return [{ at: [cx, cz], width: Math.max(0.6, w1 - w0), length: end - start, angle, rise, auto: true }];
+}

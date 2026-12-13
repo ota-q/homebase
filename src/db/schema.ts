@@ -2,6 +2,7 @@
 import type { Size3, Vec3 } from '../lib/types';
 import type { Pose } from '../lib/align';
 import type { Floorplan } from '../lib/floorplan';
+import type { Furniture, FurnitureType } from '../lib/furniture';
 
 export type Id = string;
 
@@ -71,7 +72,24 @@ export interface Plan extends Floorplan {
   scanIds: Id[];
   /** Set once the plan has been changed by hand, so remaking it from the scans asks first. */
   editedAt?: number;
+  /** Furniture placed in the house. */
+  furniture?: Furniture[];
 }
+
+/** A whole house saved to start from again: plan, furniture and lighting. */
+export interface HousePreset {
+  id: Id;
+  name: string;
+  createdAt: number;
+  plan: Floorplan & { furniture?: Furniture[] };
+  lamps: Lamp[];
+  looks: LightingLook[];
+  timeOfDay: number;
+  sunAzimuth: number;
+}
+
+/** A furniture piece saved to the catalogue by the user. */
+export type CatalogEntry = FurnitureType;
 
 export interface Tool { id: Id; name: string; owned: boolean; category?: string }
 export interface Printer { name: string; buildVolume: Size3 }

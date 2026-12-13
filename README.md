@@ -114,23 +114,55 @@ If a scan isn't placed, nudge it roughly into place with the fine-tune arrows an
 
 The result shows in 3D as plain walls and floor slabs for every level (switch between **Scans**, **Clean** and **Both**), and as a 2D plan per floor with wall lengths and room areas, downloadable as SVG. **Hide scan outside the plan** trims the raw scans to the plan (with 30 cm to spare), so reflections and the view out of the window disappear. Furniture can be placed later.
 
-**Plan editor** (Edit plan) fixes what the scans got wrong or missed, full screen, with what the scans saw shaded underneath (dark = wall, tan = floor, grey = furniture) so the gaps show:
+**Plan editor** (Edit plan) fixes what the scans got wrong or missed, full screen, with what the scans saw shaded underneath (light = wall, dark grey = floor, mid grey = furniture) so the gaps show:
 - drag a corner (it lines up with its neighbours), or drag a wall sideways (its ends slide along the walls next to it);
 - double-tap a wall to add a corner there; select a corner to delete it;
 - select a wall to type its exact length (the next wall moves with its end) or height, or turn it into an opening;
 - **Add room** for parts the scans missed, **Add column**, delete a room (a phantom area), **+ Floor** for a level the scans didn't reach;
+- **Add tag**: tap a wall to put a window, door, sliding glass door, barn door, mirror, railing or plain opening there, or tap a floor to put a straight flight of stairs. Drag a tag along its wall; type its width, height, sill and position; **Use as default size** makes new ones of that kind match;
+- select a room to name it or mark it as a balcony (outdoor: no ceiling, railing walls);
 - pinch or scroll to zoom, drag the background to pan, undo/redo (Ctrl+Z / Ctrl+Shift+Z).
+
+**Doors, windows and the rest are found in the scans** where possible:
+- a wall with scan points beyond it where the wall should be: a **window** (with a sill), a **door** (reaching the floor) or a **sliding glass door** (a door 1.4 m or wider);
+- a "window" that looks onto a floor at your own level, in a room nobody can reach, is a **mirror** (its reflection);
+- a wall 0.6–1.3 m high is a **railing**;
+- an evenly spaced run of at least 4 steps (13–23 cm up, 20–40 cm deep, one direction) is a **stair**;
+- open floor with no roof, reached through a door or sliding door, is a **balcony**.
+
+Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All of these can be fixed or added with the **Label** tool or in the editor.
+
+## Rebuilding the house without the scans
+
+**Clean** shows a model built only from the plan: walls cut round every door and window, glass, frames, door leaves, the barn door's rail, mirrors, railings, stairs, floor slabs between storeys, and ceilings. **Start blank** (Plan) draws a house from scratch with no scans at all.
+
+**Furniture**: pick a piece from the catalogue (sofas, beds, tables, chairs, storage, counters, a rug, a plant…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, turn, duplicate or delete; **Save to catalogue** keeps your own pieces.
+
+**Presets** save the whole house (plan, tags, stairs, furniture, lamps, materials, time of day) on the device. Load one to start from it instead of from scratch, update it, or export it as a `.json` file to keep or move to another device, and import it again.
+
+## Tools
+
+The rail on the left picks what a one-finger drag (or left-drag) does, so the view doesn't always move:
+- **Move**: look around (drag to orbit, two fingers or right-drag to pan, pinch or scroll to zoom), choose Scans / Clean / Both and the cutaway height;
+- **Label**: tap a wall, floor or stairs to tag it;
+- **Upload**: add scans (GLB/OBJ), stitch and fine-tune them;
+- **Furniture**: place, drag and edit pieces;
+- **Lighting**: move the lamp, set time of day and the sun;
+- **Plan**: make the floor plan, open the editor, download SVGs;
+- **Presets**: save and load whole houses.
+
+With every tool, two fingers or the right mouse button still move the view.
 
 Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.
 
 Tested on synthetic scans with 2 cm noise, 35% of points missing and stray points: stitching is accurate to under 1 cm and 0.1°, and plan corners land within 1 cm. Also tested: a mirror (a phantom room behind it), a window over a courtyard and a neighbouring roof, and a two-storey loft scanned from downstairs and from the loft. Not yet tried on a real 3d Scanner App scan.
 
 Known limits:
-- Doors and windows aren't detected yet: a doorway shows as a gap in the wall only where nothing was scanned.
+- Doors and windows are only found where the scan saw through them (open doors, glass). A closed door looks like wall: tag it by hand.
 - Interior walls thinner than about 7 cm may merge.
 - Two scans whose overlap is only a bare corner are flagged **check**, because the geometry can't tell where they go.
 - A loft scan placed against a downstairs scan is often flagged **check**: a plain box of walls above the loft fits about as well turned round. Look at it, and Undo or nudge and Snap if it's wrong.
-- Stairs aren't drawn; the stairwell shows as a gap in the upper floor.
+- Only straight flights are detected; tag L-shaped or spiral stairs as one or more straight flights.
 
 ---
 

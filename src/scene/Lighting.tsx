@@ -6,7 +6,8 @@ import { sunFor } from '../lib/sun';
 import { useView } from '../store/useView';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
-const NIGHT = new THREE.Color(0x14151c), DAY = new THREE.Color(0xc9d9e8);
+// a neutral, cool dark backdrop that lifts a little by day
+const NIGHT = new THREE.Color(0x07080a), DAY = new THREE.Color(0x1b1e23);
 
 export function Lighting({ target }: { target: [number, number, number] }) {
   const { timeOfDay, sunAzimuth, lamps, selectedLamp } = useView();
@@ -18,7 +19,7 @@ export function Lighting({ target }: { target: [number, number, number] }) {
 
   return (
     <>
-      <hemisphereLight args={['#cfe0ff', '#6b5a48', 0.08 + sun.elevation * 0.6]} />
+      <hemisphereLight args={['#e4e9f0', '#5e5850', 0.12 + sun.elevation * 0.6]} />
       <primitive object={sunTarget} />
       <directionalLight
         position={[target[0] + sun.offset[0], sun.offset[1], target[2] + sun.offset[2]]}

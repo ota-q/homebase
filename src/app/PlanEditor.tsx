@@ -1,28 +1,38 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt } from '../lib/floorplan';
+import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
+import { ITEM_DEFAULTS } from '../lib/openings';
 import {
-  addHole, addLevel, addRoom, deleteHole, deleteLevel, deleteRoom, deleteVertex, edgeLength, inRoom, insertVertex,
-  loopOf, moveEdge, moveVertex, setEdgeHeight, setEdgeLength, snapCorner, type LoopRef,
+  addHole, addItem, addLevel, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
+  edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
+  setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, type LoopRef,
 } from '../lib/planEdit';
 import { labelPoint, levelName } from '../lib/planSvg';
 import { usePlan } from '../store/usePlan';
+import { useView } from '../store/useView';
+import { WALL_KINDS } from './LabelMenu';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
   | { kind: 'edge'; ref: LoopRef; i: number }
-  | { kind: 'room'; level: number; room: number };
-type Tool = 'select' | 'room' | 'column';
+  | { kind: 'room'; level: number; room: number }
+  | { kind: 'item'; id: string }
+  | { kind: 'stair'; id: string };
+type Tool = 'select' | 'room' | 'column' | 'stair' | WallItemKind;
 type View = { scale: number; ox: number; oy: number };
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; view: View; moved: boolean }
   | { kind: 'pinch'; d0: number; mx: number; my: number; view: View }
   | { kind: 'vertex'; ref: LoopRef; i: number; base: Floorplan; moved: boolean; sx: number; sy: number }
-  | { kind: 'edge'; ref: LoopRef; i: number; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number };
+  | { kind: 'edge'; ref: LoopRef; i: number; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number }
+  | { kind: 'item'; id: string; base: Floorplan; moved: boolean; sx: number; sy: number }
+  | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number };
+
+const isWallTool = (t: Tool): t is WallItemKind => (WALL_KINDS as string[]).includes(t);
 
 const COLORS: Record<number, [number, number, number, number]> = {
-  1: [160, 150, 140, 110], // something (furniture, clutter)
-  2: [214, 196, 160, 150], // floor
-  3: [70, 60, 52, 200], // wall
+  1: [110, 116, 128, 120], // something (furniture, clutter)
+  2: [52, 58, 68, 170], // floor
+  3: [176, 184, 198, 210], // wall
 };
 
 /** What the scanner saw, as a picture in the plan's turned frame. */
@@ -44,6 +54,7 @@ const refKey = (r: LoopRef) => `${r.room}:${r.loop}`;
 
 export function PlanEditor() {
   const { plan, level, setLevel, change, undo, redo, past, future, setEditing } = usePlan();
+  const itemSizes = useView((v) => v.itemSizes);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View | null>(null);
@@ -119,7 +130,9 @@ export function PlanEditor() {
 
   const remove = () => {
     if (!sel) return;
-    if (sel.kind === 'vertex') commit(deleteVertex(plan, sel.ref, sel.i));
+    if (sel.kind === 'item') commit(deleteItem(plan, level, sel.id));
+    else if (sel.kind === 'stair') commit(deleteStair(plan, level, sel.id));
+    else if (sel.kind === 'vertex') commit(deleteVertex(plan, sel.ref, sel.i));
     else if (sel.kind === 'edge') {
       if (sel.ref.loop < 0) return; // a room's own wall: delete its corners or the room instead
       commit(deleteHole(plan, sel.ref));
@@ -148,6 +161,14 @@ export function PlanEditor() {
     const h = (e.target as Element).closest('[data-h]')?.getAttribute('data-h');
     if (h && tool === 'select') {
       const [kind, room, loop, i] = h.split(':');
+      if (kind === 'i' || kind === 's') {
+        const id = room;
+        setSel({ kind: kind === 'i' ? 'item' : 'stair', id });
+        drag.current = kind === 'i'
+          ? { kind: 'item', id, base: plan, moved: false, sx: p.x, sy: p.y }
+          : { kind: 'stair', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        return;
+      }
       const ref: LoopRef = { level, room: +room, loop: +loop };
       if (kind === 'v') {
         setSel({ kind: 'vertex', ref, i: +i });
@@ -198,7 +219,20 @@ export function PlanEditor() {
     }
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) < 4) return;
     d.moved = true;
-    if (d.kind === 'vertex') {
+    if (d.kind === 'item') {
+      // slide along its own wall
+      const f = findItem(d.base, level, d.id);
+      const l = f && loopOf(d.base, { level, room: f.room, loop: f.item.loop });
+      if (!f || !l) return;
+      const a = l.pts[f.item.edge], b = l.pts[(f.item.edge + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = toWorld(p.x, p.y);
+      const t = ((w[0] - a[0]) * (b[0] - a[0]) + (w[1] - a[1]) * (b[1] - a[1])) / L;
+      setDraft(updateItem(d.base, level, d.id, { d: Math.round(t * 100) / 100, auto: false }));
+    } else if (d.kind === 'stair') {
+      const st = d.base.levels[level]?.stairs?.find((x) => x.id === d.id);
+      if (!st) return;
+      const w = toWorld(p.x, p.y);
+      setDraft(updateStair(d.base, level, d.id, { at: [Math.round((st.at[0] + w[0] - d.start[0]) * 100) / 100, Math.round((st.at[1] + w[1] - d.start[1]) * 100) / 100] }));
+    } else if (d.kind === 'vertex') {
       const l = loopOf(d.base, d.ref)!, n = l.pts.length;
       const q = snapCorner(d.base, toWorld(p.x, p.y), [l.pts[(d.i - 1 + n) % n], l.pts[(d.i + 1) % n]], 8 / view.scale);
       setDraft(moveVertex(d.base, d.ref, d.i, q));
@@ -221,11 +255,24 @@ export function PlanEditor() {
     }
     drag.current = null;
     if (!d || !view) return;
-    if ((d.kind === 'vertex' || d.kind === 'edge') && d.moved && draft) commit(draft);
+    if (d.kind !== 'pan' && d.moved && draft) commit(draft);
     if (d.kind === 'pan' && !d.moved) {
       const w = toWorld(d.sx, d.sy), rooms = plan.levels[level]?.rooms ?? [];
       const inside = rooms.findIndex((r) => inRoom(r, w));
-      if (tool === 'room') {
+      if (isWallTool(tool)) {
+        const hit = nearestWall(plan, level, w, Math.max(0.25, 30 / view.scale));
+        if (hit) {
+          const r = addItem(plan, hit.ref, hit.edge, hit.d, tool, itemSizes);
+          commit(r.plan);
+          setSel({ kind: 'item', id: r.id });
+          setTool('select');
+        }
+      } else if (tool === 'stair') {
+        const r = addStair(plan, level, w);
+        commit(r.plan);
+        setSel({ kind: 'stair', id: r.id });
+        setTool('select');
+      } else if (tool === 'room') {
         commit(addRoom(plan, level, w, 3, 3));
         setSel({ kind: 'room', level, room: rooms.length });
         setTool('select');
@@ -269,7 +316,7 @@ export function PlanEditor() {
   // ---- drawing (in screen pixels, so handles stay the same size at any zoom)
   const below = level > 0 ? shown.levels[level - 1] : undefined;
   const path = (loop: Pt[]) => loop.map((p, k) => `${k ? 'L' : 'M'}${toScreen(p).map((v) => v.toFixed(1)).join(',')}`).join('') + 'Z';
-  const selRef = sel && sel.kind !== 'room' ? sel.ref : undefined;
+  const selRef = sel && (sel.kind === 'vertex' || sel.kind === 'edge') ? sel.ref : undefined;
   const ev = lvl?.evidence;
 
   return (
@@ -279,7 +326,7 @@ export function PlanEditor() {
         <button onClick={() => { undo(); setSel(null); }} disabled={!past.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
         <button onClick={() => { redo(); setSel(null); }} disabled={!future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
         <span className="sep" />
-        <div className="row seg" role="tablist" aria-label="Floor">
+        <div className="etabs" role="tablist" aria-label="Floor">
           {shown.levels.map((_, i) => (
             <button key={i} role="tab" aria-selected={i === level} className={i === level ? 'on' : ''} onClick={() => { setLevel(i); setSel(null); }}>
               {levelName(shown, i).split(' (')[0]}
@@ -290,6 +337,15 @@ export function PlanEditor() {
         <span className="sep" />
         <button className={tool === 'room' ? 'on' : ''} onClick={() => setTool(tool === 'room' ? 'select' : 'room')}>Add room</button>
         <button className={tool === 'column' ? 'on' : ''} onClick={() => setTool(tool === 'column' ? 'select' : 'column')}>Add column</button>
+        <select
+          aria-label="Add a door, window or stairs" value={isWallTool(tool) || tool === 'stair' ? tool : ''}
+          className={isWallTool(tool) || tool === 'stair' ? 'on' : ''}
+          onChange={(e) => { setTool((e.target.value || 'select') as Tool); setSel(null); }}
+        >
+          <option value="">Add tag…</option>
+          {WALL_KINDS.map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
+          <option value="stair">Stairs</option>
+        </select>
         <button onClick={fit}>Fit</button>
         <label className="check inline"><input type="checkbox" checked={showSeen} onChange={(e) => setShowSeen(e.target.checked)} /> What the scans saw</label>
       </div>
@@ -370,16 +426,33 @@ export function PlanEditor() {
                 </g>
               );
             })}
+            {lvl?.stairs?.map((st) => (
+              <StairShape key={st.id} st={st} at={toScreen} sel={sel?.kind === 'stair' && sel.id === st.id} />
+            ))}
+            {lvl?.rooms.map((r) =>
+              r.items?.map((it) => {
+                const loop = it.loop < 0 ? r.outline : r.holes[it.loop];
+                if (!loop || !loop[it.edge]) return null;
+                return <ItemShape key={it.id} it={it} room={r} loop={loop} at={toScreen} sel={sel?.kind === 'item' && sel.id === it.id} />;
+              }),
+            )}
             <ScaleBar scale={view.scale} h={size.h} />
           </svg>
         )}
-        {tool !== 'select' && <div className="ehint">{tool === 'room' ? 'Tap where the new room goes (3 × 3 m; drag its walls to size).' : 'Tap inside a room to add a column.'}</div>}
+        {tool !== 'select' && (
+          <div className="ehint">
+            {tool === 'room' ? 'Tap where the new room goes (3 × 3 m; drag its walls to size).'
+              : tool === 'column' ? 'Tap inside a room to add a column.'
+              : tool === 'stair' ? 'Tap where the stairs go; then drag, turn and size them.'
+              : `Tap a wall to put a ${ITEM_DEFAULTS[tool].label.toLowerCase()} there.`}
+          </div>
+        )}
         {!lvl?.rooms.length && tool === 'select' && <div className="ehint">Nothing on this floor yet. Use "Add room" to draw one.</div>}
       </div>
 
       <Sheet
         plan={plan} sel={sel} level={level}
-        onChange={(p) => commit(p)} onDelete={remove} onDeleteLevel={plan.levels.length > 1 ? dropLevel : undefined}
+        onChange={(p) => commit(p)} onDelete={remove} itemSizes={itemSizes} onDeleteLevel={plan.levels.length > 1 ? dropLevel : undefined}
         onSelect={setSel}
       />
     </div>
@@ -388,7 +461,12 @@ export function PlanEditor() {
 
 function RoomLabel({ room, at }: { room: PlanRoom; at: (p: Pt) => Pt }) {
   const [x, y] = at(labelPoint(room.outline, room.holes));
-  return <text x={x} y={y} className="earea" pointerEvents="none">{room.area.toFixed(1)} m²</text>;
+  return (
+    <text x={x} y={y} className="earea" pointerEvents="none">
+      {room.name && <tspan x={x} dy="-0.6em">{room.name}</tspan>}
+      <tspan x={x} dy={room.name ? '1.3em' : 0} className={room.name ? 'esub' : ''}>{room.area.toFixed(1)} m²{room.kind === 'balcony' ? ' · balcony' : ''}</tspan>
+    </text>
+  );
 }
 
 function ScaleBar({ scale, h }: { scale: number; h: number }) {
@@ -402,20 +480,84 @@ function ScaleBar({ scale, h }: { scale: number; h: number }) {
 }
 
 /** Details of what's selected, with typed-in lengths and heights. */
-function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect }: {
-  plan: Floorplan; sel: Sel | null; level: number;
+function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, itemSizes }: {
+  plan: Floorplan; sel: Sel | null; level: number; itemSizes: ReturnType<typeof useView.getState>['itemSizes'];
   onChange: (p: Floorplan) => void; onDelete: () => void; onDeleteLevel?: () => void; onSelect: (s: Sel | null) => void;
 }) {
   const lvl = plan.levels[level];
+  const setItemSize = useView((v) => v.setItemSize);
   if (!sel) {
     return (
       <div className="esheet">
         <small>
           Drag corners and walls to fix them; double-tap a wall to add a corner there. Tap a room or wall to type exact
-          sizes. The shading underneath is what the scans saw: dark = wall, tan = floor, grey = furniture.
+          sizes. "Add tag" puts doors, windows, mirrors, railings and stairs in. The shading underneath is what the scans
+          saw: light = wall, dark grey = floor, mid grey = furniture.
           {lvl ? ` ${levelName(plan, level)}: ${lvl.rooms.length} ${lvl.rooms.length === 1 ? 'room' : 'rooms'}.` : ''}
         </small>
         {onDeleteLevel && <div className="row" style={{ marginTop: 6 }}><button onClick={onDeleteLevel}>Delete this floor</button></div>}
+      </div>
+    );
+  }
+  if (sel.kind === 'item') {
+    const f = findItem(plan, level, sel.id);
+    if (!f) return null;
+    const it = f.item, room = lvl!.rooms[f.room], loop = it.loop < 0 ? room.outline : room.holes[it.loop];
+    const L = loop ? edgeLength(loop, it.edge) : 0;
+    const up = (patch: Partial<WallItem>) => onChange(updateItem(plan, level, it.id, { ...patch, auto: false }));
+    const saved = itemSizes[it.kind];
+    return (
+      <div className="esheet">
+        <div className="row">
+          <select value={it.kind} onChange={(e) => {
+            const kind = e.target.value as WallItemKind, def = itemSizes[kind] ?? ITEM_DEFAULTS[kind];
+            up(kind === 'railing' ? { kind, d: L / 2, width: L, height: def.height, sill: 0 } : { kind, width: def.width, height: def.height, sill: def.sill });
+          }} aria-label="Kind">
+            {WALL_KINDS.map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
+          </select>
+          {it.auto && <span className="mute">found in the scans</span>}
+          <span style={{ flex: 1 }} />
+          <button onClick={() => onSelect(null)}>Close</button>
+        </div>
+        <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+          <NumberField label="Width" value={it.width} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
+          <NumberField label="Height" value={it.height} onCommit={(v) => up({ height: Math.max(0.1, v) })} />
+          {(it.kind === 'window' || it.kind === 'mirror') && <NumberField label="Sill" value={it.sill} onCommit={(v) => up({ sill: Math.max(0, v) })} />}
+          <NumberField label="From wall start" value={it.d - it.width / 2} onCommit={(v) => up({ d: v + it.width / 2 })} />
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <button onClick={() => setItemSize(it.kind, { width: it.width, height: it.height, sill: it.sill })} title="New ones of this kind get this size">
+            {saved && Math.abs(saved.width - it.width) + Math.abs(saved.height - it.height) + Math.abs(saved.sill - it.sill) < 1e-6 ? 'Default size ✓' : 'Use as default size'}
+          </button>
+          <button onClick={onDelete}>Delete</button>
+        </div>
+        <small className="mute">Drag it along its wall to move it. The wall is {L.toFixed(2)} m long.</small>
+      </div>
+    );
+  }
+  if (sel.kind === 'stair') {
+    const st = lvl?.stairs?.find((x) => x.id === sel.id);
+    if (!st) return null;
+    const up = (patch: Parameters<typeof updateStair>[3]) => onChange(updateStair(plan, level, st.id, patch));
+    const steps = Math.max(3, Math.round(st.rise / 0.18));
+    return (
+      <div className="esheet">
+        <div className="row">
+          <b>Stairs</b><span className="mute">{steps} steps of {((st.rise / steps) * 100).toFixed(0)} cm{st.auto ? ' · found in the scans' : ''}</span>
+          <span style={{ flex: 1 }} />
+          <button onClick={() => onSelect(null)}>Close</button>
+        </div>
+        <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+          <NumberField label="Width" value={st.width} onCommit={(v) => up({ width: Math.max(0.4, v) })} />
+          <NumberField label="Length" value={st.length} onCommit={(v) => up({ length: Math.max(0.5, v) })} />
+          <NumberField label="Climbs" value={st.rise} onCommit={(v) => up({ rise: Math.max(0.2, v) })} />
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <button onClick={() => up({ angle: st.angle + Math.PI / 2 })}>Turn 90°</button>
+          <button onClick={() => up({ angle: st.angle + Math.PI })}>Flip</button>
+          <button onClick={onDelete}>Delete</button>
+        </div>
+        <small className="mute">Drag the stairs to move them. The arrow points up.</small>
       </div>
     );
   }
@@ -425,12 +567,20 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect }
     return (
       <div className="esheet">
         <div className="row">
-          <b>Room</b><span className="mute">{r.area.toFixed(1)} m² · {r.outline.length} walls{r.holes.length ? ` · ${r.holes.length} columns` : ''}</span>
+          <input
+            type="text" key={`${level}:${sel.room}`} defaultValue={r.name ?? ''} placeholder="Room name" aria-label="Room name" style={{ width: 170 }}
+            onBlur={(e) => { const name = e.target.value.trim() || undefined; if (name !== r.name) onChange(setRoom(plan, level, sel.room, { name })); }}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+          <span className="mute">{r.area.toFixed(1)} m² · {r.outline.length} walls{r.holes.length ? ` · ${r.holes.length} columns` : ''}</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => onSelect(null)}>Close</button>
         </div>
         <div className="row" style={{ marginTop: 6 }}>
           <NumberField label="All walls high" value={Math.max(...r.heights)} onCommit={(h) => onChange(r.heights.reduce((p, _, i) => setEdgeHeight(p, { level, room: sel.room, loop: -1 }, i, h), plan))} />
+          <button className={r.kind === 'balcony' ? 'active' : ''} onClick={() => onChange(setRoom(plan, level, sel.room, { kind: r.kind === 'balcony' ? 'room' : 'balcony' }))}>
+            {r.kind === 'balcony' ? 'Balcony ✓' : 'Mark as balcony'}
+          </button>
           <button onClick={onDelete}>Delete room</button>
         </div>
       </div>
@@ -466,6 +616,11 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect }
       <div className="row" style={{ marginTop: 6 }}>
         <button onClick={() => onChange(insertVertex(plan, sel.ref, i))}>Add corner</button>
         <button onClick={() => onChange(setEdgeHeight(plan, sel.ref, i, h < 0.05 ? (lvl?.height ?? 2.5) : 0))}>{h < 0.05 ? 'Make it a wall' : 'Make it an opening'}</button>
+        {(['door', 'window', 'sliding'] as const).map((k) => (
+          <button key={k} onClick={() => { const r = addItem(plan, sel.ref, i, edgeLength(l.pts, i) / 2, k, itemSizes); onChange(r.plan); onSelect({ kind: 'item', id: r.id }); }}>
+            + {ITEM_DEFAULTS[k].label.replace(' glass door', '')}
+          </button>
+        ))}
         {isHole ? <button onClick={onDelete}>Delete column</button> : <button onClick={() => onSelect({ kind: 'room', level, room: sel.ref.room })}>Whole room…</button>}
       </div>
       <small className="mute">Typing a length keeps the wall's start and moves the next wall along with its end.</small>
@@ -491,3 +646,54 @@ function NumberField({ label, value, onCommit }: { label: string; value: number;
   );
 }
 
+
+/** A door, window… drawn on its wall in plan symbols. */
+function ItemShape({ it, room, loop, at, sel }: { it: WallItem; room: PlanRoom; loop: Pt[]; at: (p: Pt) => Pt; sel: boolean }) {
+  const a = loop[it.edge], b = loop[(it.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], c = itemCentre(loop, it), hw = it.width / 2;
+  // which side of the wall is the room
+  let n: Pt = [-u[1], u[0]];
+  if (!inRoom(room, [c[0] + n[0] * 0.15, c[1] + n[1] * 0.15])) n = [-n[0], -n[1]];
+  const P = (along: number, across: number) => at([c[0] + u[0] * along + n[0] * across, c[1] + u[1] * along + n[1] * across]);
+  const [p0, p1] = [P(-hw, 0), P(hw, 0)];
+  const seg = (q: Pt, r: Pt, cls: string) => <line x1={q[0]} y1={q[1]} x2={r[0]} y2={r[1]} className={cls} />;
+  const k = it.kind;
+  return (
+    <g className={`eitem k-${k}${sel ? ' sel' : ''}`}>
+      {k !== 'mirror' && seg(p0, p1, 'egap')}
+      {k === 'window' && <>{seg(P(-hw, -0.04), P(hw, -0.04), 'eline')}{seg(P(-hw, 0.04), P(hw, 0.04), 'eline')}</>}
+      {k === 'door' && (() => {
+        const r = it.width, [hx, hy] = P(-hw, 0), [ox, oy] = P(-hw, r), [ex, ey] = p1;
+        const sr = Math.hypot(ox - hx, oy - hy);
+        const sweep = ((ox - hx) * (ey - hy) - (oy - hy) * (ex - hx)) > 0 ? 0 : 1;
+        return <>{seg([hx, hy], [ox, oy], 'eline')}<path d={`M${ox},${oy}A${sr},${sr} 0 0 ${sweep} ${ex},${ey}`} className="earc" /></>;
+      })()}
+      {k === 'sliding' && <>{seg(P(-hw, -0.03), P(hw * 0.1, -0.03), 'eline')}{seg(P(-hw * 0.1, 0.03), P(hw, 0.03), 'eline')}</>}
+      {k === 'barn' && <>{seg(P(-hw - 0.05, 0.08), P(hw + 0.05, 0.08), 'eline')}{seg(P(-hw * 2, 0.13), P(hw * 1.1, 0.13), 'erail')}</>}
+      {k === 'mirror' && seg(P(-hw, 0.06), P(hw, 0.06), 'emirror')}
+      {k === 'railing' && seg(p0, p1, 'erailing')}
+      {k === 'opening' && <>{seg(P(-hw, -0.08), P(-hw, 0.08), 'eline')}{seg(P(hw, -0.08), P(hw, 0.08), 'eline')}</>}
+      <line x1={p0[0]} y1={p0[1]} x2={p1[0]} y2={p1[1]} className="ehit eitemhit" data-h={`i:${it.id}`} />
+    </g>
+  );
+}
+
+/** Stairs: the footprint, its treads, and an arrow pointing up. */
+function StairShape({ st, at, sel }: { st: NonNullable<Floorplan['levels'][number]['stairs']>[number]; at: (p: Pt) => Pt; sel: boolean }) {
+  const cs = stairCorners(st).map(at);
+  const steps = Math.max(3, Math.round(st.rise / 0.18)), treads: string[] = [];
+  for (let k = 1; k < steps; k++) {
+    const t = k / steps, q = [cs[0][0] + (cs[1][0] - cs[0][0]) * t, cs[0][1] + (cs[1][1] - cs[0][1]) * t], r = [cs[3][0] + (cs[2][0] - cs[3][0]) * t, cs[3][1] + (cs[2][1] - cs[3][1]) * t];
+    treads.push(`M${q[0]},${q[1]}L${r[0]},${r[1]}`);
+  }
+  const m0 = [(cs[0][0] + cs[3][0]) / 2, (cs[0][1] + cs[3][1]) / 2], m1 = [(cs[1][0] + cs[2][0]) / 2, (cs[1][1] + cs[2][1]) / 2];
+  const ang = Math.atan2(m1[1] - m0[1], m1[0] - m0[0]), hx = m0[0] + (m1[0] - m0[0]) * 0.88, hy = m0[1] + (m1[1] - m0[1]) * 0.88;
+  const head = [ang + 2.6, ang - 2.6].map((g) => `${hx + Math.cos(g) * 9},${hy + Math.sin(g) * 9}`);
+  return (
+    <g className={`estair${sel ? ' sel' : ''}`} data-h={`s:${st.id}`}>
+      <polygon points={cs.map((p) => p.join(',')).join(' ')} className="estairbox" />
+      <path d={treads.join('')} className="estep" />
+      <path d={`M${m0[0] + (m1[0] - m0[0]) * 0.1},${m0[1] + (m1[1] - m0[1]) * 0.1}L${hx},${hy}M${head[0]}L${hx},${hy}L${head[1]}`} className="earrow" />
+    </g>
+  );
+}

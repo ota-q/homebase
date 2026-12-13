@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { Scan } from '../db/schema';
 import { useScans } from '../store/useScans';
-import { useView } from '../store/useView';
 import { FinePad } from './FinePad';
 import { StitchControls } from './StitchControls';
 
 export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
   const { scans, selected, addFiles, select } = useScans();
-  const cut = useCutaway();
 
   return (
     <section>
-      <h2>Scans</h2>
+      <h2>Upload</h2>
+      <label className="pill filepick on">
+        Add scans (.glb)
       <input
         type="file"
         accept=".glb"
@@ -27,23 +27,16 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
           onMessage(n > 1 ? `${n} scans saved on this device. Tap Auto-stitch to line them up.` : '1 scan saved on this device.');
         }}
       />
-      <small>GLB exports from your scanning app. Add several at once. They stay on this device.</small>
+      </label>
+      <p className="note">GLB exports from your scanning app. Add several at once. They stay on this device. Then stitch them and make the floor plan (Plan).</p>
       {scans.map((s) => (
         <ScanRow key={s.id} scan={s} current={s.id === selected} onSelect={() => select(s.id)} />
       ))}
-      {!scans.length && <p><small>No scans yet, so you see the sample room.</small></p>}
+      {!scans.length && <p className="note">No scans yet, so you see the sample room.</p>}
       <StitchControls />
       <FinePad />
-      <label htmlFor="cut">Cutaway height (hide ceiling)</label>
-      <input id="cut" type="range" min={0.5} max={8} step={0.05} value={cut.value} onChange={(e) => cut.set(+e.target.value)} />
     </section>
   );
-}
-
-function useCutaway() {
-  const value = useView((s) => s.cutaway);
-  const set = useView((s) => s.set);
-  return { value, set: (cutaway: number) => set({ cutaway }) };
 }
 
 function ScanRow({ scan, current, onSelect }: { scan: Scan; current: boolean; onSelect: () => void }) {

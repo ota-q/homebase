@@ -3,6 +3,7 @@ import type { Floorplan, Pt } from '../src/lib/floorplan';
 import {
   addHole, addLevel, addRoom, deleteHole, deleteRoom, deleteVertex, edgeLength, inRoom, insertVertex,
   moveEdge, moveVertex, setEdgeHeight, setEdgeLength, snapCorner, type LoopRef,
+  addItem, updateItem, deleteItem, findItem, nearestWall, itemCentre, addStair, stairCorners, setRoom,
 } from '../src/lib/planEdit';
 
 // an L: 6×3 plus 3×2 on top of the left half, counter-clockwise
@@ -91,5 +92,49 @@ describe('planMask', () => {
     expect(m.inside(8, 1, 1)).toBe(false); // through a mirror
     expect(m.inside(1, -2, 1)).toBe(false); // the street below
     expect(m.inside(1, 3.5, 1)).toBe(false); // above the roof
+  });
+});
+
+describe('doors and windows in walls', () => {
+  it('places items on walls, keeps them on the wall, and follows corner edits', () => {
+    // a window 1 m from the start of the 6 m bottom wall (edge 0)
+    let { plan: p, id } = addItem(plan(), O, 0, 1, 'window');
+    expect(findItem(p, 0, id)!.item).toMatchObject({ kind: 'window', edge: 0, d: 1, width: 1.2, sill: 0.9 });
+    p = updateItem(p, 0, id, { d: 10 }); // pushed past the end: stops at the corner
+    expect(findItem(p, 0, id)!.item.d).toBeCloseTo(6 - 0.6, 6);
+    p = updateItem(p, 0, id, { d: 4 });
+    // add a corner at x = 2 on the same wall: the window (centre x = 4) moves to the second half
+    p = insertVertex(p, O, 0, [2, 0]);
+    let it = findItem(p, 0, id)!.item;
+    expect(it.edge).toBe(1);
+    expect(it.d).toBeCloseTo(2, 6);
+    expect(itemCentre(room(p).outline, it)).toEqual([4, 0]);
+    // and back: delete that corner, the window stays where it is
+    p = deleteVertex(p, O, 1);
+    it = findItem(p, 0, id)!.item;
+    expect(it.edge).toBe(0);
+    expect(it.d).toBeCloseTo(4, 6);
+    p = deleteItem(p, 0, id);
+    expect(room(p).items).toHaveLength(0);
+  });
+
+  it('a railing takes the whole wall; the nearest wall is found from a tap', () => {
+    const { plan: p, id } = addItem(plan(), O, 2, 0, 'railing'); // (6,3)→(3,3)
+    expect(findItem(p, 0, id)!.item).toMatchObject({ width: 3, d: 1.5 });
+    const w = nearestWall(plan(), 0, [4.5, 3.2])!;
+    expect(w.edge).toBe(2);
+    expect(w.d).toBeCloseTo(1.5, 6);
+    expect(nearestWall(plan(), 0, [2, 2])).toBeUndefined();
+  });
+
+  it('stairs and room tags', () => {
+    let p = addLevel(plan(), 2.7);
+    const { plan: q, id } = addStair(p, 0, [2, 2]);
+    p = q;
+    const st = p.levels[0].stairs!.find((s) => s.id === id)!;
+    expect(st.rise).toBeCloseTo(2.7, 6);
+    expect(stairCorners(st)).toHaveLength(4);
+    p = setRoom(p, 0, 0, { name: 'Living', kind: 'balcony' });
+    expect(room(p)).toMatchObject({ name: 'Living', kind: 'balcony' });
   });
 });

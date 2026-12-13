@@ -1,4 +1,5 @@
 import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
+import { ITEM_DEFAULTS, type Stair, type WallItem, type WallItemKind } from './openings';
 
 /**
  * Editing a floor plan by hand. Every operation is pure: it returns a new plan and leaves the old
@@ -115,7 +116,18 @@ export function insertVertex(plan: Floorplan, r: LoopRef, i: number, p?: Pt): Fl
   const q: Pt = p ?? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const pts = [...l.pts.slice(0, i + 1), q, ...l.pts.slice(i + 1)];
   const heights = [...l.heights.slice(0, i + 1), l.heights[i], ...l.heights.slice(i + 1)];
-  return withLoop(plan, r, pts, heights);
+  const split = len(sub(q, a));
+  const next = withLoop(plan, r, pts, heights);
+  return remapItems(next, r, (it) =>
+    it.edge < i ? it : it.edge > i ? { ...it, edge: it.edge + 1 } : it.d < split ? it : { ...it, edge: i + 1, d: it.d - split });
+}
+
+/** Rewrite the wall items of one loop (dropping those mapped to undefined). */
+function remapItems(plan: Floorplan, r: LoopRef, f: (it: WallItem) => WallItem | undefined): Floorplan {
+  const room = plan.levels[r.level]?.rooms[r.room];
+  if (!room?.items?.length) return plan;
+  const items = room.items.flatMap((it) => (it.loop === r.loop ? (f(it) ?? []) : [it]));
+  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, k) => (k === r.room ? { ...x, items } : x)));
 }
 
 /** Remove a corner; the two walls it joined become one (as tall as the taller). Keeps at least a triangle. */
@@ -125,7 +137,21 @@ export function deleteVertex(plan: Floorplan, r: LoopRef, i: number): Floorplan 
   const n = l.pts.length, before = (i - 1 + n) % n;
   const pts = l.pts.filter((_, k) => k !== i);
   const heights = l.heights.map((h, k) => (k === before ? Math.max(h, l.heights[i]) : h)).filter((_, k) => k !== i);
-  return withLoop(plan, r, pts, heights);
+  // items on the two joined walls move onto the new one, where they were
+  const A = l.pts[before], B = l.pts[(i + 1) % n], u = sub(B, A), U = len(u) || 1;
+  const merged = before > i ? before - 1 : before;
+  const next = withLoop(plan, r, pts, heights);
+  return remapItems(next, r, (it) => {
+    if (it.edge !== before && it.edge !== i) return { ...it, edge: it.edge > i ? it.edge - 1 : it.edge };
+    const p = itemCentre(l.pts, it);
+    return { ...it, edge: merged, d: ((p[0] - A[0]) * u[0] + (p[1] - A[1]) * u[1]) / U };
+  });
+}
+
+/** Centre of a wall item, world x/z. */
+export function itemCentre(pts: Pt[], it: { edge: number; d: number }): Pt {
+  const a = pts[it.edge], b = pts[(it.edge + 1) % pts.length], L = len(sub(b, a)) || 1;
+  return [a[0] + ((b[0] - a[0]) * it.d) / L, a[1] + ((b[1] - a[1]) * it.d) / L];
 }
 
 /** Set one wall's height (metres above the level's floor). 0 makes it an opening with no wall. */
@@ -142,7 +168,12 @@ export function deleteRoom(plan: Floorplan, level: number, room: number): Floorp
 export function deleteHole(plan: Floorplan, r: LoopRef): Floorplan {
   if (r.loop < 0) return deleteRoom(plan, r.level, r.room);
   const rooms = plan.levels[r.level].rooms.map((room, i) =>
-    i !== r.room ? room : measured({ ...room, holes: room.holes.filter((_, k) => k !== r.loop), holeHeights: room.holeHeights.filter((_, k) => k !== r.loop) }),
+    i !== r.room ? room : measured({
+      ...room,
+      holes: room.holes.filter((_, k) => k !== r.loop),
+      holeHeights: room.holeHeights.filter((_, k) => k !== r.loop),
+      items: room.items?.filter((it) => it.loop !== r.loop).map((it) => (it.loop > r.loop ? { ...it, loop: it.loop - 1 } : it)),
+    }),
   );
   return withRooms(plan, r.level, rooms);
 }
@@ -214,4 +245,113 @@ export function snapCorner(plan: Floorplan, p: Pt, neighbours: Pt[], tol = 0.08,
     if (Math.abs(b - z) < bz) { bz = Math.abs(b - z); sz = b; }
   }
   return rot(sx, sz, plan.angle);
+}
+
+// ---- doors, windows, mirrors, railings
+
+let seq = 0;
+export const newItemId = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+/** Item sizes to use when adding one: the built-in ones, or the user's saved defaults. */
+export type ItemSizes = Partial<Record<WallItemKind, { width: number; height: number; sill: number }>>;
+
+/** Keep an item on its wall: centre at least half its width from either end. */
+function clampOnWall(it: WallItem, L: number): WallItem {
+  const width = Math.min(it.width, L);
+  return { ...it, width, d: Math.max(width / 2, Math.min(L - width / 2, it.d)) };
+}
+
+function withItems(plan: Floorplan, level: number, room: number, f: (items: WallItem[], room: PlanRoom) => WallItem[]): Floorplan {
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, items: f(x.items ?? [], x) } : x)));
+}
+
+/** Put a door, window… on a wall, centred `d` metres along it. */
+export function addItem(plan: Floorplan, r: LoopRef, edge: number, d: number, kind: WallItemKind, sizes: ItemSizes = {}): { plan: Floorplan; id: string } {
+  const l = loopOf(plan, r);
+  if (!l) return { plan, id: '' };
+  const L = edgeLength(l.pts, edge), def = sizes[kind] ?? ITEM_DEFAULTS[kind];
+  const railing = kind === 'railing';
+  const it = clampOnWall({ id: newItemId(), kind, loop: r.loop, edge, d: railing ? L / 2 : d, width: railing ? L : def.width, height: def.height, sill: def.sill }, L);
+  return { plan: withItems(plan, r.level, r.room, (items) => [...items, it]), id: it.id };
+}
+
+export function findItem(plan: Floorplan, level: number, id: string): { room: number; item: WallItem } | undefined {
+  const rooms = plan.levels[level]?.rooms ?? [];
+  for (let k = 0; k < rooms.length; k++) {
+    const item = rooms[k].items?.find((x) => x.id === id);
+    if (item) return { room: k, item };
+  }
+  return undefined;
+}
+
+/** Change an item (kind, size, position along its wall). Sizes stay on the wall. */
+export function updateItem(plan: Floorplan, level: number, id: string, patch: Partial<Omit<WallItem, 'id' | 'loop' | 'edge'>>): Floorplan {
+  const f = findItem(plan, level, id);
+  if (!f) return plan;
+  const l = loopOf(plan, { level, room: f.room, loop: f.item.loop });
+  if (!l) return plan;
+  return withItems(plan, level, f.room, (items) => items.map((x) => (x.id === id ? clampOnWall({ ...x, ...patch }, edgeLength(l.pts, x.edge)) : x)));
+}
+
+export function deleteItem(plan: Floorplan, level: number, id: string): Floorplan {
+  const f = findItem(plan, level, id);
+  return f ? withItems(plan, level, f.room, (items) => items.filter((x) => x.id !== id)) : plan;
+}
+
+/** The wall nearest a point on a level (within `maxDist`), and where along it the point falls. */
+export function nearestWall(plan: Floorplan, level: number, p: Pt, maxDist = 0.4): { ref: LoopRef; edge: number; d: number; dist: number } | undefined {
+  let best: { ref: LoopRef; edge: number; d: number; dist: number } | undefined;
+  plan.levels[level]?.rooms.forEach((room, ri) =>
+    [room.outline, ...room.holes].forEach((loop, li) =>
+      loop.forEach((a, e) => {
+        const b = loop[(e + 1) % loop.length], u = sub(b, a), L = len(u);
+        if (L < 1e-6) return;
+        const t = Math.max(0, Math.min(L, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / L));
+        const dist = Math.hypot(p[0] - a[0] - (u[0] * t) / L, p[1] - a[1] - (u[1] * t) / L);
+        if (dist <= maxDist && (!best || dist < best.dist)) best = { ref: { level, room: ri, loop: li - 1 }, edge: e, d: t, dist };
+      }),
+    ),
+  );
+  return best;
+}
+
+// ---- rooms and stairs
+
+export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: 'room' | 'balcony' }): Floorplan {
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, ...patch } : x)));
+}
+
+function withStairs(plan: Floorplan, level: number, f: (s: Stair[]) => Stair[]): Floorplan {
+  return { ...plan, levels: plan.levels.map((l, i) => (i === level ? { ...l, stairs: f(l.stairs ?? []) } : l)) };
+}
+
+/** Add a straight flight centred at `at`, climbing along the plan's main direction to the next floor. */
+export function addStair(plan: Floorplan, level: number, at: Pt): { plan: Floorplan; id: string } {
+  const lvl = plan.levels[level];
+  if (!lvl) return { plan, id: '' };
+  const rise = (plan.levels[level + 1]?.y ?? lvl.y + 2.8) - lvl.y;
+  const steps = Math.max(3, Math.round(rise / 0.18));
+  const st: Stair = { id: newItemId(), at, width: 0.9, length: Math.round((steps - 1) * 0.26 * 100) / 100, angle: plan.angle, rise };
+  return { plan: withStairs(plan, level, (s) => [...s, st]), id: st.id };
+}
+
+export function updateStair(plan: Floorplan, level: number, id: string, patch: Partial<Omit<Stair, 'id'>>): Floorplan {
+  return withStairs(plan, level, (s) => s.map((x) => (x.id === id ? { ...x, ...patch, auto: false } : x)));
+}
+
+export function deleteStair(plan: Floorplan, level: number, id: string): Floorplan {
+  return withStairs(plan, level, (s) => s.filter((x) => x.id !== id));
+}
+
+/** Corners of a stair's footprint (world), starting at the bottom left. */
+export function stairCorners(st: Stair): Pt[] {
+  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), l = st.length / 2, w = st.width / 2;
+  return [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => [st.at[0] + ux * a - uz * b, st.at[1] + uz * a + ux * b] as Pt);
+}
+
+/** The level a point (world height y) belongs to: the highest whose floor is at most a little above it. */
+export function levelAt(plan: Floorplan, y: number): number {
+  let k = 0;
+  plan.levels.forEach((l, i) => { if (l.y <= y + 0.3) k = i; });
+  return k;
 }

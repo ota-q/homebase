@@ -1,4 +1,5 @@
 import { signedArea, type Floorplan, type Pt } from './floorplan';
+import { itemCentre, stairCorners } from './planEdit';
 
 const WALL = 10; // drawn wall thickness, cm
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -93,9 +94,41 @@ export function planSvg(plan: Floorplan, levelIndex = 0, opts: { title?: string 
         out.push(`<text x="${cm(mx)}" y="${cm(mz)}" font-size="${font}" fill="#6b665f" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(1)} ${cm(mx)} ${cm(mz)})">${len.toFixed(2)} m</text>`);
       });
     });
+    // doors, windows…: a gap in the wall band with a plan symbol
+    for (const it of room.items ?? []) {
+      const loop = it.loop < 0 ? room.outline : room.holes[it.loop];
+      if (!loop?.[it.edge]) continue;
+      const a = loop[it.edge], b = loop[(it.edge + 1) % loop.length], u = norm(b[0] - a[0], b[1] - a[1]);
+      const ccw = signedArea(loop) > 0, o: Pt = ccw === it.loop < 0 ? [u[1], -u[0]] : [-u[1], u[0]]; // away from the room
+      const c = itemCentre(loop, it), hw = it.width / 2, t = WALL / 100;
+      const P = (al: number, ac: number) => `${cm(c[0] + u[0] * al + o[0] * ac)},${cm(c[1] + u[1] * al + o[1] * ac)}`;
+      const line = (p: string, q: string, w = 1.5, extra = '') => out.push(`<path d="M${p}L${q}" stroke="#3a3530" stroke-width="${w}" fill="none"${extra}/>`);
+      if (it.kind !== 'mirror') out.push(`<path d="M${P(-hw, t / 2)}L${P(hw, t / 2)}" stroke="#fff" stroke-width="${WALL + 1}"/>`);
+      if (it.kind === 'window') { line(P(-hw, t * 0.3), P(hw, t * 0.3)); line(P(-hw, t * 0.7), P(hw, t * 0.7)); line(P(-hw, 0), P(-hw, t)); line(P(hw, 0), P(hw, t)); }
+      else if (it.kind === 'door') {
+        const r = cm(it.width);
+        line(P(-hw, 0), P(-hw, -it.width));
+        out.push(`<path d="M${P(-hw, -it.width)}A${r},${r} 0 0 ${ccw === it.loop < 0 ? 1 : 0} ${P(hw, 0)}" stroke="#6b665f" stroke-width="1" fill="none" stroke-dasharray="4 4"/>`);
+      } else if (it.kind === 'sliding') { line(P(-hw, t * 0.35), P(hw * 0.1, t * 0.35)); line(P(-hw * 0.1, t * 0.65), P(hw, t * 0.65)); }
+      else if (it.kind === 'barn') { line(P(-hw - 0.05, -0.05), P(hw + 0.05, -0.05), 3); }
+      else if (it.kind === 'mirror') line(P(-hw, -0.03), P(hw, -0.03), 3, ' stroke-opacity=".5"');
+      else if (it.kind === 'railing') line(P(-hw, t / 2), P(hw, t / 2), 2, ' stroke-dasharray="3 5"');
+    }
     const [lx, lz] = labelPoint(room.outline, room.holes);
-    out.push(`<text x="${cm(lx)}" y="${cm(lz)}" font-size="${font * 1.15}" fill="#222" text-anchor="middle"><tspan x="${cm(lx)}" dy="-0.2em" font-weight="600">${level.rooms.length > 1 ? `Room ${ri + 1}` : 'Room'}</tspan><tspan x="${cm(lx)}" dy="1.3em">${room.area.toFixed(1)} m²</tspan></text>`);
+    const name = room.name ?? (room.kind === 'balcony' ? 'Balcony' : level.rooms.length > 1 ? `Room ${ri + 1}` : 'Room');
+    out.push(`<text x="${cm(lx)}" y="${cm(lz)}" font-size="${font * 1.15}" fill="#222" text-anchor="middle"><tspan x="${cm(lx)}" dy="-0.2em" font-weight="600">${esc(name)}</tspan><tspan x="${cm(lx)}" dy="1.3em">${room.area.toFixed(1)} m²</tspan></text>`);
   });
+
+  for (const st of level.stairs ?? []) {
+    const cs = stairCorners(st), steps = Math.max(3, Math.round(st.rise / 0.18));
+    out.push(`<polygon points="${cs.map((p) => `${cm(p[0])},${cm(p[1])}`).join(' ')}" fill="#fff" stroke="#3a3530" stroke-width="2"/>`);
+    const L = (t: number, i: number, j: number) => `${cm(cs[i][0] + (cs[j][0] - cs[i][0]) * t)},${cm(cs[i][1] + (cs[j][1] - cs[i][1]) * t)}`;
+    for (let k = 1; k < steps; k++) out.push(`<path d="M${L(k / steps, 0, 1)}L${L(k / steps, 3, 2)}" stroke="#a59d93" stroke-width="1"/>`);
+    const m = (t: number): Pt => [(cs[0][0] + cs[3][0]) / 2 + ((cs[1][0] + cs[2][0]) / 2 - (cs[0][0] + cs[3][0]) / 2) * t, (cs[0][1] + cs[3][1]) / 2 + ((cs[1][1] + cs[2][1]) / 2 - (cs[0][1] + cs[3][1]) / 2) * t];
+    const [a, b] = [m(0.1), m(0.9)];
+    out.push(`<path d="M${cm(a[0])},${cm(a[1])}L${cm(b[0])},${cm(b[1])}" stroke="#222" stroke-width="1.5" marker-end="url(#up)"/>`);
+  }
+  if (level.stairs?.length) out.splice(2, 0, '<defs><marker id="up" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10" fill="none" stroke="#222"/></marker></defs>');
 
   // scale bar and ceiling height
   const sy = maxZ - 30, sx = minX + 30;

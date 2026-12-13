@@ -2,12 +2,16 @@ import { create } from 'zustand';
 import { db } from '../db/db';
 import { newId, type Plan } from '../db/schema';
 import type { Floorplan, PlanRoom } from '../lib/floorplan';
+import type { Furniture } from '../lib/furniture';
 import { floorplanInWorker } from '../scene/geometryClient';
 import { sampleScan } from '../scene/scanSampling';
 import { useScans } from './useScans';
 import { useView } from './useView';
 
 const HISTORY = 100;
+
+/** The plan plus what's placed in it. */
+export type House = Floorplan & { furniture?: Furniture[] };
 
 interface PlanState {
   plan?: Plan;
@@ -25,7 +29,10 @@ interface PlanState {
   setLevel: (level: number) => void;
   setEditing: (editing: boolean) => void;
   /** Replace the plan with an edited version (undoable, saved). */
-  change: (next: Floorplan) => void;
+  change: (next: House) => void;
+  /** Start over from a saved house (a preset), or from nothing. */
+  adopt: (house: House) => Promise<void>;
+  startBlank: () => Promise<void>;
   undo: () => void;
   redo: () => void;
 }
@@ -77,8 +84,9 @@ export const usePlan = create<PlanState>((set, get) => ({
       const inputs = scans.map((s) => ({ id: s.id, samples: sampleScan(s.id, s.tilt), pose: s.align }));
       const fp = await floorplanInWorker(inputs);
       if (!fp.levels.length) throw new Error('No floor found. Check the scans are upright.');
-      const plan: Plan = { ...fp, id: newId(), createdAt: Date.now(), scanIds: scans.map((s) => s.id) };
       const old = get().plan;
+      // furniture stays where it was
+      const plan: Plan = { ...fp, id: newId(), createdAt: Date.now(), scanIds: scans.map((s) => s.id), furniture: old?.furniture };
       await db.transaction('rw', db.plans, async () => {
         if (old) await db.plans.delete(old.id);
         await db.plans.put(plan);
@@ -94,6 +102,21 @@ export const usePlan = create<PlanState>((set, get) => ({
     if (old) await db.plans.delete(old.id);
     set({ plan: undefined, past: [], future: [], editing: false, level: 0 });
     useView.getState().set({ display: 'scans' });
+  },
+  async adopt(house) {
+    const old = get().plan;
+    const plan: Plan = { ...house, id: newId(), createdAt: Date.now(), scanIds: [], editedAt: Date.now() };
+    await db.transaction('rw', db.plans, async () => {
+      if (old) await db.plans.delete(old.id);
+      await db.plans.put(plan);
+    });
+    set({ plan, level: 0, past: [], future: [], error: undefined });
+    lookInside(plan);
+    useView.getState().set({ display: 'plan' });
+  },
+  async startBlank() {
+    await get().adopt({ angle: 0, levels: [{ y: 0, height: 2.6, rooms: [] }], furniture: [] });
+    set({ editing: true });
   },
   setLevel: (level) => set({ level }),
   setEditing: (editing) => set({ editing }),
