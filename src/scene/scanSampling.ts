@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SampleBuilder, type Samples } from '../lib/samples';
+import { fullGeometry } from './loadGlb';
 
 /** Loaded scans by id: the inner group (centring + upright fix) under the outer alignment group. */
 export const scanObjects = new Map<string, THREE.Object3D>();
@@ -23,7 +24,7 @@ export function sampleScan(id: string, tilt: number): Samples {
     if (!(o instanceof THREE.Mesh)) return;
     const m = new THREE.Matrix4();
     for (let p: THREE.Object3D | null = o; p && p !== outer; p = p.parent) m.premultiply(p.matrix);
-    const g = o.geometry as THREE.BufferGeometry, pos = g.attributes.position, idx = g.index;
+    const g = fullGeometry(o), pos = g.attributes.position, idx = g.index;
     const n = idx ? idx.count : pos.count;
     for (let t = 0; t + 2 < n; t += 3) {
       const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;

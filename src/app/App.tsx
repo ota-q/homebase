@@ -5,11 +5,13 @@ import { LightingPanel } from './LightingPanel';
 import { ScansPanel } from './ScansPanel';
 import { FloorplanPanel } from './FloorplanPanel';
 import { usePlan } from '../store/usePlan';
+import { PlanEditor } from './PlanEditor';
 
 export function App() {
   const [message, setMessage] = useState('Sample room. Add your scans to replace it.');
   const load = useScans((s) => s.load);
   const loadPlan = usePlan((s) => s.load);
+  const editing = usePlan((s) => s.editing);
   useEffect(() => {
     loadPlan().catch(console.error);
     load().catch((e) => {
@@ -36,6 +38,7 @@ export function App() {
           </small>
         </section>
       </aside>
+      {editing && <PlanEditor />}
     </>
   );
 }

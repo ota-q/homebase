@@ -2,13 +2,15 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { newId, type Lamp, type LightingLook } from '../db/schema';
 
-type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display';
+type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
 
 interface ViewState {
   display: Display;
+  /** Hide the parts of the scans outside the floor plan (reflections, the street…). */
+  trimScans: boolean;
   cutaway: number;
   timeOfDay: number;
   sunAzimuth: number;
@@ -35,6 +37,7 @@ export const useView = create<ViewState>()(
   persist(
     (set, get) => ({
       display: 'scans',
+      trimScans: true,
       cutaway: 4,
       timeOfDay: 15,
       sunAzimuth: 40,

@@ -1,5 +1,5 @@
 import type { Pose } from './align';
-import { concatPoints, condense, features, poseToRigid, transformPoints, type Features, type Points2, type Rigid2 } from './features';
+import { band, concatPoints, condense, features, poseToRigid, transformPoints, type Features, type Points2, type Rigid2 } from './features';
 import { Grid, PointIndex } from './grid';
 import type { Samples } from './samples';
 
@@ -173,10 +173,10 @@ function localSearch(maps: ReturnType<typeof refMaps>, cells: ReturnType<typeof 
 
 function thin(p: Points2, max: number): Points2 {
   if (p.count <= max) return p;
-  const stride = p.count / max, o = { ...p, x: new Float64Array(max), z: new Float64Array(max), w: new Float64Array(max), nx: new Float64Array(max), nz: new Float64Array(max), count: max };
+  const stride = p.count / max, o = { ...p, x: new Float64Array(max), z: new Float64Array(max), y: new Float64Array(max), w: new Float64Array(max), nx: new Float64Array(max), nz: new Float64Array(max), count: max };
   for (let k = 0; k < max; k++) {
     const i = Math.floor(k * stride);
-    o.x[k] = p.x[i]; o.z[k] = p.z[i]; o.nx[k] = p.nx[i]; o.nz[k] = p.nz[i]; o.w[k] = p.w[i] * stride;
+    o.x[k] = p.x[i]; o.z[k] = p.z[i]; o.y[k] = p.y[i]; o.nx[k] = p.nx[i]; o.nz[k] = p.nz[i]; o.w[k] = p.w[i] * stride;
   }
   return o;
 }
@@ -297,17 +297,76 @@ export function gradeOf(overlap: number, errorCm: number, ambiguous: boolean, cl
   return 'failed';
 }
 
+type Registration = { pose: Pose; quality: Quality; overlap: number; errorCm: number; ambiguous: boolean; slides: boolean; clash: number; merit: number };
+
+/** Only the part of a scan between two heights. */
+function slice(f: Features, lo: number, hi: number): Features {
+  return { ...f, wall: band(f.wall, lo, hi), floor: band(f.floor, lo, hi), tall: band(f.tall, lo, hi) };
+}
+
+/**
+ * The part of the reference a scan standing at `lo`..`hi` should match. Walls reach a metre lower:
+ * seen from downstairs, the outside walls of a loft stop at the underside of its floor.
+ */
+function storey(f: Features, lo: number, hi: number): Features {
+  return { ...f, wall: band(f.wall, lo - 1.1, hi), floor: band(f.floor, lo, lo + 0.25), tall: band(f.tall, lo - 1.1, hi) };
+}
+
+const weight = (p: Points2) => { let w = 0; for (let k = 0; k < p.count; k++) w += p.w[k]; return w; };
+
+/**
+ * Height offsets worth trying: every way one of the scan's floors could sit on one of the
+ * reference's floors, and the two ceilings meeting. Each comes with its support: how much
+ * matching floor or ceiling backs it (m²), to choose between offsets the walls fit equally well.
+ */
+function heightOffsets(ref: Features, mov: Features): { dy: number; support: number }[] {
+  const out: { dy: number; support: number }[] = [];
+  const add = (dy: number, support: number) => {
+    const o = out.find((x) => Math.abs(x.dy - dy) <= 0.15);
+    if (o) o.support = Math.max(o.support, support);
+    else out.push({ dy, support });
+  };
+  add(ref.floorY - mov.floorY, 0);
+  ref.levels.forEach((l, i) => mov.levels.forEach((m, j) => add(l - m, Math.min(ref.levelArea[i] ?? 0, mov.levelArea[j] ?? 0))));
+  // A scan made downstairs never sees the top of the loft floor, but both see the same roof.
+  add(ref.ceilY - mov.ceilY, Math.min(ref.ceilArea, mov.ceilArea));
+  return out;
+}
+
 /**
  * Place one scan (features in its own frame) against the reference (world frame).
  * `mode: 'local'` only searches near the current pose: use it after nudging a scan by hand.
+ * Scans can stand on different storeys: each plausible height offset is tried, matching only
+ * the slice of the reference at the scan's own height.
  */
-export function registerScan(ref: Features, mov: Features, current: Pose, mode: 'global' | 'local' = 'global', index?: PointIndex) {
+export function registerScan(ref: Features, mov: Features, current: Pose, mode: 'global' | 'local' = 'global', index?: PointIndex): Registration {
+  let offsets = heightOffsets(ref, mov);
+  if (mode === 'local') offsets = [offsets.reduce((a, b) => (Math.abs(b.dy - current.y) < Math.abs(a.dy - current.y) ? b : a))];
+  const own = slice(mov, mov.floorY - 0.1, mov.ceilY + 0.1);
+  const tried: (Registration & { support: number })[] = [];
+  for (const { dy, support } of offsets) {
+    const lo = mov.floorY + dy - 0.1, hi = mov.ceilY + dy + 0.1;
+    const whole = ref.floorY >= lo - 0.3 && ref.ceilY <= hi + 0.3 && Math.abs(dy - (ref.floorY - mov.floorY)) < 0.15;
+    const part = whole ? ref : storey(ref, lo, hi);
+    if (weight(part.wall) < 0.05 * weight(own.wall) || weight(part.wall) < 0.5) continue;
+    tried.push({ ...registerFlat(part, whole ? mov : own, current, mode, whole ? index : undefined, dy), support });
+  }
+  // Walls run on up through every storey, so they often fit about as well at several heights:
+  // among the fits nearly as good as the best, trust the height most floor or ceiling agrees with.
+  const top = Math.max(...tried.map((t) => rank[t.quality]));
+  const good = tried.filter((t) => rank[t.quality] === top);
+  const bestMerit = Math.max(...good.map((t) => t.merit));
+  const best = good.filter((t) => t.merit >= bestMerit - 0.1 * Math.abs(bestMerit)).sort((a, b) => b.support - a.support || b.merit - a.merit)[0];
+  return best ?? { pose: current, quality: 'failed', overlap: 0, errorCm: Infinity, ambiguous: false, slides: false, clash: 1, merit: -Infinity };
+}
+
+function registerFlat(ref: Features, mov: Features, current: Pose, mode: 'global' | 'local', index: PointIndex | undefined, dy: number): Registration {
   const fine = refMaps(ref, 0.05), cells = movingCells(mov, 0.05);
   const starts = mode === 'global' ? globalSearch(ref, mov).map((c) => c.t) : [poseToRigid(current)];
   const refined = starts
     .map((t) => localSearch(fine, cells, t, mode === 'global' ? 0.25 : 0.4, mode === 'global' ? 3 : 6))
     .sort((a, b) => b.score - a.score);
-  if (!refined.length) return { pose: current, quality: 'failed' as Quality, overlap: 0, errorCm: Infinity, ambiguous: false, slides: false, clash: 1 };
+  if (!refined.length) return { pose: current, quality: 'failed', overlap: 0, errorCm: Infinity, ambiguous: false, slides: false, clash: 1, merit: -Infinity };
   // Fully fit the best few distinct placements and judge them on matched walls minus contradictions.
   const distinct: Candidate[] = [];
   for (const c of refined) if (distinct.length < 5 && distinct.every((d) => differs(d.t, c.t))) distinct.push(c);
@@ -323,9 +382,9 @@ export function registerScan(ref: Features, mov: Features, current: Pose, mode: 
   const best = fits[0];
   const rival = fits.find((f) => differs(f.t, best.t));
   const ambiguous = !!rival && best.merit > 0 && rival.merit > 0.85 * best.merit;
-  const pose: Pose = { x: best.t.tx, z: best.t.tz, yaw: -best.t.phi, y: ref.floorY - mov.floorY };
+  const pose: Pose = { x: best.t.tx, z: best.t.tz, yaw: -best.t.phi, y: dy };
   const slides = best.pinned < 0.04;
-  return { pose, overlap: best.overlap, errorCm: best.errorCm, ambiguous, slides, clash: best.clash, quality: gradeOf(best.overlap, best.errorCm, ambiguous, best.clash, best.pinned) };
+  return { pose, overlap: best.overlap, errorCm: best.errorCm, ambiguous, slides, clash: best.clash, merit: best.merit, quality: gradeOf(best.overlap, best.errorCm, ambiguous, best.clash, best.pinned) };
 }
 
 /** Features of a scan moved into the world by its pose. */
@@ -335,15 +394,26 @@ export function worldFeatures(f: Features, pose: Pose): Features {
     ...f,
     floorY: f.floorY + pose.y,
     ceilY: f.ceilY + pose.y,
+    levels: f.levels.map((l) => l + pose.y),
     theta: f.theta + t.phi,
-    wall: transformPoints(f.wall, t),
-    floor: transformPoints(f.floor, t),
-    tall: transformPoints(f.tall, t),
+    wall: transformPoints(f.wall, t, pose.y),
+    floor: transformPoints(f.floor, t, pose.y),
+    tall: transformPoints(f.tall, t, pose.y),
   };
 }
 
 function mergeFeatures(a: Features, b: Features): Features {
-  return { ...a, wall: concatPoints([a.wall, b.wall]), floor: concatPoints([a.floor, b.floor]), tall: concatPoints([a.tall, b.tall]) };
+  const levels = [...a.levels];
+  for (const l of b.levels) if (levels.every((m) => Math.abs(m - l) > 0.3)) levels.push(l);
+  levels.sort((x, y) => x - y);
+  return {
+    ...a,
+    floorY: Math.min(a.floorY, b.floorY),
+    ceilY: Math.max(a.ceilY, b.ceilY),
+    levels,
+    levelArea: levels.map((l) => [a, b].reduce((t, f) => t + (f.levelArea[f.levels.findIndex((m) => Math.abs(m - l) <= 0.3)] ?? 0), 0)),
+    ceilArea: a.ceilY >= b.ceilY ? a.ceilArea : b.ceilArea,
+    wall: concatPoints([a.wall, b.wall]), floor: concatPoints([a.floor, b.floor]), tall: concatPoints([a.tall, b.tall]) };
 }
 
 const rank: Record<Quality, number> = { anchor: 3, good: 2, check: 1, failed: 0 };

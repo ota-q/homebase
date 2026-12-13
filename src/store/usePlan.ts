@@ -1,25 +1,72 @@
 import { create } from 'zustand';
 import { db } from '../db/db';
 import { newId, type Plan } from '../db/schema';
+import type { Floorplan, PlanRoom } from '../lib/floorplan';
 import { floorplanInWorker } from '../scene/geometryClient';
 import { sampleScan } from '../scene/scanSampling';
 import { useScans } from './useScans';
 import { useView } from './useView';
 
+const HISTORY = 100;
+
 interface PlanState {
   plan?: Plan;
+  /** Level shown in the panel and the editor. */
+  level: number;
   busy: boolean;
   error?: string;
+  editing: boolean;
+  /** Earlier and undone versions while editing. */
+  past: Plan[];
+  future: Plan[];
   load: () => Promise<void>;
   make: () => Promise<void>;
   clear: () => Promise<void>;
+  setLevel: (level: number) => void;
+  setEditing: (editing: boolean) => void;
+  /** Replace the plan with an edited version (undoable, saved). */
+  change: (next: Floorplan) => void;
+  undo: () => void;
+  redo: () => void;
 }
 
+/** Plans saved before levels existed had one flat list of rooms with one height. */
+type OldPlan = Omit<Plan, 'levels' | 'angle'> & { rooms?: (Omit<PlanRoom, 'heights' | 'holeHeights'> & Partial<PlanRoom>)[]; floorY?: number; height?: number; angle?: number; levels?: Plan['levels'] };
+
+export function upgradePlan(p: OldPlan): Plan {
+  if (p.levels) return p as Plan;
+  const h = p.height ?? 2.5;
+  const rooms = (p.rooms ?? []).map((r) => ({ ...r, heights: r.heights ?? r.outline.map(() => h), holeHeights: r.holeHeights ?? r.holes.map((x) => x.map(() => h)) }));
+  const { rooms: _r, floorY, height: _h, ...rest } = p;
+  return { ...rest, angle: p.angle ?? 0, levels: [{ y: floorY ?? 0, height: h, rooms }] };
+}
+
+/** Cutaway just under the top level's ceiling, so you look into every floor. */
+function lookInside(plan: Floorplan) {
+  const top = plan.levels[plan.levels.length - 1];
+  if (!top) return;
+  const view = useView.getState();
+  view.set({ cutaway: Math.min(8, +(top.y + top.height - 0.15).toFixed(2)), display: view.display === 'scans' ? 'both' : view.display });
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const saveSoon = (plan: Plan) => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void db.plans.put(plan), 400);
+};
+
 export const usePlan = create<PlanState>((set, get) => ({
+  level: 0,
   busy: false,
+  editing: false,
+  past: [],
+  future: [],
   async load() {
-    const plan = await db.plans.orderBy('createdAt').last();
-    set({ plan });
+    const old = (await db.plans.orderBy('createdAt').last()) as OldPlan | undefined;
+    if (!old) return;
+    const plan = upgradePlan(old);
+    if (plan !== (old as unknown)) await db.plans.put(plan);
+    set({ plan, level: 0 });
   },
   async make() {
     const scans = useScans.getState().scans.filter((s) => s.visible);
@@ -29,17 +76,15 @@ export const usePlan = create<PlanState>((set, get) => ({
       await new Promise((r) => setTimeout(r, 30));
       const inputs = scans.map((s) => ({ id: s.id, samples: sampleScan(s.id, s.tilt), pose: s.align }));
       const fp = await floorplanInWorker(inputs);
-      if (!fp.rooms.length) throw new Error('No floor found. Check the scans are upright.');
+      if (!fp.levels.length) throw new Error('No floor found. Check the scans are upright.');
       const plan: Plan = { ...fp, id: newId(), createdAt: Date.now(), scanIds: scans.map((s) => s.id) };
       const old = get().plan;
       await db.transaction('rw', db.plans, async () => {
         if (old) await db.plans.delete(old.id);
         await db.plans.put(plan);
       });
-      set({ plan, busy: false });
-      // look into the rooms: hide the scanned ceiling just below its measured height
-      const view = useView.getState();
-      view.set({ cutaway: Math.min(4, +(plan.floorY + plan.height - 0.15).toFixed(2)), display: view.display === 'scans' ? 'both' : view.display });
+      set({ plan, busy: false, level: 0, past: [], future: [] });
+      lookInside(plan);
     } catch (e) {
       set({ busy: false, error: e instanceof Error ? e.message : String(e) });
     }
@@ -47,7 +92,30 @@ export const usePlan = create<PlanState>((set, get) => ({
   async clear() {
     const old = get().plan;
     if (old) await db.plans.delete(old.id);
-    set({ plan: undefined });
+    set({ plan: undefined, past: [], future: [], editing: false, level: 0 });
     useView.getState().set({ display: 'scans' });
+  },
+  setLevel: (level) => set({ level }),
+  setEditing: (editing) => set({ editing }),
+  change(next) {
+    const cur = get().plan;
+    if (!cur || next === cur) return;
+    const plan: Plan = { ...cur, ...next, editedAt: Date.now() };
+    set({ plan, past: [...get().past, cur].slice(-HISTORY), future: [], level: Math.min(get().level, Math.max(0, plan.levels.length - 1)) });
+    saveSoon(plan);
+  },
+  undo() {
+    const { past, plan, future } = get();
+    if (!past.length || !plan) return;
+    const prev = past[past.length - 1];
+    set({ plan: prev, past: past.slice(0, -1), future: [plan, ...future], level: Math.min(get().level, Math.max(0, prev.levels.length - 1)) });
+    saveSoon(prev);
+  },
+  redo() {
+    const { past, plan, future } = get();
+    if (!future.length || !plan) return;
+    const next = future[0];
+    set({ plan: next, past: [...past, plan], future: future.slice(1), level: Math.min(get().level, Math.max(0, next.levels.length - 1)) });
+    saveSoon(next);
   },
 }));

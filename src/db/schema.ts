@@ -69,6 +69,8 @@ export interface Plan extends Floorplan {
   id: Id;
   createdAt: number;
   scanIds: Id[];
+  /** Set once the plan has been changed by hand, so remaking it from the scans asks first. */
+  editedAt?: number;
 }
 
 export interface Tool { id: Id; name: string; owned: boolean; category?: string }

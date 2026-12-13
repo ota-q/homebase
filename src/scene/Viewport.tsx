@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { planMask } from '../lib/planMask';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -49,13 +50,20 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const cutaway = useView((s) => s.cutaway);
   const display = useView((s) => s.display);
   const plan = usePlan((s) => s.plan);
+  const editing = usePlan((s) => s.editing);
+  const trimScans = useView((s) => s.trimScans);
+  // trim to the plan once editing is done (not on every drag)
+  const [maskPlan, setMaskPlan] = useState(plan);
+  useEffect(() => { if (!editing) setMaskPlan(plan); }, [plan, editing]);
+  const mask = useMemo(() => (trimScans && maskPlan?.levels.some((l) => l.rooms.length) ? planMask(maskPlan) : undefined), [maskPlan, trimScans]);
   const results = useStitch((s) => s.results);
   const content = useRef<THREE.Group>(null);
   const [frameKey, reframe] = useReducer((x: number) => x + 1, 0);
   // re-frame after stitching and when a plan appears
+  const planId = plan?.id;
   useEffect(() => {
-    if (results.length || plan) reframe();
-  }, [results, plan]);
+    if (results.length || planId) reframe();
+  }, [results, planId]);
   const [target] = useState(TARGET);
   const onError = useCallback((e: unknown) => {
     console.error(e);
@@ -95,7 +103,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {/* scans stay mounted when hidden, so they don't reload when switching views */}
         <group visible={showScans}>
           {shown.length
-            ? shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} faded={showPlan} onLoaded={reframe} />)
+            ? shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} faded={showPlan} onLoaded={reframe} mask={mask} />)
             : !showPlan && <SampleRoom />}
         </group>
       </group>

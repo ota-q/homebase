@@ -35,7 +35,7 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
       <StitchControls />
       <FinePad />
       <label htmlFor="cut">Cutaway height (hide ceiling)</label>
-      <input id="cut" type="range" min={0.5} max={4} step={0.05} value={cut.value} onChange={(e) => cut.set(+e.target.value)} />
+      <input id="cut" type="range" min={0.5} max={8} step={0.05} value={cut.value} onChange={(e) => cut.set(+e.target.value)} />
     </section>
   );
 }

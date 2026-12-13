@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { autoStitch, refineScan } from '../src/lib/stitch';
 import { features } from '../src/lib/features';
 import type { Pose } from '../src/lib/align';
-import { filter, L_ROOM, roomSamples, roughen, toLocal } from './synthetic';
+import { boxTris, filter, L_ROOM, loftTris, quadH, roomSamples, roughen, samplesFromTris, toLocal } from './synthetic';
+import { mergeSamples } from '../src/lib/samples';
 
 const deg = Math.PI / 180;
 const world = roomSamples(L_ROOM);
@@ -85,5 +86,22 @@ describe('refineScan', () => {
     const nudged = { ...truth, x: truth.x + 0.18, z: truth.z - 0.12, yaw: truth.yaw + 3 * deg };
     const res = refineScan({ id: 'b', samples: b, pose: nudged }, [{ id: 'a', samples: a, pose: ID }]);
     expect(poseError(res.pose, truth)).toBeLessThan(0.02);
+  });
+});
+
+describe('storeys', () => {
+  it('places a loft scan on its own storey, not on the ground floor', () => {
+    const loft = samplesFromTris(loftTris(), 21);
+    // downstairs: everything below the loft slab, plus the walls and roof over the open part
+    // ... and through a window, a courtyard 3.5 m down and a neighbour's flat roof 3 m up
+    const outside = samplesFromTris([...quadH(2, 9, -7, -2, -3.5, true), ...boxTris({ x0: 4, x1: 6, z0: -4, z1: -2.2, h: 3 })], 24);
+    const down = roughen(mergeSamples([filter(loft, (x, y) => y < 2.75 || x > 3.25), outside]), 22);
+    // upstairs: the loft floor and what is seen standing on it (the tall walls above it and across the void)
+    const truth: Pose = { x: 1.5, y: 2.8, z: -0.7, yaw: 20 * deg };
+    const up = toLocal(roughen(filter(loft, (x, y) => y > 2.75 && x < 6), 23), truth);
+    const [, res] = autoStitch([{ id: 'down', samples: down, pose: ID }, { id: 'up', samples: up, pose: ID }], 'down');
+    expect(res.quality).not.toBe('failed');
+    expect(res.pose.y).toBeCloseTo(2.8, 1);
+    expect(poseError(res.pose, truth)).toBeLessThan(0.05);
   });
 });

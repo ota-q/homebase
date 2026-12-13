@@ -18,16 +18,16 @@ export const L_ROOM: RoomSpec = {
   ],
 };
 
-type Tri = number[]; // 9 numbers
+export type Tri = number[]; // 9 numbers
 
-function quadH(x0: number, x1: number, z0: number, z1: number, y: number, up: boolean): Tri[] {
+export function quadH(x0: number, x1: number, z0: number, z1: number, y: number, up: boolean): Tri[] {
   const a = [x0, y, z0], b = [x0, y, z1], c = [x1, y, z0], d = [x1, y, z1];
   return up ? [[...a, ...b, ...c], [...c, ...b, ...d]] : [[...a, ...c, ...b], [...c, ...d, ...b]];
 }
-function quadV(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): Tri[] {
+export function quadV(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): Tri[] {
   return [[ax, y0, az, bx, y0, bz, bx, y1, bz], [ax, y0, az, bx, y1, bz, ax, y1, az]];
 }
-function boxTris(b: Box, withTop = true): Tri[] {
+export function boxTris(b: Box, withTop = true): Tri[] {
   const t: Tri[] = withTop ? quadH(b.x0, b.x1, b.z0, b.z1, b.h, true) : [];
   t.push(...quadV(b.x0, b.z0, b.x1, b.z0, 0, b.h), ...quadV(b.x1, b.z0, b.x1, b.z1, 0, b.h), ...quadV(b.x1, b.z1, b.x0, b.z1, 0, b.h), ...quadV(b.x0, b.z1, b.x0, b.z0, 0, b.h));
   return t;
@@ -96,4 +96,28 @@ export function roughen(s: Samples, seed: number, sigma = 0.01, drop = 0.15, str
 export function toLocal(s: Samples, truth: Pose): Samples {
   const moved = poseSamples(s, { x: -truth.x, y: -truth.y, z: -truth.z, yaw: 0 });
   return poseSamples(moved, { x: 0, y: 0, z: 0, yaw: -truth.yaw });
+}
+
+export function samplesFromTris(tris: Tri[], seed = 1): Samples {
+  const sb = new SampleBuilder(0.025, seed);
+  for (const t of tris) sb.addTriangle(t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]);
+  return sb.build();
+}
+
+/** Lift a box's triangles (from boxTris) by dy. */
+export const lift = (tris: Tri[], dy: number): Tri[] => tris.map((t) => t.map((v, i) => (i % 3 === 1 ? v + dy : v)));
+
+/**
+ * A two-storey loft: ground 8×5 with 5.4 m walls, a mezzanine at 2.8 m over x 0..3.2 with a 1 m
+ * railing on its open edge, a bed upstairs and a sofa downstairs.
+ */
+export function loftTris(): Tri[] {
+  const tris: Tri[] = [...quadH(0, 8, 0, 5, 0, true), ...quadH(0, 8, 0, 5, 5.4, false)];
+  const outline: [number, number][] = [[0, 0], [8, 0], [8, 5], [0, 5]];
+  outline.forEach(([ax, az], i) => { const [bx, bz] = outline[(i + 1) % 4]; tris.push(...quadV(ax, az, bx, bz, 0, 5.4)); });
+  tris.push(...quadH(0, 3.2, 0, 5, 2.8, true), ...quadH(0, 3.2, 0, 5, 2.6, false), ...quadV(3.2, 0, 3.2, 5, 2.6, 2.8)); // slab
+  tris.push(...quadV(3.2, 0, 3.2, 5, 2.8, 3.8)); // railing
+  tris.push(...lift(boxTris({ x0: 0.3, x1: 1.9, z0: 1, z1: 3, h: 0.5 }), 2.8)); // bed upstairs
+  tris.push(...boxTris({ x0: 4.5, x1: 6.5, z0: 0.3, z1: 1.2, h: 0.85 })); // sofa downstairs
+  return tris;
 }

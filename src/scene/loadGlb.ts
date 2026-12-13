@@ -35,11 +35,16 @@ export async function parseGlb(buf: ArrayBuffer): Promise<THREE.Group> {
   return gltf.scene;
 }
 
+/** A scan mesh's own geometry, before trimming to the plan. */
+export const fullGeometry = (m: THREE.Mesh) => (m.userData.full as THREE.BufferGeometry | undefined) ?? (m.geometry as THREE.BufferGeometry);
+
 export function disposeObject(root: THREE.Object3D) {
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     (o.geometry as THREE.BufferGeometry).disposeBoundsTree?.();
     o.geometry.dispose();
+    const full = o.userData.full as THREE.BufferGeometry | undefined;
+    if (full) { full.disposeBoundsTree?.(); full.dispose(); }
     const m = o.material as THREE.MeshStandardMaterial;
     m.map?.dispose();
     m.dispose();

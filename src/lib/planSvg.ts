@@ -38,9 +38,18 @@ export function labelPoint(outline: Pt[], holes: Pt[][]): Pt {
   return best;
 }
 
-/** Top-down floor plan as SVG, in centimetres: rooms, walls, wall lengths and room areas. */
-export function planSvg(plan: Floorplan, opts: { title?: string } = {}): string {
-  const all = plan.rooms.flatMap((r) => [...r.outline, ...r.holes.flat()]);
+/** Name for a level: "Ground floor", "Level 2"…, with its height when it isn't the ground. */
+export const levelName = (plan: Floorplan, i: number) =>
+  i === 0 ? 'Ground floor' : `Level ${i + 1} (+${(plan.levels[i].y - plan.levels[0].y).toFixed(2)} m)`;
+
+/**
+ * Top-down floor plan of one level as SVG, in centimetres: rooms, walls, wall lengths and room areas.
+ * Walls lower than 1.3 m (railings, half walls) are drawn lighter.
+ */
+export function planSvg(plan: Floorplan, levelIndex = 0, opts: { title?: string } = {}): string {
+  const level = plan.levels[levelIndex];
+  if (!level) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>';
+  const all = level.rooms.flatMap((r) => [...r.outline, ...r.holes.flat()]);
   if (!all.length) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>';
   const cm = (v: number) => Math.round(v * 1000) / 10;
   const pad = 70;
@@ -53,11 +62,11 @@ export function planSvg(plan: Floorplan, opts: { title?: string } = {}): string 
   if (opts.title) out.push(`<title>${esc(opts.title)}</title>`);
   out.push(`<rect x="${cm(minX / 100)}" y="${cm(minZ / 100)}" width="${cm(W / 100)}" height="${cm(H / 100)}" fill="#fff"/>`);
 
-  plan.rooms.forEach((room, ri) => {
-    const loops = [room.outline, ...room.holes];
+  level.rooms.forEach((room, ri) => {
+    const loops = [room.outline, ...room.holes], heights = [room.heights, ...room.holeHeights];
     const d = loops.map((l) => 'M' + l.map(([x, z]) => `${cm(x)},${cm(z)}`).join('L') + 'Z').join('');
     out.push(`<path d="${d}" fill="#f4efe7" fill-rule="evenodd"/>`);
-    for (const loop of loops) {
+    loops.forEach((loop, li) => {
       const ccw = signedArea(loop) > 0, n = loop.length;
       loop.forEach((a, i) => {
         const b = loop[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -73,7 +82,8 @@ export function planSvg(plan: Floorplan, opts: { title?: string } = {}): string 
           return dot < 0.1 ? [q[0] + o1[0] * t, q[1] + o1[1] * t] : [q[0] + (s * t) / dot, q[1] + (c * t) / dot];
         };
         const pa = miter(prev, a, b), pb = miter(a, b, next);
-        out.push(`<polygon points="${cm(a[0])},${cm(a[1])} ${cm(b[0])},${cm(b[1])} ${cm(pb[0])},${cm(pb[1])} ${cm(pa[0])},${cm(pa[1])}" fill="#3a3530"/>`);
+        const low = (heights[li]?.[i] ?? 2.4) < 1.3;
+        out.push(`<polygon points="${cm(a[0])},${cm(a[1])} ${cm(b[0])},${cm(b[1])} ${cm(pb[0])},${cm(pb[1])} ${cm(pa[0])},${cm(pa[1])}" fill="${low ? '#a59d93' : '#3a3530'}"/>`);
         // length label just outside the wall, reading along it and never upside down
         if (len < 0.25) return;
         const mx = (a[0] + b[0]) / 2 + ox * (t + font / 100), mz = (a[1] + b[1]) / 2 + oz * (t + font / 100);
@@ -82,15 +92,15 @@ export function planSvg(plan: Floorplan, opts: { title?: string } = {}): string 
         if (ang < -90) ang += 180;
         out.push(`<text x="${cm(mx)}" y="${cm(mz)}" font-size="${font}" fill="#6b665f" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(1)} ${cm(mx)} ${cm(mz)})">${len.toFixed(2)} m</text>`);
       });
-    }
+    });
     const [lx, lz] = labelPoint(room.outline, room.holes);
-    out.push(`<text x="${cm(lx)}" y="${cm(lz)}" font-size="${font * 1.15}" fill="#222" text-anchor="middle"><tspan x="${cm(lx)}" dy="-0.2em" font-weight="600">${plan.rooms.length > 1 ? `Room ${ri + 1}` : 'Room'}</tspan><tspan x="${cm(lx)}" dy="1.3em">${room.area.toFixed(1)} m²</tspan></text>`);
+    out.push(`<text x="${cm(lx)}" y="${cm(lz)}" font-size="${font * 1.15}" fill="#222" text-anchor="middle"><tspan x="${cm(lx)}" dy="-0.2em" font-weight="600">${level.rooms.length > 1 ? `Room ${ri + 1}` : 'Room'}</tspan><tspan x="${cm(lx)}" dy="1.3em">${room.area.toFixed(1)} m²</tspan></text>`);
   });
 
   // scale bar and ceiling height
   const sy = maxZ - 30, sx = minX + 30;
   out.push(`<path d="M${sx},${sy}h100" stroke="#222" stroke-width="3"/><path d="M${sx},${sy - 8}v16M${sx + 100},${sy - 8}v16" stroke="#222" stroke-width="2"/>`);
-  out.push(`<text x="${sx + 110}" y="${sy}" font-size="${font}" fill="#222" dominant-baseline="middle">1 m · ceiling ${plan.height.toFixed(2)} m</text>`);
+  out.push(`<text x="${sx + 110}" y="${sy}" font-size="${font}" fill="#222" dominant-baseline="middle">1 m · ${esc(levelName(plan, levelIndex))} · walls ${level.height.toFixed(2)} m</text>`);
   out.push('</svg>');
   return out.join('');
 }

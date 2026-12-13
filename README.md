@@ -101,22 +101,36 @@ The single-file prototype (`prototype/room-planner.html`) has:
    - ? **check:** another spot fit almost as well, or the shared walls all run one way so the scan could slide along them.
    - ✕ **not moved:** nothing fit, or every fit put a wall across open floor.
 6. With 3 or more scans, each round places whichever scan fits best against everything placed so far. A scan that only overlaps a later one still finds its place.
+7. **Storeys:** scans can stand on different floors (a loft scan and a downstairs scan). Every plausible height is tried: one scan's floor on one of the other's floors, or the two ceilings meeting (from downstairs you never see the top of the loft floor, but both scans see the roof). Only the slice of the other scan at that height is matched. When walls fit equally well at several heights, the height backed by the most shared floor or ceiling wins.
 
 If a scan isn't placed, nudge it roughly into place with the fine-tune arrows and tap **Snap**: it searches only nearby. **Undo** restores the poses from before the last stitch.
 
-**Floor plan** builds clean walls from the shown (stitched) scans:
-1. It marks everything seen between floor and ceiling on a 2.5 cm grid, turned to line up with the main walls.
-2. It fills gaps under furniture. Gaps walled up to the ceiling are kept, so interior walls and columns stay.
-3. It traces each room, removes notches and spikes from patchy data, squares walls that are within 12° of square, and fits each wall onto the measured wall surface.
+**Floor plan** builds clean walls from the shown (stitched) scans, one plan per floor:
+1. It finds the floor levels (big level surfaces at least 1.6 m apart: ground floor, loft…) and the main wall direction.
+2. Per level, it starts from floor you could walk on: floor the scans saw, not crossing anything standing on it. The biggest such area is the room. **Mirror reflections and things seen through windows are never reached**, because a wall stands between them and this floor. Areas whose edges are mostly open (the street below a window) are dropped.
+3. It grows from that floor up to a metre over whatever the scans saw (furniture, the wall surface), stopping at walls taller than furniture (over 2.1 m), and fills gaps under furniture. Gaps walled above furniture height are kept, so interior walls and columns stay.
+4. It traces each room, removes notches and spikes from patchy data, squares walls that are within 12° of square, and fits each wall onto the measured wall surface.
+5. It measures each wall's height, so a loft railing shows as a low wall and the walls of a double-height space reach the roof.
 
-The result shows in 3D as plain walls (switch between **Scans**, **Clean** and **Both**) and as a 2D plan with wall lengths and room areas, downloadable as SVG. Furniture can be placed later.
+The result shows in 3D as plain walls and floor slabs for every level (switch between **Scans**, **Clean** and **Both**), and as a 2D plan per floor with wall lengths and room areas, downloadable as SVG. **Hide scan outside the plan** trims the raw scans to the plan (with 30 cm to spare), so reflections and the view out of the window disappear. Furniture can be placed later.
 
-Tested on synthetic scans with 2 cm noise, 35% of points missing and stray points: stitching is accurate to under 1 cm and 0.1°, and plan corners land within 1 cm. Not yet tried on a real 3d Scanner App scan.
+**Plan editor** (Edit plan) fixes what the scans got wrong or missed, full screen, with what the scans saw shaded underneath (dark = wall, tan = floor, grey = furniture) so the gaps show:
+- drag a corner (it lines up with its neighbours), or drag a wall sideways (its ends slide along the walls next to it);
+- double-tap a wall to add a corner there; select a corner to delete it;
+- select a wall to type its exact length (the next wall moves with its end) or height, or turn it into an opening;
+- **Add room** for parts the scans missed, **Add column**, delete a room (a phantom area), **+ Floor** for a level the scans didn't reach;
+- pinch or scroll to zoom, drag the background to pan, undo/redo (Ctrl+Z / Ctrl+Shift+Z).
+
+Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.
+
+Tested on synthetic scans with 2 cm noise, 35% of points missing and stray points: stitching is accurate to under 1 cm and 0.1°, and plan corners land within 1 cm. Also tested: a mirror (a phantom room behind it), a window over a courtyard and a neighbouring roof, and a two-storey loft scanned from downstairs and from the loft. Not yet tried on a real 3d Scanner App scan.
 
 Known limits:
 - Doors and windows aren't detected yet: a doorway shows as a gap in the wall only where nothing was scanned.
 - Interior walls thinner than about 7 cm may merge.
 - Two scans whose overlap is only a bare corner are flagged **check**, because the geometry can't tell where they go.
+- A loft scan placed against a downstairs scan is often flagged **check**: a plain box of walls above the loft fits about as well turned round. Look at it, and Undo or nudge and Snap if it's wrong.
+- Stairs aren't drawn; the stairwell shows as a gap in the upper floor.
 
 ---
 
@@ -202,6 +216,9 @@ interface MaterialLine { name: string; qty: number; unit: string; cost?: number 
 
 ### v0.2: whole home
 - [x] Clean floor plan from the scans: straight walls, interior walls kept, 3D clean model, SVG export
+- [x] Floor plan per storey (lofts), per-wall heights, mirror and window clean-up, stitching across storeys
+- [x] Plan editor: drag corners and walls, typed lengths and heights, add rooms, columns and floors, undo; scans trimmed to the plan
+- [ ] Stairs in the plan
 - [ ] Doors and windows in the floor plan
 - [ ] Multiple rooms; room switcher; group scans into rooms
 - [x] Automatic refinement (ICP on wall surfaces, yaw-only to stay level)
