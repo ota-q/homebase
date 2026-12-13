@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
@@ -8,12 +8,54 @@ import { Cutaway } from './Cutaway';
 import { Lighting } from './Lighting';
 import { SampleRoom } from './SampleRoom';
 import { ScanModel } from './ScanModel';
+import { CleanModel } from './CleanModel';
+import { cameraRef } from './cameraRef';
+import { usePlan } from '../store/usePlan';
+import { useStitch } from '../store/useStitch';
 
 const TARGET: [number, number, number] = [0, 0.8, 0];
+
+/** Point the camera at everything shown whenever `frameKey` changes. */
+function Framer({ frameKey, content }: { frameKey: number; content: React.RefObject<THREE.Group | null> }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
+  useEffect(() => {
+    if (!frameKey || !content.current || !controls) return;
+    const box = new THREE.Box3();
+    content.current.updateMatrixWorld(true);
+    content.current.traverse((o) => {
+      if (o instanceof THREE.Mesh && isShown(o)) {
+        o.geometry.computeBoundingBox();
+        box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld));
+      }
+    });
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    controls.target.set(c.x, Math.min(c.y, 1), c.z);
+    camera.position.copy(controls.target).addScaledVector(dir, Math.max(2, r * 2.2));
+    controls.update();
+  }, [frameKey, camera, controls, content]);
+  return null;
+}
+
+function ShareCamera() {
+  cameraRef.current = useThree((s) => s.camera);
+  return null;
+}
 
 export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const { scans, data } = useScans();
   const cutaway = useView((s) => s.cutaway);
+  const display = useView((s) => s.display);
+  const plan = usePlan((s) => s.plan);
+  const results = useStitch((s) => s.results);
+  const content = useRef<THREE.Group>(null);
+  const [frameKey, reframe] = useReducer((x: number) => x + 1, 0);
+  // re-frame after stitching and when a plan appears
+  useEffect(() => {
+    if (results.length || plan) reframe();
+  }, [results, plan]);
   const [target] = useState(TARGET);
   const onError = useCallback((e: unknown) => {
     console.error(e);
@@ -24,7 +66,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 6) return;
-    const hit = e.intersections.find((h) => h.point.y <= cutaway && h.object.visible);
+    const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object));
     if (!hit?.face) return;
     const { selectedLamp, lamps, updateLamp } = useView.getState();
     const id = lamps.find((l) => l.id === selectedLamp)?.id ?? lamps[0]?.id;
@@ -35,6 +77,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   };
 
   const shown = scans.filter((s) => data[s.id]);
+  const showPlan = !!plan && display !== 'scans';
+  const showScans = !showPlan || display === 'both';
   return (
     <Canvas
       shadows="soft"
@@ -44,10 +88,24 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     >
       <Cutaway height={cutaway} />
       <Lighting target={target} />
-      <group onClick={onClick}>
-        {shown.length ? shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} />) : <SampleRoom />}
+      <ShareCamera />
+      <Framer frameKey={frameKey} content={content} />
+      <group onClick={onClick} ref={content}>
+        {showPlan && <CleanModel plan={plan} />}
+        {/* scans stay mounted when hidden, so they don't reload when switching views */}
+        <group visible={showScans}>
+          {shown.length
+            ? shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} faded={showPlan} onLoaded={reframe} />)
+            : !showPlan && <SampleRoom />}
+        </group>
       </group>
       <OrbitControls makeDefault target={target} />
     </Canvas>
   );
+}
+
+/** Visible all the way up (three's raycaster also hits objects inside hidden groups). */
+function isShown(o: THREE.Object3D | null): boolean {
+  for (; o; o = o.parent) if (!o.visible) return false;
+  return true;
 }

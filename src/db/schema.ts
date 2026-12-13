@@ -1,6 +1,7 @@
 // Data model from the README. Units: metres and radians in the scene, centimetres for project sizes.
 import type { Size3, Vec3 } from '../lib/types';
 import type { Pose } from '../lib/align';
+import type { Floorplan } from '../lib/floorplan';
 
 export type Id = string;
 
@@ -61,6 +62,13 @@ export interface Project {
   tools: string[];
   materials: MaterialLine[];
   printParts?: { name: string; size: Size3 }[];
+}
+
+/** A clean floor plan made from the scans that were visible at the time. */
+export interface Plan extends Floorplan {
+  id: Id;
+  createdAt: number;
+  scanIds: Id[];
 }
 
 export interface Tool { id: Id; name: string; owned: boolean; category?: string }

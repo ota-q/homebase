@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type * as THREE from 'three';
 import type { Scan } from '../db/schema';
 import { disposeObject, fitToFloor, parseGlb } from './loadGlb';
+import { scanObjects } from './scanSampling';
+import * as THREE from 'three';
 
 /**
  * One scan: outer group = saved alignment (x, y, z, yaw)
@@ -9,7 +10,7 @@ import { disposeObject, fitToFloor, parseGlb } from './loadGlb';
  *     > model = the GLB, with the upright (tilt) fix.
  * The original file is never changed; only the alignment is saved.
  */
-export function ScanModel({ scan, data, onError }: { scan: Scan; data: ArrayBuffer; onError: (e: unknown) => void }) {
+export function ScanModel({ scan, data, onError, faded = false, onLoaded }: { scan: Scan; data: ArrayBuffer; onError: (e: unknown) => void; faded?: boolean; onLoaded?: () => void }) {
   const [model, setModel] = useState<THREE.Group>();
   const inner = useRef<THREE.Group>(null);
 
@@ -26,8 +27,27 @@ export function ScanModel({ scan, data, onError }: { scan: Scan; data: ArrayBuff
   }, [data, onError]);
 
   useEffect(() => {
-    if (model && inner.current) fitToFloor(model, inner.current, scan.tilt);
-  }, [model, scan.tilt]);
+    if (!model || !inner.current) return;
+    fitToFloor(model, inner.current, scan.tilt);
+    scanObjects.set(scan.id, inner.current);
+    onLoaded?.();
+    return () => {
+      scanObjects.delete(scan.id);
+    };
+  }, [model, scan.tilt, scan.id]);
+
+  // Faded: see-through, so the clean model shows inside the raw scan.
+  useEffect(() => {
+    model?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      m.transparent = faded;
+      m.opacity = faded ? 0.35 : 1;
+      m.depthWrite = !faded;
+      m.needsUpdate = true;
+      o.castShadow = !faded;
+    });
+  }, [model, faded]);
 
   const { x, y, z, yaw } = scan.align;
   return (

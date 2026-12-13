@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { db } from '../db/db';
 import { newId, type Scan } from '../db/schema';
+import { forgetSamples } from '../scene/scanSampling';
 
 interface ScanState {
   scans: Scan[];
@@ -11,6 +12,8 @@ interface ScanState {
   load: () => Promise<void>;
   addFiles: (files: File[]) => Promise<void>;
   update: (id: string, patch: Partial<Scan>) => void;
+  /** Move several scans at once (stitching), saved together. */
+  setPoses: (changes: { id: string; align: Scan['align']; fitErrorCm?: number }[]) => void;
   remove: (id: string) => Promise<void>;
   select: (id?: string) => void;
 }
@@ -52,8 +55,14 @@ export const useScans = create<ScanState>((set, get) => ({
     set((s) => ({ scans: s.scans.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
     void db.scans.update(id, patch);
   },
+  setPoses(changes) {
+    const by = new Map(changes.map((c) => [c.id, c]));
+    set((s) => ({ scans: s.scans.map((x) => (by.has(x.id) ? { ...x, align: by.get(x.id)!.align, fitErrorCm: by.get(x.id)!.fitErrorCm } : x)) }));
+    void db.transaction('rw', db.scans, () => Promise.all(changes.map((c) => db.scans.update(c.id, { align: c.align, fitErrorCm: c.fitErrorCm }))));
+  },
   async remove(id) {
     const scan = get().scans.find((s) => s.id === id);
+    forgetSamples(id);
     await db.transaction('rw', db.scans, db.blobs, async () => {
       await db.scans.delete(id);
       if (scan) await db.blobs.delete(scan.blobId);

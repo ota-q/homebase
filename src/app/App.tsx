@@ -3,16 +3,20 @@ import { Viewport } from '../scene/Viewport';
 import { useScans } from '../store/useScans';
 import { LightingPanel } from './LightingPanel';
 import { ScansPanel } from './ScansPanel';
+import { FloorplanPanel } from './FloorplanPanel';
+import { usePlan } from '../store/usePlan';
 
 export function App() {
   const [message, setMessage] = useState('Sample room. Add your scans to replace it.');
   const load = useScans((s) => s.load);
+  const loadPlan = usePlan((s) => s.load);
   useEffect(() => {
+    loadPlan().catch(console.error);
     load().catch((e) => {
       console.error(e);
       setMessage('Could not load saved scans.');
     });
-  }, [load]);
+  }, [load, loadPlan]);
 
   return (
     <>
@@ -22,11 +26,12 @@ export function App() {
       </main>
       <aside id="side">
         <ScansPanel onMessage={setMessage} />
+        <FloorplanPanel />
         <LightingPanel />
         <section>
           <h2>Coming next</h2>
           <small>
-            Stitching (3-point match), projects, tools and printer checks are still in the{' '}
+            Projects, tools and printer checks are still in the{' '}
             <a href="./prototype/">original prototype</a> while they're ported.
           </small>
         </section>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Scan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
+import { FinePad } from './FinePad';
+import { StitchControls } from './StitchControls';
 
 export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
   const { scans, selected, addFiles, select } = useScans();
@@ -21,7 +23,8 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
           if (!files.length) return;
           onMessage(`Loading ${files.length} scan${files.length > 1 ? 's' : ''}…`);
           await addFiles(files);
-          onMessage(`${useScans.getState().scans.length} scans saved on this device.`);
+          const n = useScans.getState().scans.length;
+          onMessage(n > 1 ? `${n} scans saved on this device. Tap Auto-stitch to line them up.` : '1 scan saved on this device.');
         }}
       />
       <small>GLB exports from your scanning app. Add several at once. They stay on this device.</small>
@@ -29,6 +32,8 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
         <ScanRow key={s.id} scan={s} current={s.id === selected} onSelect={() => select(s.id)} />
       ))}
       {!scans.length && <p><small>No scans yet, so you see the sample room.</small></p>}
+      <StitchControls />
+      <FinePad />
       <label htmlFor="cut">Cutaway height (hide ceiling)</label>
       <input id="cut" type="range" min={0.5} max={4} step={0.05} value={cut.value} onChange={(e) => cut.set(+e.target.value)} />
     </section>

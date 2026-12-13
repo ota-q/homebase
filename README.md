@@ -89,6 +89,37 @@ The single-file prototype (`prototype/room-planner.html`) has:
 
 ---
 
+## Stitching and floor plans (in the app)
+
+**Auto-stitch** lines up all shown scans with no tapping. The selected scan stays put.
+1. Each scan is reduced to a top-down map of its walls (with the side they face) and of the floor it saw as open.
+2. Rooms are mostly square, so the main wall direction of each scan gives 4 candidate turns. When walls aren't square, all turns are tried.
+3. Every offset is scored by how well walls overlap, minus a penalty where a wall would land on floor the other scan saw as open.
+4. The best few placements are fine-searched on a 5 cm grid, then refined so the wall surfaces meet (point-to-wall ICP).
+5. Each placement is graded:
+   - ✓ **good:** tight fit, enough shared wall, no contradictions.
+   - ? **check:** another spot fit almost as well, or the shared walls all run one way so the scan could slide along them.
+   - ✕ **not moved:** nothing fit, or every fit put a wall across open floor.
+6. With 3 or more scans, each round places whichever scan fits best against everything placed so far. A scan that only overlaps a later one still finds its place.
+
+If a scan isn't placed, nudge it roughly into place with the fine-tune arrows and tap **Snap**: it searches only nearby. **Undo** restores the poses from before the last stitch.
+
+**Floor plan** builds clean walls from the shown (stitched) scans:
+1. It marks everything seen between floor and ceiling on a 2.5 cm grid, turned to line up with the main walls.
+2. It fills gaps under furniture. Gaps walled up to the ceiling are kept, so interior walls and columns stay.
+3. It traces each room, removes notches and spikes from patchy data, squares walls that are within 12° of square, and fits each wall onto the measured wall surface.
+
+The result shows in 3D as plain walls (switch between **Scans**, **Clean** and **Both**) and as a 2D plan with wall lengths and room areas, downloadable as SVG. Furniture can be placed later.
+
+Tested on synthetic scans with 2 cm noise, 35% of points missing and stray points: stitching is accurate to under 1 cm and 0.1°, and plan corners land within 1 cm. Not yet tried on a real 3d Scanner App scan.
+
+Known limits:
+- Doors and windows aren't detected yet: a doorway shows as a gap in the wall only where nothing was scanned.
+- Interior walls thinner than about 7 cm may merge.
+- Two scans whose overlap is only a bare corner are flagged **check**, because the geometry can't tell where they go.
+
+---
+
 ## Proposed stack
 
 | Layer | Choice | Why |
@@ -161,7 +192,7 @@ interface MaterialLine { name: string; qty: number; unit: string; cost?: number 
 ### v0.1: port the prototype
 - [x] Vite + TS + R3F scaffold, PWA manifest, GitHub Pages deploy
 - [x] GLB loader with Draco and meshopt support; centre, floor and orientation fix (rotate 90° buttons)
-- [ ] Multi-scan stitching: port the 3-point match, fit report and fine-tune pad (solver ported and tested in `src/lib/align.ts`; UI to do)
+- [x] Multi-scan stitching: automatic (no tapping), with fit report, Undo, fine-tune pad and Snap. The manual 3-point match is not ported (solver is in `src/lib/align.ts`).
 - [x] Faster tapping on big meshes with `three-mesh-bvh`
 - [x] Orbit controls, cutaway plane
 - [x] Sun and lamps, saved looks
@@ -170,8 +201,10 @@ interface MaterialLine { name: string; qty: number; unit: string; cost?: number 
 - [ ] Test with real 3d Scanner App scans (3 overlapping parts of the first room)
 
 ### v0.2: whole home
+- [x] Clean floor plan from the scans: straight walls, interior walls kept, 3D clean model, SVG export
+- [ ] Doors and windows in the floor plan
 - [ ] Multiple rooms; room switcher; group scans into rooms
-- [ ] Automatic refinement after the 3-point match (ICP on sampled vertices, yaw-only to stay level)
+- [x] Automatic refinement (ICP on wall surfaces, yaw-only to stay level)
 - [ ] Export stitched rooms as one GLB (GLTFExporter), with optional mesh simplification to shrink files
 - [ ] Load scans on demand (only the current room) to keep big homes fast on the iPad
 - [ ] Measure tool (tap two points to get the distance); save measurements
