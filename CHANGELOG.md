@@ -36,6 +36,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ### Fixed
 - Wood and tile floors were laid at a slant (often 45°) instead of along the walls.
 - Dragging furniture with View could turn the camera instead, so the piece didn't move.
+- An upper floor's wood, tile or carpet showed on the ceiling below it (and under mezzanines). A floor's finish is now only its top layer, about 13 mm (half an inch); underneath, the slab shows the ceiling paint.
 - A window could overlap a door. A window on a door now goes above it, like a transom, as wide as the door. Plans that already had one overlapping are drawn the same way.
 
 ## 2026-12-14: Paint, lamps, mezzanines, doors and windows

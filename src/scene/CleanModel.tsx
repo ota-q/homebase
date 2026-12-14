@@ -19,6 +19,8 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
   stairWhite: { color: '#efefed', roughness: 0.7 },
   stairBlack: { color: '#26282c', roughness: 0.5, metalness: 0.4 },
 };
+/** Depth of a floor's finish layer, m (half an inch): only this much of a floor takes its wood, tile or carpet. */
+const INLAY = 0.0127;
 const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4' };
 
 function shapeOf(outline: Pt[], holes: Pt[][]) {
@@ -52,41 +54,56 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
     });
     const surf = surfaces.map((s) => {
       const shape = shapeOf(s.outline, s.holes);
-      const geometry = s.kind === 'slab' ? new THREE.ExtrudeGeometry(shape, { depth: SLAB, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
-      return { ...s, geometry };
+      // an upper floor is a slab, its top (INLAY) left for the finish; anything else is a sheet
+      const geometry = s.kind === 'slab' ? new THREE.ExtrudeGeometry(shape, { depth: SLAB - INLAY, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
+      const top = s.kind === 'ceiling' ? geometry : s.kind === 'slab' ? new THREE.ExtrudeGeometry(shape, { depth: INLAY, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
+      return { ...s, geometry, top };
     });
     return { meshes, surfaces: surf };
   }, [plan]);
   useEffect(() => () => {
     meshes.forEach((x) => x.geometry.dispose());
-    surfaces.forEach((x) => x.geometry.dispose());
+    surfaces.forEach((x) => { x.geometry.dispose(); x.top.dispose(); });
   }, [meshes, surfaces]);
 
   const angle = plan.angle ?? 0;
   const fade = (p: THREE.MeshStandardMaterialParameters) => (faded ? { ...p, transparent: true, opacity: Math.min(p.opacity ?? 1, 0.55), depthWrite: false } : p);
   return (
     <group userData={{ clean: true }}>
-      {surfaces.map((s, i) => (
-        <mesh
-          key={i}
-          geometry={s.geometry}
-          // floors face up; ceilings are seen from below
-          rotation={[s.kind === 'ceiling' ? Math.PI / 2 : -Math.PI / 2, 0, 0]}
-          scale={s.kind === 'ceiling' ? [1, -1, 1] : [1, 1, 1]}
-          position={[0, s.kind === 'slab' ? s.y - SLAB - 0.003 : s.y + (s.kind === 'ceiling' ? -0.002 : 0.002), 0]}
-          receiveShadow
-          castShadow={s.kind === 'slab' || s.kind === 'ceiling'}
-          visible={!(seeThrough && s.kind === 'ceiling')}
-          userData={{ surface: s.kind }}
-        >
-          {s.finish && s.kind !== 'ceiling' ? (
-            // the texture is shared and cached: keep it when this material goes
-            <meshStandardMaterial key="tex" dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish, angle).map, roughness: FLOOR_TYPES[s.finish.type].roughness })} side={THREE.DoubleSide} />
-          ) : (
-            <meshStandardMaterial key="plain" {...fade({ color: (s.kind === 'ceiling' && plan.style?.ceiling) || SURFACE[s.kind], roughness: 0.9 })} side={THREE.DoubleSide} />
-          )}
-        </mesh>
-      ))}
+      {surfaces.map((s, i) => {
+        const ceilingColor = plan.style?.ceiling || SURFACE.ceiling;
+        if (s.kind === 'ceiling') {
+          return (
+            <mesh
+              key={i} geometry={s.geometry} rotation={[Math.PI / 2, 0, 0]} scale={[1, -1, 1]} position={[0, s.y - 0.002, 0]}
+              receiveShadow castShadow visible={!seeThrough} userData={{ surface: 'ceiling' }}
+            >
+              <meshStandardMaterial {...fade({ color: ceilingColor, roughness: 0.9 })} side={THREE.DoubleSide} />
+            </mesh>
+          );
+        }
+        // the floor's finish is only its top layer (about 13 mm, half an inch); what's under it is plain:
+        // an upper floor's slab shows the ceiling paint from below, a ground floor or deck its own colour
+        return (
+          <group key={i}>
+            <mesh geometry={s.top} rotation={[-Math.PI / 2, 0, 0]} position={[0, s.y + 0.002 - (s.kind === 'slab' ? INLAY : 0), 0]} receiveShadow userData={{ surface: s.kind }}>
+              {s.finish ? (
+                // the texture is shared and cached: keep it when this material goes
+                <meshStandardMaterial key="tex" dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish, angle).map, roughness: FLOOR_TYPES[s.finish.type].roughness })} side={THREE.FrontSide} />
+              ) : (
+                <meshStandardMaterial key="plain" {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.FrontSide} />
+              )}
+            </mesh>
+            <mesh
+              geometry={s.geometry} rotation={[-Math.PI / 2, 0, 0]}
+              position={[0, s.kind === 'slab' ? s.y + 0.002 - SLAB : s.y - INLAY, 0]}
+              receiveShadow castShadow={s.kind === 'slab'} userData={{ surface: s.kind === 'slab' ? 'ceiling' : s.kind }}
+            >
+              <meshStandardMaterial {...fade({ color: s.kind === 'slab' ? ceilingColor : SURFACE[s.kind], roughness: 0.9 })} side={s.kind === 'slab' ? THREE.DoubleSide : THREE.BackSide} />
+            </mesh>
+          </group>
+        );
+      })}
       {meshes.map(({ mat, m, color, geometry }) => {
         const look = { ...LOOK[m], ...(color ? { color } : {}) };
         // see-through walls: still there for the light, but you can look through them
