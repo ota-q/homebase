@@ -1,0 +1,77 @@
+# Changelog
+
+Everything that has changed in Room Planner, newest first. Each release lists what you'll notice when you use it.
+
+## Unreleased
+
+### Added
+- **Paint & style tool** (Paint, in the left rail): pick a paint colour, then tap a wall to paint that room, tap a door or window frame, the stairs, the trim or a piece of furniture. You can also set colours for the whole home: walls, ceilings, trim and skirting, window and door frames, doors, and railings. Each room and each piece of furniture can be repainted from a list.
+- **More lamps**: table lamp, floor lamp, hanging pendant, paper lantern, light strip, LED puck, wall sconce and recessed pot light, as well as the bare bulb. Each kind sits where it belongs: pot lights in the ceiling, pendants hang from it, sconces go on the wall, strips run along a wall or under a cabinet.
+- **Coloured lights**: any lamp can be white at a colour temperature, or a colour (presets or any colour).
+- **Mezzanine**: mark an upper-floor room as a mezzanine (Label menu or plan editor), or tap a floor and choose "Add a mezzanine above". Edges with nothing below them become railings; edges over a wall stay walls.
+- **Doors and windows can be flipped**: a door can be hinged on the other side and can swing into the room or out of it. A barn door can slide the other way or hang on the other face of the wall. Sliding doors can swap which panel moves. Doors are drawn slightly open so the swing shows, and the plan shows the swing arc.
+- **Window panes**: one pane, two, three, a grid, or a transom.
+- **Railing styles**: glass or bars.
+- **Stacked openings**: a door and a window can share the same stretch of wall, one above the other (for example a transom window over a door). Raise the window's sill to sit it above the door.
+- **See-through walls**: in Move you can switch walls between Solid and See-through. See-through walls still shade the light.
+- **Baseline grid**: turn on a 0.5 m grid in the 3D view and the plan editor. It is lined up with the plan's walls and starts at its corner. With the grid on, dragged furniture snaps to 10 cm.
+- **Furniture turns all the way round**: a 0–359° slider and number field, measured from the main walls. Turns snap to 15°, 45° or 90° steps, or are free. There's also a "Square to walls" button. R turns the selected piece (Shift+R turns it the other way).
+- **Drag furniture by its middle with Move**: press near the centre of a piece to drag it; pressing elsewhere still turns the view. A dragged piece stays inside its room and slides along the walls.
+- **Delete things where you see them**: a small bar over the selected piece lets you turn or delete it, and the Delete key works too. Tap a floor with Label to delete a room.
+- Changelog (this file).
+
+### Changed
+- Walls have more depth: skirting boards, casings round doors and windows, window frames set into the wall, and inside sills.
+- Corners are closed: walls overlap at the corners, and floors and ceilings run in under the walls, so light no longer leaks through the seams.
+- New furniture is placed square to the walls. Before, it could come out skewed on plans that aren't straight up and down.
+- The sky light is a little stronger, so rooms under a roof stay readable when the walls above are cut away.
+
+### Fixed
+- Floors with a finish (wood, tile and so on) showed black or plain white in the Clean view.
+- Stairs added in the plan editor didn't draw on the plan.
+
+## 2026-12-14: Product links, floors, sun, condo mode, stairs
+
+### Added
+- **Furniture from a product link**: paste the link to a product page and the piece's size, shape and colour are read from the page with Claude, using your own API key. The key is kept in your browser only and sent only to api.anthropic.com. Without a key you can paste the dimensions text instead (for example 84" W x 38" D x 33" H). New shapes: sectional, stool, bench, lamp.
+- **Floors tool**: concrete, wood, carpet, tile and vinyl, in several colours and plank or tile sizes. Lay a floor in one room, on a whole floor, or in every indoor room.
+- **Sun by location**: search for a city or use your location, set which way the home faces, and the sun follows the real sky for the date and time. The plan editor shows a north arrow.
+- **Condo / apartment mode**: windows only on the outside walls. They can be picked automatically or chosen, and there's a button to clear windows found on shared walls.
+- **Stair styles**: solid, open risers and floating (see-through), in wood, concrete, white or black. Railings can be glass, a handrail or none, with the side against a wall left open. The floor above gets a stairwell.
+- "Add a balcony here" on a floor tap outside the rooms.
+
+### Changed
+- "Remake from scans" no longer turns tall furniture (wardrobes, shelving) into walls. It no longer keeps rooms seen in mirror reflections, and it is stricter about windows and mirrors. It now finds balconies from a step down, railings or an open sky, and never marks the main room as outdoors.
+
+### Removed
+- The fine-tune arrow pad and Snap under stitching.
+
+## 2026-12-13: Tags, clean rebuild, furniture, presets, new look
+
+### Added
+- Detection and hand tagging of windows, doors (single, sliding glass, barn), mirrors, railings, stairs and balconies (Label tool and plan editor).
+- The clean model is rebuilt from the plan alone: walls cut round openings, glass, frames, door leaves, railings, stairs, floor slabs and ceilings.
+- Furniture catalogue: place, drag and edit pieces, and save your own.
+- Presets: save, load, update, export and import whole houses.
+- Left tool rail (Move, Label, Upload, Furniture, Lighting, Plan, Presets), so a one-finger drag does the tool's job instead of always panning.
+
+### Changed
+- Neutral cool black theme.
+
+## 2026-12-13: Storeys and the plan editor
+
+### Added
+- A floor plan for each storey (lofts are detected), built from walkable floor so mirror reflections and views through windows are left out. Each wall has its own height, so railings show as low walls.
+- Stitching across storeys.
+- Full-screen plan editor: drag corners and walls, type lengths and heights, add or delete corners, rooms, columns and floors, with undo and redo. What the scans saw is shown underneath.
+- Option to hide the parts of the scans outside the plan.
+
+## 2026-12-13: Auto-stitch and clean floor plans
+
+### Added
+- Auto-stitch lines up all shown scans with no tapping. Results are graded good, check or not moved, with Undo.
+- Clean floor plan from the scans: straight walls, shown as a 3D wall model (Scans / Clean / Both) and as a 2D drawing with wall lengths and areas, which you can download.
+
+## 2026-12-13: First version
+
+- Room Planner as a static web app that installs on your phone and works offline. It is hosted on GitHub Pages and loads GLB and OBJ scans.

@@ -6,7 +6,7 @@ import type { WallItemKind } from '../lib/openings';
 import type { Site } from '../lib/site';
 import type { Side } from '../lib/floorplan';
 
-type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
+type Settable = 'walls' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
@@ -19,6 +19,12 @@ interface ViewState {
   itemSizes: ItemSizes;
   setItemSize: (kind: WallItemKind, size: { width: number; height: number; sill: number } | undefined) => void;
   cutaway: number;
+  /** Main walls solid, or see-through (they still shade the light). */
+  walls: 'solid' | 'see';
+  /** Show the baseline grid (it follows the plan's walls). */
+  grid: boolean;
+  /** Angle snap for turning furniture, degrees (0 = free). */
+  snap: number;
   timeOfDay: number;
   sunAzimuth: number;
   /** Where the home is: when set, the sun follows the real sky there instead of `sunAzimuth`. */
@@ -60,6 +66,9 @@ export const useView = create<ViewState>()(
         return { itemSizes };
       }),
       cutaway: 4,
+      walls: 'solid',
+      grid: false,
+      snap: 15,
       timeOfDay: 15,
       sunAzimuth: 40,
       lamps: [makeLamp([1.5, 1.2, -1.4], 1, true)],

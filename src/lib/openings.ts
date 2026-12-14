@@ -23,7 +23,20 @@ export interface WallItem {
   height: number;
   /** Set when found in the scans rather than placed by hand. */
   auto?: boolean;
+  /** Doors: hinges at the far end of the opening (a barn door slides the other way; a slider's other panel moves). */
+  hingeEnd?: boolean;
+  /** Doors swing (or a barn door hangs) on the far side of the wall, away from this room. */
+  outward?: boolean;
+  /** Windows: how the glass is divided. */
+  panes?: PaneStyle;
+  /** Paint for this door or frame, instead of the home's. */
+  color?: string;
+  /** Railings: glass panels (default) or bars. */
+  rail?: 'glass' | 'bars';
 }
+
+export type PaneStyle = 'single' | 'double' | 'triple' | 'grid' | 'transom';
+export const PANE_STYLES: Record<PaneStyle, string> = { single: 'One pane', double: 'Two', triple: 'Three', grid: 'Grid', transom: 'Transom' };
 
 export interface Stair {
   id: string;
@@ -42,6 +55,8 @@ export interface Stair {
   wall?: 'left' | 'right' | 'none';
   railing?: 'none' | 'glass' | 'rail';
   finish?: StairFinish;
+  /** Paint for the treads, instead of the finish's own colour. */
+  color?: string;
   auto?: boolean;
 }
 

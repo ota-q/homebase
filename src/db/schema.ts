@@ -38,7 +38,19 @@ export interface Lamp {
   intensity: number;
   kelvin: number;
   castShadow: boolean;
+  /** What it looks like and how it throws light; a bare bulb when unset. */
+  fixture?: LampFixture;
+  /** A coloured light (#rrggbb) instead of white at `kelvin`. */
+  color?: string;
+  /** Where it's fixed: the floor or table it stands on, or the ceiling it hangs from (y, m). */
+  mount?: number;
+  /** Which way it faces (sconces) or runs (light strips), radians. */
+  yaw?: number;
+  /** Light strips: length, m. */
+  length?: number;
 }
+
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot';
 
 export interface LightingLook {
   id: Id;

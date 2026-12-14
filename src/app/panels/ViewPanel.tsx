@@ -5,7 +5,7 @@ const VIEWS: [Display, string][] = [['scans', 'Scans'], ['plan', 'Clean'], ['bot
 
 /** Move tool: drag to turn the view, two fingers or right-drag to pan, pinch or wheel to zoom. */
 export function ViewPanel() {
-  const { display, trimScans, cutaway, set } = useView();
+  const { display, trimScans, cutaway, walls, grid, set } = useView();
   const plan = usePlan((s) => s.plan);
   return (
     <section>
@@ -25,6 +25,12 @@ export function ViewPanel() {
         <output>{cutaway.toFixed(1)} m</output>
       </div>
       <p className="note">Hides everything above this height, so you can look into the rooms.</p>
+      <div className="seglabel">Walls</div>
+      <div className="seg seg2" role="group" aria-label="Walls">
+        <button className={walls === 'solid' ? 'active' : ''} aria-pressed={walls === 'solid'} onClick={() => set({ walls: 'solid' })}>Solid</button>
+        <button className={walls === 'see' ? 'active' : ''} aria-pressed={walls === 'see'} disabled={!plan} onClick={() => set({ walls: 'see' })}>See-through</button>
+      </div>
+      <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
     </section>
   );
 }

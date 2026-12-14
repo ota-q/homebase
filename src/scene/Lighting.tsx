@@ -6,6 +6,7 @@ import { sunFor } from '../lib/sun';
 import { sunAt, today } from '../lib/site';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
+import { LampFixture } from './LampFixture';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
 // a neutral, cool dark backdrop that lifts a little by day
@@ -40,26 +41,7 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         shadow-camera-bottom={-15}
         shadow-camera-far={60}
       />
-      {lamps.map((l) => {
-        const c = kColor(l.kelvin);
-        return (
-          <pointLight
-            key={l.id + l.castShadow}
-            position={l.position}
-            intensity={l.intensity}
-            color={c}
-            decay={2}
-            castShadow={l.castShadow}
-            shadow-bias={-0.003}
-            shadow-normalBias={0.03}
-          >
-            <mesh>
-              <sphereGeometry args={[l.id === selectedLamp ? 0.09 : 0.07, 16, 12]} />
-              <meshBasicMaterial color={c} />
-            </mesh>
-          </pointLight>
-        );
-      })}
+      {lamps.map((l) => <LampFixture key={l.id} l={l} selected={l.id === selectedLamp} />)}
     </>
   );
 }

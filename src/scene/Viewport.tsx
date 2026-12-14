@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
-import { inRoom, levelAt, setRoom } from '../lib/planEdit';
+import { gridOrigin, inRoom, levelAt, nearestWall, setRoom, stairCorners, updateItem, updateStair } from '../lib/planEdit';
 import { labelPoint } from '../lib/planSvg';
+import { PlanGrid } from './PlanGrid';
 import { placeFurniture, type Furniture } from '../lib/furniture';
+import { placeLamp } from '../lib/lamps';
+import { angleFor, moveWithin, nearCentre, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import type { Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
@@ -55,19 +58,24 @@ function ShareCamera() {
   return null;
 }
 
-/** Furniture, draggable across its floor with the Furniture tool. */
+/**
+ * Furniture. With the Furniture tool, drag a piece anywhere on it; with Move, press near its middle to
+ * drag it (elsewhere still turns the view). It stays inside its room and snaps to the grid when the grid is on.
+ */
 function FurnitureLayer({ plan }: { plan: Plan }) {
   const { camera, gl } = useThree();
+  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const tool = useTool((s) => s.tool), selected = useTool((s) => s.selected);
   const [draft, setDraft] = useState<{ id: string; at: [number, number] }>();
   const furniture = plan.furniture ?? [];
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (tool !== 'furniture' || e.button > 0) return;
+    if ((tool !== 'furniture' && tool !== 'move') || e.button > 0) return;
     let o: THREE.Object3D | null = e.object;
     while (o && !o.userData.furnitureId) o = o.parent;
     const f = furniture.find((x) => x.id === o?.userData.furnitureId);
     if (!f) return;
+    if (tool === 'move' && !nearCentre(f, [e.point.x, e.point.z])) return; // the edges still turn the view
     e.stopPropagation();
     useTool.getState().set({ selected: f.id, armed: undefined });
     const y = plan.levels[f.level]?.y ?? 0;
@@ -79,33 +87,81 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     };
     const start = at(e.nativeEvent);
     if (!start) return;
+    if (controls) controls.enabled = false;
     const off = [f.at[0] - start[0], f.at[1] - start[1]];
-    let last: [number, number] | undefined;
+    const room = roomAt(plan, f.level, f.at);
+    let last: [number, number] | undefined, cur: Furniture = f;
     const move = (ev: PointerEvent) => {
       const p = at(ev);
       if (!p) return;
-      last = [Math.round((p[0] + off[0]) * 100) / 100, Math.round((p[1] + off[1]) * 100) / 100];
+      let to: [number, number] = [p[0] + off[0], p[1] + off[1]];
+      if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
+      const q = moveWithin(plan, cur, to, room);
+      last = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
+      cur = { ...cur, at: last };
       setDraft({ id: f.id, at: last });
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      if (controls) controls.enabled = true;
       setDraft(undefined);
       if (!last) return;
-      const cur = usePlan.getState().plan;
-      if (cur) usePlan.getState().change({ ...cur, furniture: (cur.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
+      const now = usePlan.getState().plan;
+      if (now) usePlan.getState().change({ ...now, furniture: (now.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
 
+  const sel = (tool === 'furniture' || tool === 'move') ? furniture.find((f) => f.id === selected) : undefined;
+  // Delete / Backspace removes the selected piece; R turns it (Shift+R the other way)
+  useEffect(() => {
+    if (!sel) return;
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      const p = usePlan.getState().plan;
+      if (!p) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).filter((x) => x.id !== sel.id) });
+        useTool.getState().set({ selected: undefined });
+      } else if (e.key === 'r' || e.key === 'R') {
+        const snap = useView.getState().snap || 15;
+        usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).map((x) => (x.id === sel.id ? { ...x, angle: angleFor(turnOf(x, p.angle) + (e.shiftKey ? snap : -snap), p.angle, snap) } : x)) });
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [sel]);
   return (
     <group onPointerDown={onPointerDown}>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
-        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={tool === 'furniture' && selected === f.id} />;
+        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} />;
       })}
+      {sel && !draft && <PieceChip plan={plan} f={sel} />}
     </group>
+  );
+}
+
+/** Floating over the selected piece: turn it, or delete it. */
+function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
+  const snap = useView((s) => s.snap) || 15;
+  const change = usePlan((s) => s.change);
+  const set = (patch: Partial<Furniture>) => change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
+  const turn = (by: number) => set({ angle: angleFor(turnOf(f, plan.angle) + by, plan.angle, snap) });
+  return (
+    <Html position={[f.at[0], (plan.levels[f.level]?.y ?? 0) + f.size[1] + 0.25, f.at[1]]} center zIndexRange={[20, 0]}>
+      <div className="chip3d" onPointerDown={(e) => e.stopPropagation()}>
+        <span>{f.name}</span>
+        <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
+        <span className="mute">{turnOf(f, plan.angle)}°</span>
+        <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+        <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
+      </div>
+    </Html>
   );
 }
 
@@ -133,7 +189,7 @@ function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
 
 export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const { scans, data } = useScans();
-  const cutaway = useView((s) => s.cutaway);
+  const cutaway = useView((s) => s.cutaway), walls = useView((s) => s.walls), grid = useView((s) => s.grid);
   const display = useView((s) => s.display);
   const plan = usePlan((s) => s.plan);
   const editing = usePlan((s) => s.editing);
@@ -166,6 +222,13 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       useLabel.getState().open({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, point: hit.point.toArray() as [number, number, number] });
       return;
     }
+    if (tool === 'move') {
+      // tapping a piece picks it (to turn or delete it); tapping anything else lets it go
+      let o: THREE.Object3D | null = hit?.object ?? null;
+      while (o && !o.userData.furnitureId) o = o.parent;
+      useTool.getState().set({ selected: o?.userData.furnitureId });
+      return;
+    }
     if (tool === 'furniture') {
       const t = useTool.getState();
       if (!hit || !plan) return t.set({ selected: undefined });
@@ -182,7 +245,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         if (Math.abs(n.y) < 0.7) at.addScaledVector(n.setY(0).normalize(), Math.max(type.size[0], type.size[2]) / 2 + 0.05);
       }
       const level = levelAt(plan, at.y);
-      const f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], plan.angle);
+      // square to the main walls (three turns the other way to the plan)
+      const f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], -plan.angle);
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
       onMessage(`${type.name} placed. Drag it to move it; turn it in the Furniture panel.`);
@@ -198,6 +262,49 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       onMessage(`${r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${room + 1}`)}: floor laid.`);
       return;
     }
+    if (tool === 'style') {
+      if (!hit || !plan) return;
+      const paint = useTool.getState().paint, change = usePlan.getState().change;
+      let o: THREE.Object3D | null = hit.object;
+      while (o && !o.userData.furnitureId) o = o.parent;
+      if (o) {
+        const f = plan.furniture?.find((x) => x.id === o!.userData.furnitureId);
+        change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f?.id ? { ...x, color: paint } : x)) });
+        return onMessage(`${f?.name ?? 'Piece'} painted.`);
+      }
+      const m = hit.object.userData.material as string | undefined, surf = hit.object.userData.surface as string | undefined;
+      const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
+      if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint } }); return onMessage('Ceilings painted.'); }
+      if (surf) return onMessage('Floors are set with the Floors tool.');
+      if (m?.startsWith('stair')) {
+        const st = (plan.levels[level]?.stairs ?? []).concat(plan.levels[level - 1]?.stairs ?? []).find((x) => {
+          const c = stairCorners(x), xs = c.map((q) => q[0]), zs = c.map((q) => q[1]);
+          return p[0] >= Math.min(...xs) - 0.1 && p[0] <= Math.max(...xs) + 0.1 && p[1] >= Math.min(...zs) - 0.1 && p[1] <= Math.max(...zs) + 0.1;
+        });
+        if (st) {
+          const li = plan.levels[level]?.stairs?.includes(st) ? level : level - 1;
+          change(updateStair(plan, li, st.id, { color: paint }));
+          return onMessage('Stairs painted.');
+        }
+      }
+      if (m === 'rail') { change({ ...plan, style: { ...plan.style, rail: paint } }); return onMessage('Railings painted.'); }
+      if (m === 'trim') { change({ ...plan, style: { ...plan.style, trim: paint } }); return onMessage('Trim and skirting painted.'); }
+      // walls belong to the floor below the tap (levelAt leans up, for taps on floors)
+      const wl = levelAt(plan, hit.point.y - 0.31);
+      const w = nearestWall(plan, wl, p, 0.4);
+      if (!w) return;
+      if (m === 'door' || m === 'frame' || m === 'glass' || m === 'mirror') {
+        const it = (plan.levels[wl].rooms[w.ref.room].items ?? []).find((x) => x.loop === w.ref.loop && x.edge === w.edge && Math.abs(x.d - w.d) <= x.width / 2 + 0.25);
+        if (it) { change(updateItem(plan, wl, it.id, { color: paint })); return onMessage('Painted.'); }
+      }
+      // a wall: paint the room on the side you're looking from
+      const near = hit.point.clone().addScaledVector(e.ray.direction, -0.2);
+      let room = plan.levels[wl].rooms.findIndex((r) => inRoom(r, [near.x, near.z]));
+      if (room < 0) room = w.ref.room;
+      const r = plan.levels[wl].rooms[room];
+      change(setRoom(plan, wl, room, { paint }));
+      return onMessage(`${r.name ?? 'Room'}: walls painted.`);
+    }
     if (tool === 'lighting') {
       if (!hit?.face) return;
       const { selectedLamp, lamps, updateLamp } = useView.getState();
@@ -205,7 +312,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (!id) return;
       const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       if (n.dot(e.ray.direction) > 0) n.negate();
-      updateLamp(id, { position: hit.point.clone().addScaledVector(n, 0.2).toArray() as [number, number, number] });
+      const lamp = lamps.find((l) => l.id === id)!;
+      updateLamp(id, placeLamp(lamp.fixture ?? 'bulb', plan, hit.point.toArray() as [number, number, number], n.toArray() as [number, number, number]));
     }
   };
 
@@ -226,9 +334,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <ShareCamera />
       <Framer frameKey={frameKey} content={content} />
       <group onClick={onClick} ref={content}>
-        {showPlan && <CleanModel plan={plan} />}
+        {showPlan && <CleanModel plan={plan} seeThrough={walls === 'see'} />}
         {plan && <FurnitureLayer plan={plan} />}
         {plan && <RoomNames plan={plan} cutaway={cutaway} />}
+        {plan && grid && <PlanGrid plan={plan} cutaway={cutaway} />}
         {/* scans stay mounted when hidden, so they don't reload when switching views */}
         <group visible={showScans}>
           {shown.length

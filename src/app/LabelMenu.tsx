@@ -1,8 +1,9 @@
 import { StairOptions } from './StairOptions';
+import { ItemOptions } from './PlanEditor';
 import { useEffect, useMemo, useState } from 'react';
 import { ITEM_DEFAULTS, type WallItemKind } from '../lib/openings';
 import {
-  addItem, addRoom, addStair, setEdgeHeight, deleteItem, deleteStair, edgeLength, inRoom, levelAt, loopOf, nearestWall, setRoom, stairCorners, updateItem, updateStair,
+  addItem, addMezzanine, addRoom, addStair, deleteRoom, makeMezzanine, setEdgeHeight, deleteItem, deleteStair, edgeLength, inRoom, levelAt, loopOf, nearestWall, setRoom, stairCorners, updateItem, updateStair,
 } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { useLabel } from '../store/useLabel';
@@ -86,9 +87,12 @@ export function LabelMenu() {
             ))}
           </div>
           {item && (
-            <div className="btnrow" style={{ marginTop: 8 }}>
-              <button className="pill" onClick={() => done(() => change(deleteItem(plan, level, item.id)))}>Remove tag</button>
-            </div>
+            <>
+              <div className="popopts"><ItemOptions it={item} up={(patch) => change(updateItem(plan, level, item.id, { ...patch, auto: false }))} /></div>
+              <div className="btnrow" style={{ marginTop: 8 }}>
+                <button className="pill" onClick={() => done(() => change(deleteItem(plan, level, item.id)))}>Remove tag</button>
+              </div>
+            </>
           )}
           <p className="note">Sizes and exact positions: Plan → Edit plan.</p>
         </>
@@ -111,14 +115,22 @@ export function LabelMenu() {
                 <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Room name (Kitchen, Bedroom…)" aria-label="Room name" autoFocus />
                 <button className="pill mini" type="submit">Save</button>
               </form>
-              <div className="seg seg2" style={{ marginTop: 8 }}>
-                <button className={lvl.rooms[room].kind !== 'balcony' ? 'active' : ''} onClick={() => done(() => change(setRoom(plan, level, room, { kind: 'room' })))}>Indoors</button>
-                <button className={lvl.rooms[room].kind === 'balcony' ? 'active' : ''} onClick={() => done(() => change(setRoom(plan, level, room, { kind: 'balcony' })))}>Balcony / outdoor</button>
+              <div className="seg seg3" style={{ marginTop: 8 }}>
+                <button className={!lvl.rooms[room].kind || lvl.rooms[room].kind === 'room' ? 'active' : ''} onClick={() => done(() => change(setRoom(plan, level, room, { kind: 'room' })))}>Indoors</button>
+                <button className={lvl.rooms[room].kind === 'mezzanine' ? 'active' : ''} disabled={level === 0} title={level === 0 ? 'A mezzanine is on an upper floor' : 'Open to the space below, behind railings'} onClick={() => done(() => change(makeMezzanine(plan, level, room)))}>Mezzanine</button>
+                <button className={lvl.rooms[room].kind === 'balcony' ? 'active' : ''} onClick={() => done(() => change(setRoom(plan, level, room, { kind: 'balcony' })))}>Balcony</button>
               </div>
             </>
           )}
           <div className="btnrow" style={{ marginTop: 8 }}>
             <button className="pill" onClick={() => done(() => change(addStair(plan, level, p).plan))}>Add stairs here</button>
+            <button className="pill" onClick={() => done(() => change(addMezzanine(plan, level, p).plan))}>Add a mezzanine above</button>
+            {room >= 0 && (
+              <button className="pill" onClick={() => {
+                const r = lvl.rooms[room];
+                if (window.confirm(`Delete ${r.name ?? 'this room'}, with its walls, doors and windows? Undo is in Plan → Edit plan.`)) done(() => change(deleteRoom(plan, level, room)));
+              }}>Delete room</button>
+            )}
             {room < 0 && (
               <button className="pill" onClick={() => done(() => {
                 let next = addRoom(plan, level, p, 3, 1.5);

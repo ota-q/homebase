@@ -1,0 +1,65 @@
+import type { Lamp, LampFixture } from '../db/schema';
+import type { Floorplan, Pt } from './floorplan';
+import { roomCeiling } from './houseModel';
+import { inRoom, levelAt, nearestWall } from './planEdit';
+
+export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
+  bulb: { label: 'Bulb', hint: 'A bare bulb where you tap' },
+  table: { label: 'Table lamp', hint: 'Tap a table or shelf' },
+  floor: { label: 'Floor lamp', hint: 'Tap the floor' },
+  pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
+  paper: { label: 'Paper lantern', hint: 'Hangs from the ceiling over where you tap' },
+  strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
+  puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf, or a floor spot' },
+  sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
+  pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
+};
+
+/** Coloured light presets, besides white at a colour temperature. */
+export const LIGHT_COLORS: [string, string][] = [
+  ['Red', '#ff3b30'], ['Amber', '#ff9f0a'], ['Yellow', '#ffd60a'], ['Green', '#30d158'],
+  ['Teal', '#40c8e0'], ['Blue', '#0a84ff'], ['Purple', '#bf5af2'], ['Pink', '#ff5fa2'],
+];
+
+/** The ceiling over a point: the room's ceiling height on its level, else the level's. */
+export function ceilingOver(plan: Floorplan, level: number, p: Pt): number {
+  const lvl = plan.levels[level];
+  if (!lvl) return 2.5;
+  const r = lvl.rooms.find((x) => inRoom(x, p));
+  const above = plan.levels[level + 1]?.y;
+  const h = r ? roomCeiling(r, lvl) : lvl.height;
+  return Math.min(lvl.y + h, above ?? Infinity);
+}
+
+/**
+ * Where a lamp of this kind goes for a tap at `hit` on a surface facing `n` (unit, world):
+ * the light's position plus what it's fixed to.
+ */
+export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit: [number, number, number], n: [number, number, number]): Pick<Lamp, 'position' | 'mount' | 'yaw' | 'length'> {
+  const [x, y, z] = hit, p: Pt = [x, z];
+  const level = plan ? levelAt(plan, y) : 0;
+  const ceil = plan ? ceilingOver(plan, level, p) : 2.5;
+  const onWall = Math.abs(n[1]) < 0.6;
+  const facing = Math.atan2(n[0], n[2]); // yaw of the wall's face
+  switch (fixture) {
+    case 'table': return { position: [x, y + 0.42, z], mount: y };
+    case 'floor': return { position: [x, (plan?.levels[level]?.y ?? y) + 1.5, z], mount: plan?.levels[level]?.y ?? y };
+    case 'pendant': return { position: [x, Math.max(y + 0.9, ceil - 0.7), z], mount: ceil };
+    case 'paper': return { position: [x, Math.max(y + 0.9, ceil - 0.65), z], mount: ceil };
+    case 'pot': return { position: [x, ceil - 0.03, z], mount: ceil };
+    case 'puck': return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y } : { position: [x, y + 0.02, z], mount: y };
+    case 'sconce': {
+      if (onWall) return { position: [x + n[0] * 0.12, Math.min(Math.max(y, (plan?.levels[level]?.y ?? 0) + 1.6), ceil - 0.3), z + n[2] * 0.12], yaw: facing };
+      const w = plan ? nearestWall(plan, level, p, 3) : undefined;
+      return { position: [x, (plan?.levels[level]?.y ?? 0) + 1.7, z], yaw: w ? facing : 0 };
+    }
+    case 'strip': {
+      // runs along the wall it's on (or the nearest), just off its face
+      // a strip's length is its local x; turned by the wall's facing it runs along the wall (three turns the other way to the plan)
+      const along = onWall ? facing : -(plan?.angle ?? 0);
+      const off = onWall ? 0.03 : 0;
+      return { position: [x + n[0] * off, y + (n[1] < -0.6 ? -0.012 : 0.012), z + n[2] * off], yaw: along, length: 1.5, mount: y };
+    }
+    default: return { position: [x + n[0] * 0.2, y + n[1] * 0.2, z + n[2] * 0.2] };
+  }
+}

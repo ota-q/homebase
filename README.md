@@ -143,17 +143,33 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 ## Tools
 
 The rail on the left picks what a one-finger drag (or left-drag) does, so the view doesn't always move:
-- **Move**: look around (drag to orbit, two fingers or right-drag to pan, pinch or scroll to zoom), choose Scans / Clean / Both and the cutaway height;
-- **Label**: tap a wall, floor or stairs to tag it;
+- **Move**: look around (drag to orbit, two fingers or right-drag to pan, pinch or scroll to zoom), choose Scans / Clean / Both, the cutaway height, solid or see-through walls and the grid. Press the middle of a piece of furniture to drag it;
+- **Label**: tap a wall, floor or stairs to tag it. A floor tap also offers stairs, a mezzanine, a balcony, or deleting the room;
 - **Upload**: add scans (GLB/OBJ), and stitch them;
-- **Furniture**: place, drag and edit pieces;
-- **Lighting**: move the lamp, set time of day and the sun;
-- **Plan**: make the floor plan, open the editor, download SVGs;
+- **Furniture**: place, drag, turn (all the way round, with snapping) and edit pieces, or add one from a product link;
+- **Floors**: concrete, wood, carpet, tile or vinyl, room by room;
+- **Paint**: paint walls room by room, trim, frames, doors, railings, stairs, ceilings and furniture;
+- **Lighting**: lamps of many kinds (table, floor, hanging, paper lantern, light strip, LED puck, wall sconce, pot light) in white or colour, the time of day, and the sun for your home's location;
+- **Plan**: house or condo, make the floor plan, open the editor, download SVGs;
 - **Presets**: save and load whole houses.
 
 With every tool, two fingers or the right mouse button still move the view.
 
 Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.
+
+### Furniture from a product link
+
+In Furniture, paste a product page's link and press **Get size**. Claude reads the page (searching for the product's specifications if the page doesn't show them) and gives its overall size, shape and colour. You can check and correct them before **Add & place**. This needs your own Claude API key: create one in the Claude Console (console.anthropic.com → API keys). Each look-up costs a few cents. The key is kept in this browser only and is sent only to api.anthropic.com. If Claude declines a request, it's retried automatically on another model. No key? Copy the dimensions from the page (for example `84" W x 38" D x 33" H` or `Width: 213 cm`) and paste them in instead.
+
+### Doors, windows and walls
+
+In the plan editor or the Label menu, a door can be hinged on the other side and can swing in or out. A barn door can slide either way or hang on either face of the wall, and a sliding door can swap its moving panel. Windows can have one, two or three panes, a grid, or a transom. Railings can be glass or bars. A window can sit above a door on the same wall: raise its sill. Walls have skirting, casings and sills. They overlap at the corners and the floors and ceilings run in under them, so no light leaks through the seams.
+
+### Mezzanines
+
+An upper-floor room can be a mezzanine: open to the space below, behind railings. Its edges over nothing become railings, and edges over a wall stay walls.
+
+See [CHANGELOG.md](CHANGELOG.md) for everything that has changed.
 
 Tested on synthetic scans with 2 cm noise, 35% of points missing and stray points: stitching is accurate to under 1 cm and 0.1°, and plan corners land within 1 cm. Also tested: a mirror (a phantom room behind it), a window over a courtyard and a neighbouring roof, and a two-storey loft scanned from downstairs and from the loft. Not yet tried on a real 3d Scanner App scan.
 

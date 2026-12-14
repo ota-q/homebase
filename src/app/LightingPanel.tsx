@@ -1,6 +1,65 @@
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
+import type { Lamp, LampFixture } from '../db/schema';
+import { FIXTURES, LIGHT_COLORS, placeLamp } from '../lib/lamps';
+import { levelAt } from '../lib/planEdit';
+import { usePlan } from '../store/usePlan';
+
+/** The selected lamp: its kind, brightness and colour. */
+function LampControls({ lamp }: { lamp: Lamp }) {
+  const v = useView(), plan = usePlan((s) => s.plan);
+  const up = (patch: Partial<Lamp>) => v.updateLamp(lamp.id, patch);
+  const fixture = lamp.fixture ?? 'bulb';
+  // changing the kind re-seats it: on the floor under it, or the ceiling over it
+  const setFixture = (f: LampFixture) => {
+    const floorY = plan ? plan.levels[levelAt(plan, lamp.position[1] - 0.4)]?.y ?? 0 : 0;
+    const base: [number, number, number] = f === 'table' ? [lamp.position[0], floorY + 0.75, lamp.position[2]] : [lamp.position[0], floorY, lamp.position[2]];
+    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), name: lamp.name.startsWith('Lamp ') || Object.values(FIXTURES).some((x) => lamp.name.startsWith(x.label)) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
+  };
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 10 }}>Kind</div>
+      <div className="fixtures" role="group" aria-label="Lamp kind">
+        {(Object.keys(FIXTURES) as LampFixture[]).map((f) => (
+          <button key={f} className={fixture === f ? 'active' : ''} aria-pressed={fixture === f} title={FIXTURES[f].hint} onClick={() => setFixture(f)}>{FIXTURES[f].label}</button>
+        ))}
+      </div>
+      <p className="note">{FIXTURES[fixture].hint}.</p>
+      <div className="row" style={{ marginTop: 8 }}>
+        <label htmlFor="power">Brightness</label>
+        <input id="power" type="range" min={0} max={20} step={0.5} value={lamp.intensity} onChange={(e) => up({ intensity: +e.target.value })} />
+        <output>{lamp.intensity}</output>
+      </div>
+      {fixture === 'strip' && (
+        <div className="row">
+          <label htmlFor="slen">Length</label>
+          <input id="slen" type="range" min={0.3} max={5} step={0.1} value={lamp.length ?? 1.5} onChange={(e) => up({ length: +e.target.value })} />
+          <output>{(lamp.length ?? 1.5).toFixed(1)} m</output>
+        </div>
+      )}
+      <div className="seg seg2" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
+        <button className={!lamp.color ? 'active' : ''} onClick={() => up({ color: undefined })}>White</button>
+        <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
+      </div>
+      {lamp.color ? (
+        <div className="swatches" style={{ marginTop: 8 }}>
+          {LIGHT_COLORS.map(([name, c]) => (
+            <button key={c} className={'sw' + (lamp.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => up({ color: c })} />
+          ))}
+          <label className="sw custom" title="Any colour"><input type="color" aria-label="Any colour" value={lamp.color} onChange={(e) => up({ color: e.target.value })} /></label>
+        </div>
+      ) : (
+        <div className="row">
+          <label htmlFor="kelvin">Warmth</label>
+          <input id="kelvin" type="range" min={2200} max={6500} step={100} value={lamp.kelvin} onChange={(e) => up({ kelvin: +e.target.value })} />
+          <output>{lamp.kelvin} K</output>
+        </div>
+      )}
+      <label className="check"><input type="checkbox" checked={lamp.castShadow} onChange={(e) => up({ castShadow: e.target.checked })} /> Casts shadows (slower)</label>
+    </>
+  );
+}
 
 export function LightingPanel() {
   const v = useView();
@@ -9,7 +68,7 @@ export function LightingPanel() {
   return (
     <section>
       <h2>Lighting</h2>
-      <p className="note">Tap any surface to move the selected lamp there. Time is clock time at the home.</p>
+      <p className="note">Pick a lamp, then tap where it goes. Time is clock time at the home.</p>
       <div className="row">
         <label htmlFor="time">Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
@@ -32,20 +91,7 @@ export function LightingPanel() {
           {v.lamps.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </div>
-      {lamp && (
-        <>
-          <div className="row" style={{ marginTop: 8 }}>
-            <label htmlFor="power">Brightness</label>
-            <input id="power" type="range" min={0} max={20} step={0.5} value={lamp.intensity} onChange={(e) => v.updateLamp(lamp.id, { intensity: +e.target.value })} />
-            <output>{lamp.intensity}</output>
-          </div>
-          <div className="row">
-            <label htmlFor="kelvin">Warmth</label>
-            <input id="kelvin" type="range" min={2200} max={6500} step={100} value={lamp.kelvin} onChange={(e) => v.updateLamp(lamp.id, { kelvin: +e.target.value })} />
-            <output>{lamp.kelvin} K</output>
-          </div>
-        </>
-      )}
+      {lamp && <LampControls lamp={lamp} />}
 
       <div className="seglabel" style={{ marginTop: 10 }}>Saved looks</div>
       <div className="btnrow">

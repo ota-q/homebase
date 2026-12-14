@@ -318,7 +318,7 @@ export function nearestWall(plan: Floorplan, level: number, p: Pt, maxDist = 0.4
 
 // ---- rooms and stairs
 
-export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: 'room' | 'balcony'; floor?: FloorFinish }): Floorplan {
+export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: PlanRoom['kind']; floor?: FloorFinish; paint?: string }): Floorplan {
   return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, ...patch } : x)));
 }
 
@@ -355,4 +355,59 @@ export function levelAt(plan: Floorplan, y: number): number {
   let k = 0;
   plan.levels.forEach((l, i) => { if (l.y <= y + 0.3) k = i; });
   return k;
+}
+
+/** Is there a wall along a–b: on the floor below rising past `top`, or another room's wall on this floor? */
+function backedBy(plan: Floorplan, level: number, room: number, a: Pt, b: Pt): boolean {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const along = (p: Pt, q: Pt) => {
+    const V = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    if (Math.abs((b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])) / (L * V) > 0.1) return false;
+    const t = ((m[0] - p[0]) * (q[0] - p[0]) + (m[1] - p[1]) * (q[1] - p[1])) / V;
+    const d = Math.abs((m[0] - p[0]) * (q[1] - p[1]) - (m[1] - p[1]) * (q[0] - p[0])) / V;
+    return d < 0.2 && t > 0 && t < V;
+  };
+  const y = plan.levels[level].y;
+  const lower = plan.levels[level - 1];
+  if (lower?.rooms.some((r) => r.outline.some((p, i) => r.heights[i] >= y - lower.y + 0.5 && along(p, r.outline[(i + 1) % r.outline.length])))) return true;
+  return plan.levels[level].rooms.some((r, k) => k !== room && r.outline.some((p, i) => along(p, r.outline[(i + 1) % r.outline.length])));
+}
+
+/**
+ * Makes a room a mezzanine: an indoor floor open to the space below. Each edge with no wall
+ * under it (from the floor below) and no neighbouring room becomes a railing; the rest stay walls.
+ */
+export function makeMezzanine(plan: Floorplan, level: number, room: number, rail: 'glass' | 'bars' = 'glass'): Floorplan {
+  const r = plan.levels[level]?.rooms[room];
+  if (!r) return plan;
+  let next = setRoom(plan, level, room, { kind: 'mezzanine', name: r.name ?? 'Mezzanine' });
+  const ref = { level, room, loop: -1 };
+  r.outline.forEach((a, i) => {
+    const b = r.outline[(i + 1) % r.outline.length];
+    if (backedBy(plan, level, room, a, b)) return;
+    if ((r.items ?? []).some((it) => it.loop === -1 && it.edge === i && it.kind === 'railing')) return;
+    next = setEdgeHeight(next, ref, i, 1.0);
+    const added = addItem(next, ref, i, 0, 'railing');
+    next = updateItem(added.plan, level, added.id, { rail });
+  });
+  return next;
+}
+
+/** Adds a mezzanine (3 × 2 m) on the floor above, over point `p` of this floor; makes that floor if there isn't one. */
+export function addMezzanine(plan: Floorplan, level: number, p: Pt): { plan: Floorplan; level: number } {
+  let next = plan, up = level + 1;
+  if (!plan.levels[up]) {
+    const lvl = plan.levels[level];
+    next = addLevel(plan, lvl.y + Math.max(2.4, Math.min(3.2, lvl.height / 2 + 0.2)), 2.4);
+    up = next.levels.findIndex((l) => l.y > lvl.y);
+  }
+  next = addRoom(next, up, p, 3, 2);
+  return { plan: makeMezzanine(next, up, next.levels[up].rooms.length - 1), level: up };
+}
+
+/** Where the baseline grid starts, in the plan's turned frame: the plan's lowest-left corner, so walls sit on grid lines. */
+export function gridOrigin(plan: Floorplan): Pt {
+  const pts = plan.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline)).map(([x, z]) => rot(x, z, -plan.angle));
+  if (!pts.length) return [0, 0];
+  return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))];
 }

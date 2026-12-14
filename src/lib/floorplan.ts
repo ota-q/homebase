@@ -40,10 +40,22 @@ export interface PlanRoom {
   /** Doors, windows, mirrors and railings in its walls. */
   items?: WallItem[];
   name?: string;
-  /** Outdoor space (balcony, terrace): no ceiling, drawn as a deck. */
-  kind?: 'room' | 'balcony';
+  /** Outdoor space (balcony, terrace): no ceiling, drawn as a deck. A mezzanine is an indoor floor open to the space below, behind railings. */
+  kind?: 'room' | 'balcony' | 'mezzanine';
   /** What the floor is finished in (Floors tool). */
   floor?: FloorFinish;
+  /** Wall paint for this room, instead of the home's. */
+  paint?: string;
+}
+
+/** Colours for the whole home (Paint & style); anything unset keeps the default look. */
+export interface HomeStyle {
+  wall?: string;
+  ceiling?: string;
+  trim?: string;
+  frame?: string;
+  door?: string;
+  rail?: string;
 }
 
 /** What the scans saw on a level, top-down, for the editor's background. Cells are in the plan's turned frame. */
@@ -72,6 +84,7 @@ export interface Floorplan {
   levels: PlanLevel[];
   /** Main wall direction, radians: the plan's turned frame is the world turned by −angle. */
   angle: number;
+  style?: HomeStyle;
 }
 
 export interface PlanOptions {

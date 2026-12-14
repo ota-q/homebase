@@ -5,6 +5,37 @@ import { usePlan } from '../../store/usePlan';
 import { usePresets } from '../../store/usePresets';
 import { useTool } from '../../store/useTool';
 import { ProductImport } from '../ProductImport';
+import { useView } from '../../store/useView';
+import { angleFor, turnOf } from '../../lib/furnitureMove';
+
+const SNAPS: [number, string][] = [[0, 'Free'], [15, '15°'], [45, '45°'], [90, '90°']];
+
+/** Turn a piece all the way round: a dial-like slider from the main walls, snapping as chosen. */
+function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: number; onTurn: (angle: number) => void }) {
+  const snap = useView((s) => s.snap), setView = useView((s) => s.set);
+  const deg = turnOf(piece, planAngle), step = snap || 1;
+  const to = (d: number) => onTurn(angleFor(((d % 360) + 360) % 360, planAngle, snap));
+  return (
+    <>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor="turn">Turn</label>
+        <input id="turn" type="range" min={0} max={359} step={step} value={deg} onChange={(e) => to(+e.target.value)} />
+        <input type="number" className="deg" aria-label="Turn, degrees" min={0} max={359} value={deg} onChange={(e) => to(+e.target.value)} />
+      </div>
+      <div className="row">
+        <div className="seg seg4" role="group" aria-label="Snap turns to" style={{ flex: 1 }}>
+          {SNAPS.map(([v, l]) => <button key={v} className={snap === v ? 'active' : ''} aria-pressed={snap === v} onClick={() => setView({ snap: v })}>{l}</button>)}
+        </div>
+      </div>
+      <div className="btnrow">
+        <button className="pill" onClick={() => to(deg + (snap || 15))}>⟲ {snap || 15}°</button>
+        <button className="pill" onClick={() => to(deg - (snap || 15))}>⟳ {snap || 15}°</button>
+        <button className="pill" onClick={() => to(Math.round(deg / 90) * 90)}>Square to walls</button>
+      </div>
+      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. With Move, press the middle of a piece to drag it.</p>
+    </>
+  );
+}
 
 /** Furniture tool: pick a piece, tap the floor to place it, drag pieces to move them. */
 export function FurniturePanel() {
@@ -60,11 +91,7 @@ export function FurniturePanel() {
             ))}
             <label className="num">Colour<input type="color" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
           </div>
-          <div className="btnrow">
-            <button className="pill" onClick={() => edit({ angle: piece.angle + Math.PI / 12 })}>⟲ 15°</button>
-            <button className="pill" onClick={() => edit({ angle: piece.angle - Math.PI / 12 })}>⟳ 15°</button>
-            <button className="pill" onClick={() => edit({ angle: piece.angle + Math.PI / 2 })}>Turn 90°</button>
-          </div>
+          <Turn piece={piece} planAngle={plan.angle} onTurn={(angle) => edit({ angle })} />
           <div className="btnrow">
             <button className="pill" onClick={() => {
               const copy = { ...piece, id: newFurnitureId(), at: [piece.at[0] + 0.3, piece.at[1] + 0.3] as [number, number] };

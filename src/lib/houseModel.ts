@@ -8,10 +8,10 @@ import { cutsWall, type Stair, type StairFinish, type WallItem } from './opening
  * be tested; the 3D view turns it into meshes.
  */
 
-export type Material = 'wall' | 'glass' | 'frame' | 'door' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
+export type Material = 'wall' | 'trim' | 'glass' | 'frame' | 'door' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
-/** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material }
+/** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string }
 
 export interface Surface {
   /** outline and holes, world x/z */
@@ -25,6 +25,7 @@ export interface Surface {
 
 export const WALL = 0.1; // drawn wall thickness, m (outside the measured surface, so rooms keep their true size)
 export const SLAB = 0.2; // drawn thickness of an upper floor, m
+const SKIRT = 0.08, SKIRT_D = 0.014, CASING = 0.07;
 
 type Edge = { a: Pt; b: Pt; top: number };
 
@@ -49,9 +50,24 @@ export function roomCeiling(room: PlanRoom, level: PlanLevel): number {
   return h.length ? h[Math.floor(h.length / 2)] : level.height;
 }
 
+/** The loop pushed outward by `d` (mitred corners), so floors and ceilings run in under the walls and leave no seam for light. */
+export function offsetLoop(loop: Pt[], d: number): Pt[] {
+  const n = loop.length, s = signedArea(loop) > 0 ? 1 : -1;
+  const norm = (i: number): Pt => {
+    const a = loop[i], b = loop[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(s * (b[1] - a[1])) / L, (-s * (b[0] - a[0])) / L];
+  };
+  return loop.map((p, i) => {
+    const o0 = norm((i - 1 + n) % n), o1 = norm(i), k = 1 + o0[0] * o1[0] + o0[1] * o1[1];
+    if (k < 0.2) return [p[0] + o1[0] * d, p[1] + o1[1] * d];
+    return [p[0] + ((o0[0] + o1[0]) * d) / k, p[1] + ((o0[1] + o1[1]) * d) / k];
+  });
+}
+
 export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surface[] } {
   const solids: Solid[] = [], surfaces: Surface[] = [];
   const below: Edge[] = [];
+  const style = plan.style ?? {};
   plan.levels.forEach((lvl, li) => {
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
@@ -59,23 +75,36 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
       const outdoor = room.kind === 'balcony';
       // a stairwell through this floor over each flight that climbs to it from below
       const wells = li > 0 ? (plan.levels[li - 1].stairs ?? []).filter((st) => Math.abs(plan.levels[li - 1].y + st.rise - yL) < 0.3).map(stairFootprint).filter((c) => c.every((q) => inside(room.outline, q))) : [];
-      surfaces.push({ outline: room.outline, holes: [...room.holes, ...wells], y: yL, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
+      // floors and ceilings reach in under the walls: no gap at the edges for light to leak through
+      const under = offsetLoop(room.outline, WALL * 0.95);
+      surfaces.push({ outline: under, holes: [...room.holes, ...wells], y: yL, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
       const ceil = roomCeiling(room, lvl);
-      if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: room.outline, holes: room.holes, y: yL + ceil, kind: 'ceiling' });
+      if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil, kind: 'ceiling' });
       [room.outline, ...room.holes].forEach((loop, k) => {
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         const items = (room.items ?? []).filter((it) => it.loop === k - 1);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids);
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, { paint: room.paint ?? style.wall, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
-    for (const st of lvl.stairs ?? []) stairs(st, yL, solids, stairWall(st, lvl));
+    for (const st of lvl.stairs ?? []) stairs(st, yL, solids, stairWall(st, lvl), style.rail);
     below.push(...mine);
   });
   return { solids, surfaces };
 }
 
-function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, below: Edge[], out: Solid[]) {
+interface Paints { paint?: string; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean }
+
+/** Subtracts intervals from [lo, hi]. */
+function subtract(lo: number, hi: number, cuts: [number, number][]): [number, number][] {
+  let out: [number, number][] = [[lo, hi]];
+  for (const [a, b] of cuts) {
+    out = out.flatMap(([p, q]) => (b <= p || a >= q ? [[p, q]] : [...(a > p ? [[p, a]] : []), ...(b < q ? [[b, q]] : [])]) as [number, number][]);
+  }
+  return out.filter(([p, q]) => q - p > 0.01);
+}
+
+function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, below: Edge[], out: Solid[], paints: Paints) {
   const ccw = signedArea(loop) > 0, n = loop.length;
   // at a convex corner the wall runs on past the corner to close it; at an inside corner it stops
   const convex = loop.map((b, i) => {
@@ -92,81 +121,128 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     // outward = right of the direction for a counter-clockwise loop
     const ox = ccw ? uz : -uz, oz = ccw ? -ux : ux;
     const ry = Math.atan2(-dz, dx);
-    /** a box on this wall: along t0..t1, heights y0..y1, from `off` to `off + depth` outward */
-    const box = (t0: number, t1: number, y0: number, y1: number, m: Material, off = 0, depth = WALL) => {
+    const colorOf = (m: Material, own?: string) => own ?? (m === 'wall' ? paints.paint : m === 'trim' ? paints.trim : m === 'frame' ? paints.frame : m === 'door' ? paints.door : m === 'rail' ? paints.rail : undefined);
+    /** a box on this wall: along t0..t1, heights y0..y1, from `off` to `off + depth` outward (negative = into the room) */
+    const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color) => {
       if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
-      const t = (t0 + t1) / 2, o = off + depth / 2;
-      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m });
+      const t = (t0 + t1) / 2, o = off + depth / 2, c = colorOf(m, color);
+      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}) });
     };
-    const start = convex[i] ? -WALL : 0, end = L + (convex[(i + 1) % n] ? WALL : 0);
-    const cuts = onEdge
+    // a leaf turned about a vertical hinge on this wall (an open door)
+    const leaf: LeafFn = (th, dir, side, ang, w, y0, y1, depth, m, color) => {
+      const hx = a[0] + ux * th + ox * side, hz = a[1] + uz * th + oz * side;
+      const sgn = side > WALL / 2 ? 1 : -1; // swings to the outside or into the room
+      const lx = Math.cos(ang) * ux * dir + Math.sin(ang) * ox * sgn, lz = Math.cos(ang) * uz * dir + Math.sin(ang) * oz * sgn;
+      const c = colorOf(m, color);
+      out.push({ c: [hx + (lx * w) / 2, yL + (y0 + y1) / 2, hz + (lz * w) / 2], s: [w, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}) });
+    };
+    // runs a hair past both ends so neighbouring walls overlap: no seam at the corners
+    const start = convex[i] ? -WALL : -0.004, end = L + (convex[(i + 1) % n] ? WALL : 0.004);
+    // what each item takes out of the wall, as a rectangle: items may sit side by side or one above another
+    const holes = onEdge
       .filter((it) => cutsWall(it.kind))
-      .map((it) => ({ it, t0: Math.max(0, it.d - it.width / 2), t1: Math.min(L, it.d + it.width / 2) }))
-      .sort((p, q) => p.t0 - q.t0);
-    let cur = start;
-    for (const { it, t0, t1 } of cuts) {
-      if (t0 > cur) box(cur, t0, 0, H, 'wall');
-      const lo = it.kind === 'railing' ? 0 : it.sill, hi = it.kind === 'railing' ? H : Math.min(H, it.sill + it.height);
-      if (lo > 0.01) box(Math.max(cur, t0), t1, 0, lo, 'wall');
-      if (hi < H - 0.01) box(Math.max(cur, t0), t1, hi, H, 'wall');
-      cur = Math.max(cur, t1);
+      .map((it) => ({ t0: Math.max(start, it.d - it.width / 2), t1: Math.min(end, it.d + it.width / 2), lo: it.kind === 'railing' ? 0 : it.sill, hi: it.kind === 'railing' ? H + 1 : it.sill + it.height }));
+    const xs = [...new Set([start, end, ...holes.flatMap((h) => [h.t0, h.t1])].filter((x) => x >= start && x <= end))].sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k++) {
+      const p = xs[k], q = xs[k + 1], m = (p + q) / 2;
+      if (q - p < 1e-4 || H < 0.05) continue;
+      const cut = holes.filter((h) => h.t0 < m && m < h.t1).map((h) => [h.lo, h.hi] as [number, number]);
+      for (const [y0, y1] of subtract(0, H, cut)) {
+        box(p, q, y0, y1, 'wall');
+        // skirting along the room side where the wall meets the floor
+        if (paints.indoor && y0 < 0.01 && H >= 1.3 && q - p > 0.05) box(Math.max(p, 0), Math.min(q, L), 0, Math.min(SKIRT, y1), 'trim', -SKIRT_D, SKIRT_D);
+      }
     }
-    if (cur < end && H >= 0.05) box(cur, end, 0, H, 'wall');
-    for (const it of onEdge) itemSolids(it, box);
+    for (const it of onEdge) itemSolids(it, box, leaf, paints.indoor);
   });
 }
 
-type BoxFn = (t0: number, t1: number, y0: number, y1: number, m: Material, off?: number, depth?: number) => void;
+type BoxFn = (t0: number, t1: number, y0: number, y1: number, m: Material, off?: number, depth?: number, color?: string) => void;
+/** hinge at `th` along the wall, leaf running `dir` (±1) along it, at `side` (0 = room face, WALL = outside face), opened `ang` */
+type LeafFn = (th: number, dir: number, side: number, ang: number, w: number, y0: number, y1: number, depth: number, m: Material, color?: string) => void;
 
-function itemSolids(it: WallItem, box: BoxFn) {
-  const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2, y0 = it.sill, y1 = it.sill + it.height, f = 0.05;
+function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
+  const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2, y0 = it.sill, y1 = it.sill + it.height, f = 0.05, col = it.color;
+  // casings on the room face give openings some depth
+  const casing = (top: boolean, bottom: boolean) => {
+    if (!indoor) return;
+    box(t0 - CASING, t0, bottom ? y0 - CASING : y0, top ? y1 + CASING : y1, 'trim', -0.018, 0.018);
+    box(t1, t1 + CASING, bottom ? y0 - CASING : y0, top ? y1 + CASING : y1, 'trim', -0.018, 0.018);
+    if (top) box(t0 - CASING, t1 + CASING, y1, y1 + CASING, 'trim', -0.018, 0.018);
+  };
   switch (it.kind) {
-    case 'window':
-      box(t0, t1, y0, y0 + f, 'frame', -0.01, WALL + 0.02);
-      box(t0, t1, y1 - f, y1, 'frame', -0.01, WALL + 0.02);
-      box(t0, t0 + f, y0, y1, 'frame', -0.01, WALL + 0.02);
-      box(t1 - f, t1, y0, y1, 'frame', -0.01, WALL + 0.02);
+    case 'window': {
+      const fr = (a: number, b: number, c: number, d: number) => box(a, b, c, d, 'frame', WALL / 2 - 0.03, 0.06, col);
+      // the frame sits in the middle of the wall's depth, with the opening's sides showing round it
+      fr(t0, t1, y0, y0 + f); fr(t0, t1, y1 - f, y1); fr(t0, t0 + f, y0, y1); fr(t1 - f, t1, y0, y1);
       box(t0 + f, t1 - f, y0 + f, y1 - f, 'glass', WALL / 2 - 0.006, 0.012);
+      const bar = 0.03, panes = it.panes ?? 'single', w = t1 - t0, h = y1 - y0;
+      const vbar = (t: number) => box(t - bar / 2, t + bar / 2, y0 + f, y1 - f, 'frame', WALL / 2 - 0.02, 0.04, col);
+      const hbar = (y: number) => box(t0 + f, t1 - f, y - bar / 2, y + bar / 2, 'frame', WALL / 2 - 0.02, 0.04, col);
+      if (panes === 'double') vbar(t0 + w / 2);
+      if (panes === 'triple') { vbar(t0 + w / 3); vbar(t0 + (2 * w) / 3); }
+      if (panes === 'grid') {
+        const nx = Math.max(2, Math.round(w / 0.35)), ny = Math.max(2, Math.round(h / 0.35));
+        for (let k = 1; k < nx; k++) vbar(t0 + (w * k) / nx);
+        for (let k = 1; k < ny; k++) hbar(y0 + (h * k) / ny);
+      }
+      if (panes === 'transom') hbar(y0 + h * 0.72);
+      // an inside sill
+      if (indoor && y0 > 0.2) box(t0 - 0.04, t1 + 0.04, y0 - 0.025, y0, 'trim', -0.045, 0.045 + WALL / 2 - 0.03);
+      casing(true, false);
       break;
+    }
     case 'door':
     case 'opening':
     case 'sliding':
     case 'barn': {
       // frame round the opening
-      box(t0 - f, t0, 0, y1, 'frame', -0.01, WALL + 0.02);
-      box(t1, t1 + f, 0, y1, 'frame', -0.01, WALL + 0.02);
-      box(t0 - f, t1 + f, y1, y1 + f, 'frame', -0.01, WALL + 0.02);
-      if (it.kind === 'door') box(t0 + 0.005, t1 - 0.005, 0.01, y1 - 0.005, 'door', WALL / 2 - 0.02, 0.04);
+      box(t0 - f, t0, y0, y1, 'frame', -0.01, WALL + 0.02, col);
+      box(t1, t1 + f, y0, y1, 'frame', -0.01, WALL + 0.02, col);
+      box(t0 - f, t1 + f, y1, y1 + f, 'frame', -0.01, WALL + 0.02, col);
+      if (it.kind !== 'barn') casing(true, false);
+      if (it.kind === 'door') {
+        // drawn a little open, so which way it swings shows
+        const end = !!it.hingeEnd, side = it.outward ? WALL : 0;
+        leaf(end ? t1 - 0.005 : t0 + 0.005, end ? -1 : 1, side, 0.42, it.width - 0.01, y0 + 0.01, y1 - 0.005, 0.04, 'door', col);
+      }
       if (it.kind === 'sliding') {
-        const mid = (t0 + t1) / 2;
-        for (const [a, b, off] of [[t0, mid + 0.03, 0.02], [mid - 0.03, t1, 0.06]] as const) {
-          box(a, b, 0, 0.06, 'frame', off, 0.03);
-          box(a, b, y1 - 0.06, y1, 'frame', off, 0.03);
-          box(a, a + 0.05, 0, y1, 'frame', off, 0.03);
-          box(b - 0.05, b, 0, y1, 'frame', off, 0.03);
-          box(a + 0.05, b - 0.05, 0.06, y1 - 0.06, 'glass', off + 0.01, 0.01);
+        // two panels in two tracks; flipping swaps which one runs in the outer (moving) track
+        const mid = (t0 + t1) / 2, swap = !!it.hingeEnd;
+        const panels: [number, number, number][] = [[t0, mid + 0.03, swap ? 0.06 : 0.02], [mid - 0.03, t1, swap ? 0.02 : 0.06]];
+        for (const [A, B, off] of panels) {
+          box(A, B, y0, y0 + 0.06, 'frame', off, 0.03, col);
+          box(A, B, y1 - 0.06, y1, 'frame', off, 0.03, col);
+          box(A, A + 0.05, y0, y1, 'frame', off, 0.03, col);
+          box(B - 0.05, B, y0, y1, 'frame', off, 0.03, col);
+          box(A + 0.05, B - 0.05, y0 + 0.06, y1 - 0.06, 'glass', off + 0.01, 0.01);
         }
       }
       if (it.kind === 'barn') {
-        // the leaf hangs on the room side of the wall, slid half open, under its rail
-        box(t0 + it.width * 0.45, t1 + it.width * 0.45 + 0.05, 0.02, y1 + 0.04, 'door', -0.05, 0.035);
-        box(t0 - 0.05, t1 + it.width + 0.05, y1 + 0.06, y1 + 0.1, 'rail', -0.04, 0.03);
+        // the leaf hangs on one face of the wall, slid half open, under its rail
+        const dir = it.hingeEnd ? -1 : 1, side = it.outward ? WALL + 0.015 : -0.05;
+        const s0 = t0 + dir * it.width * 0.45;
+        box(s0, s0 + it.width + 0.05, y0 + 0.02, y1 + 0.04, 'door', side, 0.035, col);
+        box(Math.min(t0, s0) - 0.05, Math.max(t1, s0 + it.width) + 0.05, y1 + 0.06, y1 + 0.1, 'rail', it.outward ? WALL + 0.01 : -0.04, 0.03);
       }
       break;
     }
     case 'mirror':
-      box(t0, t1, y0, y1, 'frame', -0.025, 0.025);
+      box(t0, t1, y0, y1, 'frame', -0.025, 0.025, col);
       box(t0 + 0.02, t1 - 0.02, y0 + 0.02, y1 - 0.02, 'mirror', -0.03, 0.01);
       break;
     case 'railing': {
       const h = it.height, posts = Math.max(1, Math.ceil(it.width / 1.2));
       for (let k = 0; k <= posts; k++) {
         const t = t0 + ((t1 - t0) * k) / posts;
-        box(Math.max(t0, t - 0.02), Math.min(t1, t + 0.02), 0, h, 'rail', WALL / 2 - 0.02, 0.04);
+        box(Math.max(t0, t - 0.02), Math.min(t1, t + 0.02), 0, h, 'rail', WALL / 2 - 0.02, 0.04, col);
       }
-      box(t0, t1, h - 0.04, h, 'rail', WALL / 2 - 0.03, 0.06);
-      box(t0, t1, 0.08, 0.11, 'rail', WALL / 2 - 0.015, 0.03);
-      box(t0 + 0.02, t1 - 0.02, 0.11, h - 0.04, 'glass', WALL / 2 - 0.005, 0.01);
+      box(t0, t1, h - 0.04, h, 'rail', WALL / 2 - 0.03, 0.06, col);
+      box(t0, t1, 0.08, 0.11, 'rail', WALL / 2 - 0.015, 0.03, col);
+      if (it.rail === 'bars') {
+        const nb = Math.max(2, Math.round((t1 - t0) / 0.11));
+        for (let k = 1; k < nb; k++) { const t = t0 + ((t1 - t0) * k) / nb; box(t - 0.008, t + 0.008, 0.11, h - 0.04, 'rail', WALL / 2 - 0.008, 0.016, col); }
+      } else box(t0 + 0.02, t1 - 0.02, 0.11, h - 0.04, 'glass', WALL / 2 - 0.005, 0.01);
       break;
     }
   }
@@ -221,7 +297,9 @@ export function stairWall(st: Stair, lvl: PlanLevel): 'left' | 'right' | 'none' 
  * stringers with nothing between the steps. Floating: thick treads alone, out of the wall.
  * Railings (glass or a handrail on posts) go on each side that isn't against a wall.
  */
-function stairs(st: Stair, yL: number, out: Solid[], wall: 'left' | 'right' | 'none') {
+function stairs(st: Stair, yL: number, solids: Solid[], wall: 'left' | 'right' | 'none', railColor?: string) {
+  // the stairs' own paint goes on their treads; railings take the home's rail colour
+  const out = { push: (x: Solid) => solids.push(x.m === 'rail' && railColor ? { ...x, color: railColor } : x.m !== 'rail' && x.m !== 'glass' && st.color ? { ...x, color: st.color } : x) };
   const n = Math.max(2, Math.round(st.rise / 0.18)), r = st.rise / n, run = st.length / n;
   const ux = Math.cos(st.angle), uz = Math.sin(st.angle), rx = -uz, rz = ux, ry = -st.angle;
   const style = st.style ?? 'solid', m = FINISH[st.finish ?? 'wood'];
