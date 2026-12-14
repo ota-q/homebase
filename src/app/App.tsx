@@ -58,10 +58,15 @@ export function App() {
     if (usePlan.getState().editing !== (mode === 'plan' && !!plan)) usePlan.setState({ editing: mode === 'plan' && !!plan });
   }, [mode, plan]);
 
+  // on a phone the panel would cover the plan or elevation: put it away when switching to them
+  useEffect(() => {
+    if (mode !== '3d' && !wide) useTool.getState().set({ panel: false });
+  }, [mode, wide]);
+
   // the flat views sit to the right of the panel when there's room
   const stage = { '--stage-left': panel && wide ? '446px' : undefined } as CSSProperties;
   return (
-    <div style={stage}>
+    <div style={stage} className={mode === "3d" ? undefined : "flat"}>
       <main id="view">
         <Viewport onMessage={setMessage} />
         {message && mode === '3d' && <div id="status" role="status"><span>{message}</span></div>}
