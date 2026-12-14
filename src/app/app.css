@@ -126,8 +126,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .scan { border-top: 1px solid var(--line); padding: 8px 0; cursor: pointer; }
 .scan.cur { box-shadow: inset 2px 0 0 #fff; padding-left: 10px; }
 .scan input { flex: 1; min-width: 110px; }
-.pad { display: grid; grid-template-columns: repeat(3, 48px); gap: 6px; margin: 6px 0; }
-.pad button { padding: 7px 0; border-radius: 10px; }
 .stitch { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .results { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-size: 13px; }
 .results .badge { display: inline-block; width: 1.4em; text-align: center; border-radius: 50%; color: #0b0c0e; background: var(--mute); font-weight: 600; }
@@ -211,3 +209,39 @@ table.sizes input { width: 100%; min-width: 0; padding: 4px 6px; }
 .ebar select.on { border-color: #fff; }
 .etabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .esheet .row { gap: 6px; margin-bottom: 0; }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); }
+.seg.seg4 button { padding: 7px 4px; font-size: 12px; }
+.esheet .stairopts { max-width: 520px; }
+.esheet .stairopts .seglabel { margin: 8px 0 5px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); display: inline-block; flex: none; }
+.sw.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px #fff; }
+.sw.custom { position: relative; overflow: hidden; background: conic-gradient(#e66, #ee6, #6e6, #6ee, #66e, #e6e, #e66); cursor: pointer; }
+.sw.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.list li.roomfloor { display: flex; align-items: center; gap: 10px; }
+.list li.roomfloor .sw { width: 18px; height: 18px; }
+.northrow { display: flex; gap: 12px; align-items: center; }
+.compass circle { fill: none; stroke: var(--line-2); }
+.compass .cplan { fill: rgba(255,255,255,.06); stroke: var(--mute); stroke-width: 1.2; }
+.compass .cneedle { stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.compass text { fill: #fff; font: 600 10px "Space Grotesk", sans-serif; text-anchor: middle; dominant-baseline: middle; }
+input[type=date] { color-scheme: dark; padding: 5px 8px; }
+.site .btnrow label.num { margin: 0; flex-direction: row; align-items: center; gap: 6px; }
+.site .btnrow label.num input { width: 6.5em; }
+.enorth circle { fill: var(--card); stroke: var(--line-2); }
+.enorth path { fill: #fff; }
+.enorth text { fill: #fff; font: 600 10px "Space Grotesk", sans-serif; text-anchor: middle; dominant-baseline: middle; }
+
+/* product link import */
+.prodimport { margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.prodimport .row { display: flex; gap: 6px; align-items: stretch; }
+.prodimport .row input[type=url] { flex: 1; min-width: 0; }
+.prodimport .btnrow { flex-wrap: wrap; gap: 10px; }
+.prodimport .keybox { display: grid; gap: 6px; margin-top: 6px; }
+.prodimport textarea { width: 100%; resize: vertical; font: inherit; }
+.prodcard { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.prodcard img { width: 100%; max-height: 160px; object-fit: contain; border-radius: 8px; background: #fff; }
+.prodcard .row { flex-wrap: wrap; }
+.tile .src { position: absolute; right: 22px; top: 2px; color: var(--mute); font-size: 13px; text-decoration: none; }
+.prodcard > input, .prodcard > select { width: 100%; min-width: 0; box-sizing: border-box; }
+.prodcard .row .num input[type=text] { width: 64px; }

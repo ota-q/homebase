@@ -1,3 +1,4 @@
+import type { FloorFinish } from './floors';
 import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
 import { ITEM_DEFAULTS, type Stair, type WallItem, type WallItemKind } from './openings';
 
@@ -317,7 +318,7 @@ export function nearestWall(plan: Floorplan, level: number, p: Pt, maxDist = 0.4
 
 // ---- rooms and stairs
 
-export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: 'room' | 'balcony' }): Floorplan {
+export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: 'room' | 'balcony'; floor?: FloorFinish }): Floorplan {
   return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, ...patch } : x)));
 }
 

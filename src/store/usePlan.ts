@@ -82,7 +82,8 @@ export const usePlan = create<PlanState>((set, get) => ({
     try {
       await new Promise((r) => setTimeout(r, 30));
       const inputs = scans.map((s) => ({ id: s.id, samples: sampleScan(s.id, s.tilt), pose: s.align }));
-      const fp = await floorplanInWorker(inputs);
+      const home = useView.getState().home;
+      const fp = await floorplanInWorker(inputs, { home: home.type, outside: home.outside });
       if (!fp.levels.length) throw new Error('No floor found. Check the scans are upright.');
       const old = get().plan;
       // furniture stays where it was

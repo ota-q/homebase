@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Floorplan, Pt } from '../lib/floorplan';
+import { FLOOR_TYPES } from '../lib/floors';
+import { floorTexture } from './floorTextures';
 import { houseModel, SLAB, type Material, type Surface } from '../lib/houseModel';
 
 const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
@@ -12,6 +14,9 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
   mirror: { color: '#f2f4f7', roughness: 0.03, metalness: 1 },
   rail: { color: '#2c2f34', roughness: 0.4, metalness: 0.6 },
   stair: { color: '#a58c6f', roughness: 0.8 },
+  stairConcrete: { color: '#9c9c98', roughness: 0.95 },
+  stairWhite: { color: '#efefed', roughness: 0.7 },
+  stairBlack: { color: '#26282c', roughness: 0.5, metalness: 0.4 },
 };
 const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4' };
 
@@ -30,10 +35,10 @@ export function CleanModel({ plan, faded = false }: { plan: Floorplan; faded?: b
   const { meshes, surfaces } = useMemo(() => {
     const { solids, surfaces } = houseModel(plan);
     const byMat = new Map<Material, THREE.BufferGeometry[]>();
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
       const g = new THREE.BoxGeometry(...s.s);
-      g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromAxisAngle(up, s.ry), new THREE.Vector3(1, 1, 1)));
+      g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
       byMat.set(s.m, [...(byMat.get(s.m) ?? []), g]);
     }
     const meshes = [...byMat].map(([mat, gs]) => {
@@ -53,6 +58,7 @@ export function CleanModel({ plan, faded = false }: { plan: Floorplan; faded?: b
     surfaces.forEach((x) => x.geometry.dispose());
   }, [meshes, surfaces]);
 
+  const angle = plan.angle ?? 0;
   const fade = (p: THREE.MeshStandardMaterialParameters) => (faded ? { ...p, transparent: true, opacity: Math.min(p.opacity ?? 1, 0.55), depthWrite: false } : p);
   return (
     <group userData={{ clean: true }}>
@@ -63,12 +69,17 @@ export function CleanModel({ plan, faded = false }: { plan: Floorplan; faded?: b
           // floors face up; ceilings are seen from below
           rotation={[s.kind === 'ceiling' ? Math.PI / 2 : -Math.PI / 2, 0, 0]}
           scale={s.kind === 'ceiling' ? [1, -1, 1] : [1, 1, 1]}
-          position={[0, s.kind === 'slab' ? s.y - SLAB + 0.002 : s.y + (s.kind === 'ceiling' ? -0.002 : 0.002), 0]}
+          position={[0, s.kind === 'slab' ? s.y - SLAB - 0.003 : s.y + (s.kind === 'ceiling' ? -0.002 : 0.002), 0]}
           receiveShadow
           castShadow={s.kind === 'slab' || s.kind === 'ceiling'}
           userData={{ surface: s.kind }}
         >
-          <meshStandardMaterial {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.DoubleSide} />
+          {s.finish && s.kind !== 'ceiling' ? (
+            // the texture is shared and cached: keep it when this material goes
+            <meshStandardMaterial dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish, angle).map, roughness: FLOOR_TYPES[s.finish.type].roughness })} side={THREE.DoubleSide} />
+          ) : (
+            <meshStandardMaterial {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.DoubleSide} />
+          )}
         </mesh>
       ))}
       {meshes.map(({ mat, geometry }) => (

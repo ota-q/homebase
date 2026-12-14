@@ -1,7 +1,8 @@
+import { StairOptions } from './StairOptions';
 import { useEffect, useMemo, useState } from 'react';
 import { ITEM_DEFAULTS, type WallItemKind } from '../lib/openings';
 import {
-  addItem, addStair, deleteItem, deleteStair, edgeLength, inRoom, levelAt, loopOf, nearestWall, setRoom, stairCorners, updateItem, updateStair,
+  addItem, addRoom, addStair, setEdgeHeight, deleteItem, deleteStair, edgeLength, inRoom, levelAt, loopOf, nearestWall, setRoom, stairCorners, updateItem, updateStair,
 } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { useLabel } from '../store/useLabel';
@@ -99,6 +100,7 @@ export function LabelMenu() {
             <button className="pill" onClick={() => done(() => change(updateStair(plan, level, stair.id, { angle: stair.angle + Math.PI })))}>Flip</button>
             <button className="pill" onClick={() => done(() => change(deleteStair(plan, level, stair.id)))}>Remove</button>
           </div>
+          <StairOptions plan={plan} level={level} stair={stair} onChange={change} />
         </>
       ) : (
         <>
@@ -117,6 +119,14 @@ export function LabelMenu() {
           )}
           <div className="btnrow" style={{ marginTop: 8 }}>
             <button className="pill" onClick={() => done(() => change(addStair(plan, level, p).plan))}>Add stairs here</button>
+            {room < 0 && (
+              <button className="pill" onClick={() => done(() => {
+                let next = addRoom(plan, level, p, 3, 1.5);
+                const k = next.levels[level].rooms.length - 1;
+                for (let e = 0; e < 4; e++) next = setEdgeHeight(next, { level, room: k, loop: -1 }, e, 1); // railings
+                change(setRoom(next, level, k, { kind: 'balcony', name: 'Balcony' }));
+              })}>Add a balcony here</button>
+            )}
           </div>
         </>
       )}

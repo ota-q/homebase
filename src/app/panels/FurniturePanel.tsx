@@ -4,6 +4,7 @@ import { newFurnitureId } from '../../lib/furniture';
 import { usePlan } from '../../store/usePlan';
 import { usePresets } from '../../store/usePresets';
 import { useTool } from '../../store/useTool';
+import { ProductImport } from '../ProductImport';
 
 /** Furniture tool: pick a piece, tap the floor to place it, drag pieces to move them. */
 export function FurniturePanel() {
@@ -26,12 +27,14 @@ export function FurniturePanel() {
       ) : (
         <p className="note">{armed ? 'Now tap the floor where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
       )}
+      <ProductImport />
       <div className="tiles">
         {catalog.map((c) => (
           <button key={c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })}>
             <span className="swatch" style={{ background: c.color }} />
             <span>{c.name}</span>
             <small>{c.size.map((v) => v.toFixed(2)).join(' × ')}</small>
+            {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}
             {!c.builtIn && (
               <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); void removeFromCatalog(c.id); }}>×</span>
             )}

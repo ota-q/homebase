@@ -1,5 +1,6 @@
+import type { FloorFinish } from './floors';
 import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
-import { cutsWall, type Stair, type WallItem } from './openings';
+import { cutsWall, type Stair, type StairFinish, type WallItem } from './openings';
 
 /**
  * The clean house as simple solids, from the plan alone (no scan needed): walls with their doors,
@@ -7,10 +8,10 @@ import { cutsWall, type Stair, type WallItem } from './openings';
  * be tested; the 3D view turns it into meshes.
  */
 
-export type Material = 'wall' | 'glass' | 'frame' | 'door' | 'mirror' | 'rail' | 'stair';
+export type Material = 'wall' | 'glass' | 'frame' | 'door' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
-/** A box: centre (world), size (along its own x, y, z), turned `ry` around the vertical. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; m: Material }
+/** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. */
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material }
 
 export interface Surface {
   /** outline and holes, world x/z */
@@ -18,6 +19,8 @@ export interface Surface {
   holes: Pt[][];
   y: number;
   kind: 'floor' | 'deck' | 'slab' | 'ceiling';
+  /** the room's finish, for floors, decks and slabs */
+  finish?: FloorFinish;
 }
 
 export const WALL = 0.1; // drawn wall thickness, m (outside the measured surface, so rooms keep their true size)
@@ -54,7 +57,9 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
     const mine: Edge[] = [];
     lvl.rooms.forEach((room) => {
       const outdoor = room.kind === 'balcony';
-      surfaces.push({ outline: room.outline, holes: room.holes, y: yL, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor' });
+      // a stairwell through this floor over each flight that climbs to it from below
+      const wells = li > 0 ? (plan.levels[li - 1].stairs ?? []).filter((st) => Math.abs(plan.levels[li - 1].y + st.rise - yL) < 0.3).map(stairFootprint).filter((c) => c.every((q) => inside(room.outline, q))) : [];
+      surfaces.push({ outline: room.outline, holes: [...room.holes, ...wells], y: yL, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
       const ceil = roomCeiling(room, lvl);
       if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: room.outline, holes: room.holes, y: yL + ceil, kind: 'ceiling' });
       [room.outline, ...room.holes].forEach((loop, k) => {
@@ -64,7 +69,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
-    for (const st of lvl.stairs ?? []) stairs(st, yL, solids);
+    for (const st of lvl.stairs ?? []) stairs(st, yL, solids, stairWall(st, lvl));
     below.push(...mine);
   });
   return { solids, surfaces };
@@ -167,12 +172,81 @@ function itemSolids(it: WallItem, box: BoxFn) {
   }
 }
 
-/** A flight of solid steps, each a riser up from the last, filling the footprint. */
-function stairs(st: Stair, yL: number, out: Solid[]) {
+/** A flight's footprint, world x/z, counter-clockwise like a hole needs. */
+function stairFootprint(st: Stair): Pt[] {
+  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), l = st.length / 2 + 0.05, w = st.width / 2 + 0.05;
+  const c: Pt[] = [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => [st.at[0] + ux * a - uz * b, st.at[1] + uz * a + ux * b]);
+  return signedArea(c) > 0 ? c : c.reverse();
+}
+
+function inside(loop: Pt[], [x, z]: Pt) {
+  let c = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [xi, zi] = loop[i], [xj, zj] = loop[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+const FINISH: Record<StairFinish, Material> = { wood: 'stair', concrete: 'stairConcrete', white: 'stairWhite', black: 'stairBlack' };
+
+/** Which side of a flight runs along a wall (looking up it): set by hand, or the nearer wall within 30 cm. */
+export function stairWall(st: Stair, lvl: PlanLevel): 'left' | 'right' | 'none' {
+  if (st.wall) return st.wall;
+  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), rx = -uz, rz = ux;
+  const dist = (side: number) => {
+    let best = Infinity;
+    for (const t of [-0.3, 0, 0.3]) {
+      const px = st.at[0] + ux * t * st.length + rx * side * st.width / 2, pz = st.at[1] + uz * t * st.length + rz * side * st.width / 2;
+      for (const room of lvl.rooms)
+        [room.outline, ...room.holes].forEach((loop, k) => {
+          const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
+          loop.forEach((a, i) => {
+            if ((hs[i] ?? 0) < 1.3) return;
+            const b = loop[(i + 1) % loop.length], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+            const f = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L2));
+            best = Math.min(best, Math.hypot(px - a[0] - f * dx, pz - a[1] - f * dz));
+          });
+        });
+    }
+    return best;
+  };
+  const r = dist(1), l = dist(-1);
+  if (Math.min(r, l) > 0.3) return 'none';
+  return r < l ? 'right' : 'left';
+}
+
+/**
+ * A straight flight. Solid: each step a block down to the floor. Open: treads on two sloping
+ * stringers with nothing between the steps. Floating: thick treads alone, out of the wall.
+ * Railings (glass or a handrail on posts) go on each side that isn't against a wall.
+ */
+function stairs(st: Stair, yL: number, out: Solid[], wall: 'left' | 'right' | 'none') {
   const n = Math.max(2, Math.round(st.rise / 0.18)), r = st.rise / n, run = st.length / n;
-  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), ry = -st.angle;
+  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), rx = -uz, rz = ux, ry = -st.angle;
+  const style = st.style ?? 'solid', m = FINISH[st.finish ?? 'wood'];
+  const at = (along: number, across: number, y: number): [number, number, number] => [st.at[0] + ux * along + rx * across, y, st.at[1] + uz * along + rz * across];
+  const L = st.length, slope = Math.hypot(L - run, st.rise - r), pitch = Math.atan2(st.rise - r, L - run);
   for (let k = 0; k < n; k++) {
-    const along = -st.length / 2 + (k + 0.5) * run, h = (k + 1) * r;
-    out.push({ c: [st.at[0] + ux * along, yL + h / 2, st.at[1] + uz * along], s: [run, h, st.width], ry, m: 'stair' });
+    const along = -L / 2 + (k + 0.5) * run, top = yL + (k + 1) * r;
+    if (style === 'solid') out.push({ c: at(along, 0, yL + ((k + 1) * r) / 2), s: [run, (k + 1) * r, st.width], ry, m });
+    else {
+      const t = style === 'floating' ? 0.07 : 0.045;
+      out.push({ c: at(along, 0, top - t / 2), s: [run + 0.03, t, style === 'open' ? st.width - 0.1 : st.width], ry, m });
+    }
+  }
+  if (style === 'open') {
+    // stringers run under the tread ends, from the first tread to the last
+    for (const side of [-1, 1])
+      out.push({ c: at(0, side * (st.width / 2 - 0.025), yL + (st.rise + r) / 2 - 0.12), s: [slope + 0.2, 0.25, 0.05], ry, rz: pitch, m: m === 'stair' ? 'stair' : 'rail' });
+  }
+  const railing = st.railing ?? (style === 'solid' ? 'rail' : 'glass');
+  if (railing === 'none') return;
+  for (const side of [-1, 1]) {
+    if ((side === 1 && wall === 'right') || (side === -1 && wall === 'left')) continue;
+    const off = side * (st.width / 2 - 0.02), mid = yL + (st.rise + r) / 2;
+    if (railing === 'glass') out.push({ c: at(0, off, mid + 0.45), s: [slope + run, 0.9, 0.012], ry, rz: pitch, m: 'glass' });
+    else for (let k = 0; k < n; k += 3) out.push({ c: at(-L / 2 + (k + 0.5) * run, off, yL + (k + 1) * r + 0.45), s: [0.03, 0.9, 0.03], ry, m: 'rail' });
+    out.push({ c: at(0, off, mid + 0.92), s: [slope + run, 0.04, 0.04], ry, rz: pitch, m: 'rail' });
   }
 }

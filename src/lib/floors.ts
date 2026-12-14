@@ -1,0 +1,19 @@
+/** Floor finishes a room can have, and the colours offered for each. */
+export type FloorType = 'concrete' | 'wood' | 'carpet' | 'tile' | 'vinyl';
+
+export interface FloorFinish {
+  type: FloorType;
+  color: string;
+  /** tile edge, or plank width, m */
+  size?: number;
+}
+
+export const FLOOR_TYPES: Record<FloorType, { label: string; size: number; sizes?: number[]; roughness: number; colors: [string, string][] }> = {
+  wood: { label: 'Wood', size: 0.19, sizes: [0.12, 0.19, 0.24], roughness: 0.55, colors: [['Oak', '#b48a5c'], ['Ash', '#d3b893'], ['Walnut', '#6b4a32'], ['Grey wash', '#9d958b'], ['Ebony', '#3b2e27']] },
+  vinyl: { label: 'Vinyl', size: 0.18, sizes: [0.15, 0.18, 0.23], roughness: 0.45, colors: [['Light oak', '#c9ad88'], ['Smoked', '#8b7b6a'], ['Stone grey', '#9a9a96'], ['Sand', '#ddd3c2']] },
+  tile: { label: 'Tile', size: 0.6, sizes: [0.3, 0.6, 0.9], roughness: 0.25, colors: [['White', '#ecebe7'], ['Light grey', '#c3c2bd'], ['Charcoal', '#3a3b3e'], ['Terracotta', '#b8674a'], ['Travertine', '#d9cbb4']] },
+  concrete: { label: 'Concrete', size: 2, roughness: 0.85, colors: [['Polished', '#b0afaa'], ['Dark', '#6f706f'], ['Warm', '#c9c1b4']] },
+  carpet: { label: 'Carpet', size: 1, roughness: 1, colors: [['Oatmeal', '#c4baa8'], ['Grey', '#878b91'], ['Navy', '#39445a'], ['Charcoal', '#45474c'], ['Sage', '#8e9a84']] },
+};
+
+export const DEFAULT_FLOOR: FloorFinish = { type: 'wood', color: '#b48a5c', size: 0.19 };

@@ -10,6 +10,7 @@ import { labelPoint, levelName } from '../lib/planSvg';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
 import { WALL_KINDS } from './LabelMenu';
+import { StairOptions } from './StairOptions';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
@@ -55,6 +56,7 @@ const refKey = (r: LoopRef) => `${r.room}:${r.loop}`;
 export function PlanEditor() {
   const { plan, level, setLevel, change, undo, redo, past, future, setEditing } = usePlan();
   const itemSizes = useView((v) => v.itemSizes);
+  const north = useView((v) => v.site?.north);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View | null>(null);
@@ -437,6 +439,13 @@ export function PlanEditor() {
               }),
             )}
             <ScaleBar scale={view.scale} h={size.h} />
+            {north !== undefined && (
+              <g transform={`translate(${size.w - 34} 34) rotate(${-north})`} className="enorth" pointerEvents="none">
+                <circle r={20} />
+                <path d="M0 -15L5 4L0 1L-5 4Z" />
+                <text y={-24} transform={`rotate(${north} 0 -24)`}>N</text>
+              </g>
+            )}
           </svg>
         )}
         {tool !== 'select' && (
@@ -557,6 +566,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           <button onClick={() => up({ angle: st.angle + Math.PI })}>Flip</button>
           <button onClick={onDelete}>Delete</button>
         </div>
+        <StairOptions plan={plan} level={level} stair={st} onChange={onChange} />
         <small className="mute">Drag the stairs to move them. The arrow points up.</small>
       </div>
     );
@@ -680,7 +690,7 @@ function ItemShape({ it, room, loop, at, sel }: { it: WallItem; room: PlanRoom; 
 
 /** Stairs: the footprint, its treads, and an arrow pointing up. */
 function StairShape({ st, at, sel }: { st: NonNullable<Floorplan['levels'][number]['stairs']>[number]; at: (p: Pt) => Pt; sel: boolean }) {
-  const cs = stairCorners(st).map(at);
+  const cs = stairCorners(st).map((p) => at(p));
   const steps = Math.max(3, Math.round(st.rise / 0.18)), treads: string[] = [];
   for (let k = 1; k < steps; k++) {
     const t = k / steps, q = [cs[0][0] + (cs[1][0] - cs[0][0]) * t, cs[0][1] + (cs[1][1] - cs[0][1]) * t], r = [cs[3][0] + (cs[2][0] - cs[3][0]) * t, cs[3][1] + (cs[2][1] - cs[3][1]) * t];

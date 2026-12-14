@@ -33,4 +33,4 @@ export const stitchInWorker = (scans: Extract<Job, { kind: 'stitch' }>['scans'],
   run<StitchResult[]>({ kind: 'stitch', scans, anchorId }, onProgress);
 export const refineInWorker = (target: Extract<Job, { kind: 'refine' }>['target'], others: Extract<Job, { kind: 'refine' }>['others']) =>
   run<StitchResult>({ kind: 'refine', target, others });
-export const floorplanInWorker = (scans: Extract<Job, { kind: 'floorplan' }>['scans']) => run<Floorplan>({ kind: 'floorplan', scans });
+export const floorplanInWorker = (scans: Extract<Job, { kind: 'floorplan' }>['scans'], opts?: Extract<Job, { kind: 'floorplan' }>['opts']) => run<Floorplan>({ kind: 'floorplan', scans, opts });

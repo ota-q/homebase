@@ -1,4 +1,5 @@
 // Data model from the README. Units: metres and radians in the scene, centimetres for project sizes.
+import type { Site } from '../lib/site';
 import type { Size3, Vec3 } from '../lib/types';
 import type { Pose } from '../lib/align';
 import type { Floorplan } from '../lib/floorplan';
@@ -86,6 +87,7 @@ export interface HousePreset {
   looks: LightingLook[];
   timeOfDay: number;
   sunAzimuth: number;
+  site?: Site;
 }
 
 /** A furniture piece saved to the catalogue by the user. */

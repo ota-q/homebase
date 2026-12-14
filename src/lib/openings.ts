@@ -36,8 +36,19 @@ export interface Stair {
   angle: number;
   /** How high it climbs from its level's floor. */
   rise: number;
+  /** solid: closed steps down to the floor; open: treads on two stringers, no risers; floating: treads alone, out of the wall */
+  style?: StairStyle;
+  /** which side runs along a wall (looking up the stairs); found from the plan when unset */
+  wall?: 'left' | 'right' | 'none';
+  railing?: 'none' | 'glass' | 'rail';
+  finish?: StairFinish;
   auto?: boolean;
 }
+
+export type StairStyle = 'solid' | 'open' | 'floating';
+export type StairFinish = 'wood' | 'concrete' | 'white' | 'black';
+export const STAIR_STYLES: Record<StairStyle, string> = { solid: 'Solid', open: 'Open risers', floating: 'Floating' };
+export const STAIR_FINISHES: Record<StairFinish, string> = { wood: 'Wood', concrete: 'Concrete', white: 'White', black: 'Black' };
 
 export const ITEM_DEFAULTS: Record<WallItemKind, { width: number; height: number; sill: number; label: string }> = {
   window: { width: 1.2, height: 1.2, sill: 0.9, label: 'Window' },
@@ -106,7 +117,7 @@ export function detectWallItems(loop: Pt[], heights: number[], pts: LevelPoints)
     for (let c = 0; c < nc; c++) {
       const none: Col = { kind: '', lo: 0, hi: 0, mirror: false };
       const tc = (c + 0.5) * COL;
-      if (tc < 0.12 || tc > L - 0.12 || beyond[c] < 3) { cols.push(none); continue; }
+      if (tc < 0.12 || tc > L - 0.12 || beyond[c] < 5) { cols.push(none); continue; }
       let best = [0, 0], run = -1;
       for (let r = 0; r <= nr; r++) {
         const open = r < nr && wallA[c * nr + r] < 0.4 * COL * ROW;
@@ -117,7 +128,7 @@ export function detectWallItems(loop: Pt[], heights: number[], pts: LevelPoints)
       if (hi - lo < 4) { cols.push(none); continue; }
       const reachesTop = hi >= nr && H > 2.45; // open to the top of what's measured: no head above it
       if (lo <= 2 && hi >= 18) cols.push({ kind: 'door', lo: 0, hi: reachesTop ? Math.min(nr, 21) : hi, mirror: false });
-      else if (lo >= 3 && hi - lo >= 4) cols.push({ kind: 'window', lo, hi, mirror: beyondFloor[c] >= 2 });
+      else if (lo >= 3 && hi - lo >= 4) cols.push({ kind: 'window', lo, hi, mirror: beyondFloor[c] >= 3 });
       else cols.push(none);
     }
     // join neighbouring columns of the same kind (allowing one odd one out)
@@ -132,7 +143,7 @@ export function detectWallItems(loop: Pt[], heights: number[], pts: LevelPoints)
       if (k === 'door' && width >= 0.6) {
         const height = Math.max(1.9, med(run.map((x) => x.hi)) * ROW);
         out.push({ kind: width >= 1.4 ? 'sliding' : 'door', edge: e, d: (c + end) * COL / 2, width, sill: 0, height, auto: true });
-      } else if (k === 'window' && width >= 0.3) {
+      } else if (k === 'window' && width >= 0.4) {
         const sill = med(run.map((x) => x.lo)) * ROW, top = med(run.map((x) => x.hi)) * ROW;
         const mirror = run.filter((x) => x.mirror).length >= 0.5 * run.length;
         out.push({ kind: mirror ? 'mirror' : 'window', edge: e, d: (c + end) * COL / 2, width, sill, height: top - sill, auto: true });
@@ -214,5 +225,14 @@ export function detectStairs(pts: LevelPoints, top: number): Omit<Stair, 'id'>[]
   const start = l0, end = l1;
   const cx = first.x + ux * (start + end) / 2 - uz * (w0 + w1) / 2, cz = first.z + uz * (start + end) / 2 + ux * (w0 + w1) / 2;
   const rise = Math.min(top - pts.yL, last.y - pts.yL + riser);
-  return [{ at: [cx, cz], width: Math.max(0.6, w1 - w0), length: end - start, angle, rise, auto: true }];
+  const width = Math.max(0.6, w1 - w0), length = end - start;
+  // floor seen under the upper half of the flight means nothing closes it in: open (floating) steps
+  let under = 0;
+  for (const i of pts.idx) {
+    if (pts.ny(i) < 0.9 || Math.abs(pts.y(i) - pts.yL) > 0.06) continue;
+    const px = pts.tx[i] - cx, pz = pts.tz[i] - cz, a = px * ux + pz * uz, b = -px * uz + pz * ux;
+    if (a > 0 && a < length / 2 && Math.abs(b) < width / 2) under += pts.area(i);
+  }
+  const style: StairStyle = under > 0.25 * (length / 2) * width ? 'floating' : 'solid';
+  return [{ at: [cx, cz], width, length, angle, rise, style, auto: true }];
 }

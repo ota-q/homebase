@@ -14,6 +14,7 @@ import { ViewPanel } from './panels/ViewPanel';
 import { LabelPanel } from './panels/LabelPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
 import { PresetsPanel } from './panels/PresetsPanel';
+import { FloorsPanel } from './panels/FloorsPanel';
 
 export function App() {
   const [message, setMessage] = useState('Sample room. Add your scans with Upload, or start a blank plan under Plan.');
@@ -51,6 +52,7 @@ export function App() {
           {tool === 'label' && <LabelPanel />}
           {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
           {tool === 'furniture' && <FurniturePanel />}
+          {tool === 'floors' && <FloorsPanel />}
           {tool === 'lighting' && <LightingPanel />}
           {tool === 'plan' && <FloorplanPanel />}
           {tool === 'presets' && <PresetsPanel />}

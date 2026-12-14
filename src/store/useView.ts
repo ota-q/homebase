@@ -3,8 +3,10 @@ import { persist } from 'zustand/middleware';
 import { newId, type Lamp, type LightingLook } from '../db/schema';
 import type { ItemSizes } from '../lib/planEdit';
 import type { WallItemKind } from '../lib/openings';
+import type { Site } from '../lib/site';
+import type { Side } from '../lib/floorplan';
 
-type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans';
+type Settable = 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
@@ -19,6 +21,12 @@ interface ViewState {
   cutaway: number;
   timeOfDay: number;
   sunAzimuth: number;
+  /** Where the home is: when set, the sun follows the real sky there instead of `sunAzimuth`. */
+  site?: Site;
+  /** "YYYY-MM-DD"; today when unset. */
+  date?: string;
+  /** House, or condo / apartment (windows only on its outside walls). */
+  home: { type: 'house' | 'condo'; outside?: Side[] };
   lamps: Lamp[];
   selectedLamp?: string;
   looks: LightingLook[];
@@ -43,6 +51,7 @@ export const useView = create<ViewState>()(
     (set, get) => ({
       display: 'scans',
       trimScans: true,
+      home: { type: 'house' },
       itemSizes: {},
       setItemSize: (kind, size) => set((s) => {
         const itemSizes = { ...s.itemSizes };

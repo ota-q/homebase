@@ -6,7 +6,7 @@ const describe = (r: StitchResult) => {
   if (r.quality === 'anchor') return 'Stayed put (anchor).';
   if (r.quality === 'failed')
     return r.overlap && r.overlap > 0.06
-      ? "Not moved: the only matches put a wall across open floor. Drag it roughly into place with the arrows, then tap Snap."
+      ? "Not moved: the only matches put a wall across open floor. Add a scan that overlaps both, or rescan with more of the shared room in view."
       : "Not moved: couldn't find enough shared walls. Scans need about 1 m of overlap with something distinct in it.";
   const fit = `Walls line up within ${r.errorCm!.toFixed(1)} cm, ${Math.round(r.overlap! * 100)}% shared.`;
   if (r.quality === 'good') return `Placed. ${fit}`;

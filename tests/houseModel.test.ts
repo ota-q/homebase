@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Floorplan, Pt } from '../src/lib/floorplan';
 import { houseModel } from '../src/lib/houseModel';
-import { addItem, addLevel, addStair } from '../src/lib/planEdit';
+import { addItem, addLevel, addStair, updateStair } from '../src/lib/planEdit';
 
 const sq: Pt[] = [[0, 0], [4, 0], [4, 3], [0, 3]];
 const base = (): Floorplan => ({ angle: 0, levels: [{ y: 0, height: 2.5, rooms: [{ outline: sq, holes: [], heights: [2.5, 2.5, 2.5, 2.5], holeHeights: [], area: 12, perimeter: 14 }] }] });
@@ -43,5 +43,28 @@ describe('clean house model', () => {
     const steps = houseModel(p).solids.filter((s) => s.m === 'stair');
     expect(steps.length).toBe(15);
     expect(Math.max(...steps.map((s) => s.c[1] + s.s[1] / 2))).toBeCloseTo(2.7, 6);
+  });
+
+  it('floating stairs are thick treads with open space under them, railed on the open side', () => {
+    let p = addLevel(base(), 2.7);
+    const r = addStair(p, 0, [2, 1.5]);
+    p = updateStair(r.plan, 0, r.id, { style: 'floating', wall: 'left' });
+    const solids = houseModel(p).solids;
+    const treads = solids.filter((s) => s.m === 'stair');
+    expect(treads).toHaveLength(15);
+    for (const t of treads) expect(t.s[1]).toBeCloseTo(0.07, 6);
+    expect(Math.min(...treads.map((t) => t.c[1] - t.s[1] / 2))).toBeGreaterThan(0.1);
+    // one glass panel and one handrail, on the right only
+    expect(solids.filter((s) => s.m === 'glass')).toHaveLength(1);
+    expect(solids.filter((s) => s.m === 'rail' && s.rz)).toHaveLength(1);
+  });
+
+  it('open stairs sit on two stringers', () => {
+    let p = addLevel(base(), 2.7);
+    const r = addStair(p, 0, [2, 1.5]);
+    p = updateStair(r.plan, 0, r.id, { style: 'open', finish: 'black', railing: 'none' });
+    const solids = houseModel(p).solids;
+    expect(solids.filter((s) => s.m === 'stairBlack')).toHaveLength(15);
+    expect(solids.filter((s) => s.m === 'rail' && s.rz)).toHaveLength(2);
   });
 });

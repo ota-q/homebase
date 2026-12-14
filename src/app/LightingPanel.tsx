@@ -1,5 +1,6 @@
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
+import { SiteControls } from './SiteControls';
 
 export function LightingPanel() {
   const v = useView();
@@ -8,17 +9,20 @@ export function LightingPanel() {
   return (
     <section>
       <h2>Lighting</h2>
-      <p className="note">Tap any surface to move the selected lamp there.</p>
+      <p className="note">Tap any surface to move the selected lamp there. Time is clock time at the home.</p>
       <div className="row">
         <label htmlFor="time">Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
         <output>{formatHour(v.timeOfDay)}</output>
       </div>
-      <div className="row">
-        <label htmlFor="dir">Sun from</label>
-        <input id="dir" type="range" min={0} max={360} value={v.sunAzimuth} onChange={(e) => v.set({ sunAzimuth: +e.target.value })} />
-        <output>{v.sunAzimuth}°</output>
-      </div>
+      {!v.site && (
+        <div className="row">
+          <label htmlFor="dir">Sun from</label>
+          <input id="dir" type="range" min={0} max={360} value={v.sunAzimuth} onChange={(e) => v.set({ sunAzimuth: +e.target.value })} />
+          <output>{v.sunAzimuth}°</output>
+        </div>
+      )}
+      <SiteControls />
 
       <div className="seglabel">Lamps</div>
       <div className="pillrow">

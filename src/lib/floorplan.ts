@@ -1,3 +1,4 @@
+import type { FloorFinish } from './floors';
 import { detectLevels, features, points2, type Points2 } from './features';
 import { Grid } from './grid';
 import { detectStairs, detectWallItems, type LevelPoints, type Stair, type WallItem } from './openings';
@@ -41,6 +42,8 @@ export interface PlanRoom {
   name?: string;
   /** Outdoor space (balcony, terrace): no ceiling, drawn as a deck. */
   kind?: 'room' | 'balcony';
+  /** What the floor is finished in (Floors tool). */
+  floor?: FloorFinish;
 }
 
 /** What the scans saw on a level, top-down, for the editor's background. Cells are in the plan's turned frame. */
@@ -81,7 +84,13 @@ export interface PlanOptions {
   squareWithin?: number;
   /** How far furniture and wall surfaces may reach out from seen floor, m. */
   reach?: number;
+  /** A condo or apartment has windows on its outside walls only: the rest are shared with neighbours. */
+  home?: 'house' | 'condo';
+  /** Condo: which sides of the plan (as the editor shows it) are outside walls; found from the scans when unset. */
+  outside?: Side[];
 }
+
+export type Side = 'top' | 'right' | 'bottom' | 'left';
 
 export const rot = (x: number, z: number, a: number): Pt => [Math.cos(a) * x - Math.sin(a) * z, Math.sin(a) * x + Math.cos(a) * z];
 
@@ -100,7 +109,48 @@ export function buildFloorplan(s: Samples, opts: PlanOptions = {}): Floorplan {
     nx[i] = c * a - sn * b; nz[i] = sn * a + c * b;
   }
   const levels = ys.map((y, k) => buildLevel(s, { tx, tz, nx, nz }, y, angle, opts, ys[k + 1] ?? y + 3.5)).filter((l) => l.rooms.length);
-  return { levels, angle };
+  const plan = { levels, angle };
+  return opts.home === 'condo' ? condoWindows(plan, opts.outside) : plan;
+}
+
+/** Which side of the plan (as the editor shows it) an outline wall faces. */
+export function sideOf(a: Pt, b: Pt, angle: number): Side {
+  const [ax, az] = rot(a[0], a[1], -angle), [bx, bz] = rot(b[0], b[1], -angle);
+  const L = Math.hypot(bx - ax, bz - az) || 1, ox = (bz - az) / L, oz = -(bx - ax) / L; // outward of a counter-clockwise outline
+  return Math.abs(ox) > Math.abs(oz) ? (ox > 0 ? 'right' : 'left') : oz > 0 ? 'bottom' : 'top';
+}
+
+/**
+ * In a condo, windows and glass doors to outside are only on the outside walls; the other
+ * sides are shared with neighbours or the corridor. Unless given, the outside sides are the
+ * ones where most window and sliding-door width was found. Elsewhere those are dropped (a TV,
+ * a picture or a glass shelf the scan "saw through").
+ */
+export function condoWindows(plan: Floorplan, outside?: Side[]): Floorplan {
+  const width: Record<Side, number> = { top: 0, right: 0, bottom: 0, left: 0 };
+  const glazed = (k: WallItem['kind']) => k === 'window' || k === 'sliding';
+  for (const l of plan.levels)
+    for (const r of l.rooms)
+      for (const it of r.items ?? []) {
+        if (it.loop >= 0 || !glazed(it.kind)) continue;
+        width[sideOf(r.outline[it.edge], r.outline[(it.edge + 1) % r.outline.length], plan.angle)] += it.width * (it.kind === 'sliding' ? 1.5 : 1);
+      }
+  const top = Math.max(...Object.values(width));
+  const keep = new Set<Side>(outside?.length ? outside : top > 0 ? (Object.keys(width) as Side[]).filter((k) => width[k] >= 0.35 * top) : ['top', 'right', 'bottom', 'left']);
+  return {
+    ...plan,
+    levels: plan.levels.map((l) => ({
+      ...l,
+      rooms: l.rooms.map((r) => ({
+        ...r,
+        items: (r.items ?? []).filter((it) => {
+          if (!it.auto || !glazed(it.kind)) return true;
+          if (it.loop >= 0) return false; // a column or inside wall has no window to outside
+          return keep.has(sideOf(r.outline[it.edge], r.outline[(it.edge + 1) % r.outline.length], plan.angle));
+        }),
+      })),
+    })),
+  };
 }
 
 type Turned = { tx: Float32Array; tz: Float32Array; nx: Float32Array; nz: Float32Array };
@@ -115,30 +165,47 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
   const band: number[] = [];
   for (let i = 0; i < N; i++) {
     const y = yy(i);
-    if (y < yL - 0.05 || y > yL + 2.1) continue; // up to where head-height walls start (tops of tall furniture count)
+    if (y < yL - 0.22 || y > yL + 2.1) continue; // a step down (onto a balcony) to where head-height walls start
     band.push(i);
     x0 = Math.min(x0, t.tx[i]); x1 = Math.max(x1, t.tx[i]); z0 = Math.min(z0, t.tz[i]); z1 = Math.max(z1, t.tz[i]);
   }
   if (!band.length) return { y: yL, height: 2.4, rooms: [] };
   const m = 4 * cell;
   const g = new Grid(x0 - m, z0 - m, cell, Math.ceil((x1 - x0 + 2 * m) / cell) + 1, Math.ceil((z1 - z0 + 2 * m) / cell) + 1);
-  const floor = g.like(), low = g.like(), tallG = g.like(), occ = g.like();
+  const floor = g.like(), low = g.like(), tallG = g.like(), occ = g.like(), floorDy = g.like();
   const wallList: number[] = [];
   for (const i of band) {
     const y = yy(i), x = t.tx[i], z = t.tz[i], up = ny(i), vertical = Math.abs(up) < 0.5;
     occ.add(x, z, 1);
-    if (up > 0.9 && Math.abs(y - yL) < 0.06) floor.add(x, z, 1);
+    if (up > 0.9 && y > yL - 0.2 && y < yL + 0.06) { floor.add(x, z, 1); floorDy.add(x, z, y - yL); }
     if (vertical && y > yL + 0.05 && y < yL + 0.9) low.add(x, z, 1);
     if (Math.abs(up) < 0.35 && y > yL + 0.1) wallList.push(i);
   }
   // walls taller than furniture (taken from above the occupancy band), and what has a ceiling over it
-  const ceilG = g.like();
+  // A wall reaches the ceiling; a wardrobe or bookcase stops short of it. Where the ceiling was
+  // seen, only surfaces within 22 cm of it count as walls (but never needing more than 2.5 m).
+  const ceilG = g.like(), ceilLow = g.like();
+  ceilLow.v.fill(-Infinity);
+  const ceilTop = new Float32Array(g.v.length);
   const near: number[] = []; // samples around this level, for doors, windows and stairs
   for (let i = 0; i < N; i++) {
     const y = yy(i);
-    if (Math.abs(ny(i)) < 0.5 && y > yL + 2.1 && y < yL + 2.7) tallG.add(t.tx[i], t.tz[i], 1);
-    if (ny(i) < -0.9 && y > yL + 1.8 && y < yL + 7) ceilG.add(t.tx[i], t.tz[i], 1);
+    if (ny(i) < -0.9 && y > yL + 1.8 && y < yL + 7) {
+      ceilG.add(t.tx[i], t.tz[i], 1);
+      const ci = g.ix(t.tx[i]), cj = g.jz(t.tz[i]);
+      if (ci >= 0 && cj >= 0 && ci < g.nx && cj < g.nz) ceilTop[cj * g.nx + ci] = Math.max(ceilTop[cj * g.nx + ci], y - yL); // the highest: strays hang below it
+    }
     if (y > yL - 4 && y < Math.max(yL + 2.6, yNext)) near.push(i);
+  }
+  for (let k = 0; k < ceilLow.v.length; k++) if (ceilG.v[k] >= 2) ceilLow.v[k] = -ceilTop[k]; // a lone stray is no ceiling
+  const ceilNear = ceilLow.dilate(8); // −(lowest ceiling within 20 cm)
+  for (let i = 0; i < N; i++) {
+    const y = yy(i) - yL, up = ny(i);
+    if (y < 2.1 || y > 7 || (Math.abs(up) >= 0.5 && up <= 0.9)) continue;
+    const c = -ceilNear.at(g.ix(t.tx[i]), g.jz(t.tz[i]));
+    const from = Number.isFinite(c) && c > 0 ? Math.max(2.1, Math.min(2.5, c - 0.22)) : 2.1;
+    if (up > 0.9) { if (y < from) occ.add(t.tx[i], t.tz[i], 1); } // the top of a tall wardrobe: furniture, seen
+    else if (y >= from && y < from + 0.6) tallG.add(t.tx[i], t.tz[i], 1);
   }
   const roofed = ceilG.map((v) => (v > 0 ? 1 : 0)).dilate(2);
   const pts: LevelPoints = { tx: t.tx, tz: t.tz, y: yy, ny, area: (i) => s.a[i], idx: near, yL };
@@ -168,9 +235,27 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
   // keep the main floor, and other floor areas almost as big (rooms whose connecting door wasn't scanned)
   // ... and smaller ones with no ceiling over them (a balcony scanned on its own); those still need
   // walls or railings round most of their edge, checked below
-  const roofShare = new Float64Array(wc.size.length);
-  for (let k = 0; k < walk.v.length; k++) if (wc.label[k] && roofed.v[k]) roofShare[wc.label[k]]++;
-  const keepComp = wc.size.map((n, id) => id > 0 && n * cell * cell >= minRoom && (n >= 0.5 * biggest || (n * cell * cell >= 2 && roofShare[id] < 0.25 * n)));
+  // ... other floor next to it (within 50 cm: across a wall, or a doorway the scan missed, or a
+  // step down onto a balcony), but not floor further off (seen through a window) and not the
+  // room again in a mirror
+  const mainId = wc.size.indexOf(biggest);
+  const keepComp = wc.size.map((_, id) => id > 0 && id === mainId && biggest * cell * cell >= minRoom);
+  const lowMask = low.map((v) => (v > 0 ? 1 : 0));
+  for (let round = 0; round < 6; round++) {
+    const kept = walk.like();
+    for (let k = 0; k < walk.v.length; k++) kept.v[k] = keepComp[wc.label[k]] ? 1 : 0;
+    const reach2 = kept.dilate(Math.round(0.5 / cell));
+    let added = false;
+    for (let id = 1; id < wc.size.length; id++) {
+      if (keepComp[id] || wc.size[id] * cell * cell < Math.max(minRoom, 1.5)) continue;
+      let touches = false;
+      for (let k = 0; k < walk.v.length && !touches; k++) if (wc.label[k] === id && reach2.v[k]) touches = true;
+      if (!touches || isReflection(wc.label, id, mainId, lowMask, g)) continue;
+      keepComp[id] = true;
+      added = true;
+    }
+    if (!added) break;
+  }
 
   // 3. grow over furniture and wall surfaces, at most `reach`, never out of a head-height wall
   const tall = tallG.map((v) => (v > 0 ? 1 : 0)).dilate(1);
@@ -208,6 +293,14 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
   const fl = components(filled, true);
   const roof = new Float64Array(fl.size.length);
   for (let k = 0; k < filled.v.length; k++) if (fl.label[k] && roofed.v[k]) roof[fl.label[k]]++;
+  // Outdoors (a balcony or terrace) is never the main floor you scanned from. It has no ceiling,
+  // or railings round a good part of it, or is a step down from inside.
+  const flMain = fl.size.indexOf(Math.max(0, ...fl.size.slice(1)));
+  const dyCount = new Float64Array(fl.size.length), dySum = new Float64Array(fl.size.length);
+  for (let k = 0; k < filled.v.length; k++) if (fl.label[k] && floor.v[k]) { dyCount[fl.label[k]] += floor.v[k]; dySum[fl.label[k]] += floorDy.v[k]; }
+  const isOutdoor = (c: number, railShare: number) =>
+    c !== flMain && (roof[c] < 0.25 * fl.size[c] || railShare >= 0.25 || (dyCount[c] > 0 && dySum[c] / dyCount[c] < -0.04));
+  const outdoorOf = new Map<number, boolean>();
   const allHeights: number[] = [];
   for (const loop of loops) {
     const clean = cleanLoop(loop.pts.map(([i, j]) => [g.x0 + i * cell, g.z0 + j * cell] as Pt), wall, wallIndex, tol, squareWithin);
@@ -217,19 +310,22 @@ function buildLevel(s: Samples, t: Turned, yL: number, angle: number, opts: Plan
     // a room has walls: drop areas that are mostly open at the edge (ground seen through a window)
     if (!loop.hole) {
       let walled = 0, total = 0;
+      let railed = 0;
       clean.forEach((a, k) => {
         const b = clean[(k + 1) % clean.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         total += len;
-        if (h[k] >= 0.8) walled += len;
+        if (h[k] >= 0.6) walled += len;
+        if (h[k] >= 0.6 && h[k] < 1.3) railed += len;
       });
-      const outdoor = roof[loop.comp] < 0.25 * fl.size[loop.comp];
-      if (walled < (outdoor ? 0.5 : 0.3) * total) continue;
+      const outdoor = isOutdoor(loop.comp, railed / (total || 1));
+      if (walled < 0.3 * total) continue;
+      outdoorOf.set(loop.comp, outdoor);
     }
     allHeights.push(...h.filter((v) => v > 0));
     const merged = mergeStraight(clean, h);
     const back = { pts: merged.pts.map(([x, z]) => rot(x, z, angle)), h: merged.h };
     if (loop.hole) holes.set(loop.comp, [...(holes.get(loop.comp) ?? []), back]);
-    else outer.set(loop.comp, { ...back, turned: merged.pts, items: detectWallItems(merged.pts, merged.h, pts), outdoor: roof[loop.comp] < 0.25 * fl.size[loop.comp] });
+    else outer.set(loop.comp, { ...back, turned: merged.pts, items: detectWallItems(merged.pts, merged.h, pts), outdoor: outdoorOf.get(loop.comp) ?? false });
   }
   allHeights.sort((a, b) => a - b);
   const typical = allHeights.length ? allHeights[Math.floor(allHeights.length / 2)] : 2.4;
@@ -617,4 +713,47 @@ function cleanLoop(loop: Pt[], wall: Points2, idx: ReturnType<typeof bucket>, to
   for (const p of out) if (!tidy.length || Math.hypot(p[0] - tidy[tidy.length - 1][0], p[1] - tidy[tidy.length - 1][1]) > 0.01) tidy.push(p);
   if (tidy.length > 1 && Math.hypot(tidy[0][0] - tidy[tidy.length - 1][0], tidy[0][1] - tidy[tidy.length - 1][1]) <= 0.01) tidy.pop();
   return dropCollinear(tidy, 1e-6);
+}
+
+/**
+ * Is this floor area the main one seen again in a mirror? Mirror it across every nearby line
+ * (the turned frame's walls run along the grid) and see if it lands on the main floor, its
+ * furniture on the main floor's furniture. Rooms with nothing in them never count: two empty
+ * rooms side by side look alike.
+ */
+function isReflection(label: Int32Array, id: number, mainId: number, low: Grid, g: Grid): boolean {
+  const { nx, nz } = g, cells: number[] = [];
+  let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity;
+  for (let k = 0; k < label.length; k++)
+    if (label[k] === id) {
+      cells.push(k);
+      const i = k % nx, j = (k - i) / nx;
+      i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+    }
+  // furniture inside the area's box (the holes in its walkable floor)
+  const lowIn: number[] = [];
+  const e = Math.round(0.3 / g.cell); // not its own walls round the edge
+  for (let j = j0 + e; j <= j1 - e; j++) for (let i = i0 + e; i <= i1 - e; i++) if (low.v[j * nx + i] && label[j * nx + i] !== id) lowIn.push(j * nx + i);
+  if (lowIn.length < 0.03 * cells.length) return false;
+  const isMain = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < nz && label[j * nx + i] === mainId;
+  const isLow = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < nz && low.v[j * nx + i] > 0;
+  const m = Math.round(0.6 / g.cell), step = Math.max(1, Math.round(cells.length / 4000));
+  const test = (mirror: (i: number, j: number) => [number, number]) => {
+    let hit = 0, n = 0;
+    for (let q = 0; q < cells.length; q += step) {
+      const k = cells[q], i = k % nx, [a, b] = mirror(i, (k - i) / nx);
+      n++;
+      if (isMain(a, b) || isMain(a + 1, b) || isMain(a - 1, b) || isMain(a, b + 1) || isMain(a, b - 1)) hit++;
+    }
+    if (hit < 0.6 * n) return false;
+    let lh = 0;
+    for (const k of lowIn) {
+      const i = k % nx, [a, b] = mirror(i, (k - i) / nx);
+      if (isLow(a, b) || isLow(a + 1, b) || isLow(a - 1, b) || isLow(a, b + 1) || isLow(a, b - 1)) lh++;
+    }
+    return lh >= 0.5 * lowIn.length;
+  };
+  for (const p of [i0 - m, i1 + m]) for (let d = -m; d <= m; d++) if (test((i, j) => [2 * (p + d) - i, j])) return true;
+  for (const p of [j0 - m, j1 + m]) for (let d = -m; d <= m; d++) if (test((i, j) => [i, 2 * (p + d) - j])) return true;
+  return false;
 }

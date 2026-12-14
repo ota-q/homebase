@@ -103,7 +103,7 @@ The single-file prototype (`prototype/room-planner.html`) has:
 6. With 3 or more scans, each round places whichever scan fits best against everything placed so far. A scan that only overlaps a later one still finds its place.
 7. **Storeys:** scans can stand on different floors (a loft scan and a downstairs scan). Every plausible height is tried: one scan's floor on one of the other's floors, or the two ceilings meeting (from downstairs you never see the top of the loft floor, but both scans see the roof). Only the slice of the other scan at that height is matched. When walls fit equally well at several heights, the height backed by the most shared floor or ceiling wins.
 
-If a scan isn't placed, nudge it roughly into place with the fine-tune arrows and tap **Snap**: it searches only nearby. **Undo** restores the poses from before the last stitch.
+If a scan isn't placed, add a scan that overlaps it and the others. **Undo** restores the poses from before the last stitch.
 
 **Floor plan** builds clean walls from the shown (stitched) scans, one plan per floor:
 1. It finds the floor levels (big level surfaces at least 1.6 m apart: ground floor, loft…) and the main wall direction.
@@ -145,7 +145,7 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 The rail on the left picks what a one-finger drag (or left-drag) does, so the view doesn't always move:
 - **Move**: look around (drag to orbit, two fingers or right-drag to pan, pinch or scroll to zoom), choose Scans / Clean / Both and the cutaway height;
 - **Label**: tap a wall, floor or stairs to tag it;
-- **Upload**: add scans (GLB/OBJ), stitch and fine-tune them;
+- **Upload**: add scans (GLB/OBJ), and stitch them;
 - **Furniture**: place, drag and edit pieces;
 - **Lighting**: move the lamp, set time of day and the sun;
 - **Plan**: make the floor plan, open the editor, download SVGs;
@@ -161,7 +161,7 @@ Known limits:
 - Doors and windows are only found where the scan saw through them (open doors, glass). A closed door looks like wall: tag it by hand.
 - Interior walls thinner than about 7 cm may merge.
 - Two scans whose overlap is only a bare corner are flagged **check**, because the geometry can't tell where they go.
-- A loft scan placed against a downstairs scan is often flagged **check**: a plain box of walls above the loft fits about as well turned round. Look at it, and Undo or nudge and Snap if it's wrong.
+- A loft scan placed against a downstairs scan is often flagged **check**: a plain box of walls above the loft fits about as well turned round. Look at it, and Undo if it's wrong.
 - Only straight flights are detected; tag L-shaped or spiral stairs as one or more straight flights.
 
 ---
@@ -238,7 +238,7 @@ interface MaterialLine { name: string; qty: number; unit: string; cost?: number 
 ### v0.1: port the prototype
 - [x] Vite + TS + R3F scaffold, PWA manifest, GitHub Pages deploy
 - [x] GLB loader with Draco and meshopt support; centre, floor and orientation fix (rotate 90° buttons)
-- [x] Multi-scan stitching: automatic (no tapping), with fit report, Undo, fine-tune pad and Snap. The manual 3-point match is not ported (solver is in `src/lib/align.ts`).
+- [x] Multi-scan stitching: automatic (no tapping), with fit report and Undo. The manual 3-point match is not ported (solver is in `src/lib/align.ts`).
 - [x] Faster tapping on big meshes with `three-mesh-bvh`
 - [x] Orbit controls, cutaway plane
 - [x] Sun and lamps, saved looks

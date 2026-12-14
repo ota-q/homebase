@@ -18,7 +18,8 @@ interface PresetState {
   remove: (id: string) => Promise<void>;
   exportFile: (id: string) => void;
   importFile: (file: File) => Promise<string>;
-  addToCatalog: (t: Omit<FurnitureType, 'id' | 'builtIn'>) => Promise<void>;
+  /** Adds a piece and gives back its id. */
+  addToCatalog: (t: Omit<FurnitureType, 'id' | 'builtIn'>) => Promise<string>;
   removeFromCatalog: (id: string) => Promise<void>;
 }
 
@@ -30,7 +31,7 @@ function snapshot(): Omit<HousePreset, 'id' | 'name' | 'createdAt'> | undefined 
   // the "what the scans saw" pictures are for editing against the scans only: leave them out
   const clean = { angle, furniture: furniture ?? [], levels: levels.map(({ evidence: _e, ...l }) => l) };
   const v = useView.getState();
-  return { plan: structuredClone(clean), lamps: v.lamps, looks: v.looks, timeOfDay: v.timeOfDay, sunAzimuth: v.sunAzimuth };
+  return { plan: structuredClone(clean), lamps: v.lamps, looks: v.looks, timeOfDay: v.timeOfDay, sunAzimuth: v.sunAzimuth, site: v.site };
 }
 
 const FORMAT = 'room-planner-house';
@@ -58,7 +59,7 @@ export const usePresets = create<PresetState>((set, get) => ({
     const p = get().presets.find((x) => x.id === id);
     if (!p) return;
     await usePlan.getState().adopt(structuredClone(p.plan));
-    useView.getState().set({ timeOfDay: p.timeOfDay, sunAzimuth: p.sunAzimuth });
+    useView.getState().set({ timeOfDay: p.timeOfDay, sunAzimuth: p.sunAzimuth, ...(p.site ? { site: p.site } : {}) });
     useView.setState({ lamps: p.lamps, looks: p.looks, selectedLamp: p.lamps[0]?.id });
   },
   async rename(id, name) {
@@ -90,6 +91,7 @@ export const usePresets = create<PresetState>((set, get) => ({
     const entry: CatalogEntry = { ...t, id: newId() };
     await db.catalog.put(entry);
     await get().load();
+    return entry.id;
   },
   async removeFromCatalog(id) {
     await db.catalog.delete(id);

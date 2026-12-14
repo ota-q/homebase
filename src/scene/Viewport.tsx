@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
-import { levelAt } from '../lib/planEdit';
+import { inRoom, levelAt, setRoom } from '../lib/planEdit';
 import { labelPoint } from '../lib/planSvg';
 import { placeFurniture, type Furniture } from '../lib/furniture';
 import type { Plan } from '../db/schema';
@@ -186,6 +186,16 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
       onMessage(`${type.name} placed. Drag it to move it; turn it in the Furniture panel.`);
+      return;
+    }
+    if (tool === 'floors') {
+      if (!hit || !plan) return;
+      const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
+      const room = plan.levels[level]?.rooms.findIndex((r) => inRoom(r, p)) ?? -1;
+      if (room < 0) return onMessage('Tap inside a room on the plan.');
+      const r = plan.levels[level].rooms[room];
+      usePlan.getState().change(setRoom(plan, level, room, { floor: useTool.getState().floor }));
+      onMessage(`${r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${room + 1}`)}: floor laid.`);
       return;
     }
     if (tool === 'lighting') {

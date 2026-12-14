@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Scan } from '../db/schema';
 import { useScans } from '../store/useScans';
-import { FinePad } from './FinePad';
 import { StitchControls } from './StitchControls';
 
 export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
@@ -34,7 +33,6 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
       ))}
       {!scans.length && <p className="note">No scans yet, so you see the sample room.</p>}
       <StitchControls />
-      <FinePad />
     </section>
   );
 }

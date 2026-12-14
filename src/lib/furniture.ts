@@ -4,7 +4,15 @@ import type { Pt } from './floorplan';
  * Furniture: simple, recognisable pieces placed on a floor level. Sizes are metres:
  * width (along the piece's front), height, depth.
  */
-export type Shape = 'sofa' | 'armchair' | 'bed' | 'table' | 'chair' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'box' | 'tv' | 'counter';
+export type Shape = 'sofa' | 'sectional' | 'armchair' | 'bed' | 'table' | 'chair' | 'stool' | 'bench' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'lamp' | 'box' | 'tv' | 'counter';
+
+/** What each shape is, for people and for reading a product page. */
+export const SHAPES: Record<Shape, string> = {
+  sofa: 'Sofa, loveseat or daybed', sectional: 'L-shaped sectional sofa (chaise on the right)', armchair: 'Armchair or accent chair',
+  bed: 'Bed or bed frame', table: 'Dining, coffee, side or console table', chair: 'Dining or desk chair', stool: 'Stool or ottoman',
+  bench: 'Bench', desk: 'Desk', cabinet: 'Wardrobe, dresser, sideboard, nightstand or other closed storage', shelf: 'Bookcase or open shelving',
+  rug: 'Rug', plant: 'Plant or planter', lamp: 'Floor or table lamp', box: 'Anything else (a plain box)', tv: 'TV stand or media unit', counter: 'Kitchen counter or island',
+};
 
 export interface Furniture {
   id: string;
@@ -17,6 +25,7 @@ export interface Furniture {
   angle: number;
   size: [number, number, number];
   color: string;
+  url?: string;
 }
 
 /** A catalogue entry: what a new piece starts as. Built in, or saved by the user. */
@@ -27,6 +36,9 @@ export interface FurnitureType {
   size: [number, number, number];
   color: string;
   builtIn?: boolean;
+  /** Where it came from (a product page), and its picture. */
+  url?: string;
+  image?: string;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -55,7 +67,7 @@ let seq = 0;
 export const newFurnitureId = () => `f${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle = 0): Furniture {
-  return { id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color };
+  return { id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color, ...(type.url ? { url: type.url } : {}) };
 }
 
 /** Footprint corners (world x/z), for drawing on the plan and hit testing. */
@@ -89,6 +101,32 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'>): Part[] {
         box(-w / 2 + arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
         box(w / 2 - arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
         box(0, seat + 0.06, back / 2, w - 2 * arm - 0.02, 0.12, d - back - 0.04, 1.1),
+      ];
+    }
+    case 'sectional': {
+      // a sofa across the back with a chaise running forward on the right
+      const arm = Math.min(0.2, w * 0.08), seat = h * 0.5, back = Math.min(0.25, d * 0.18), mainD = Math.min(1.0, d * 0.6), chaise = Math.min(0.95, w * 0.35);
+      const mz = -d / 2 + mainD / 2;
+      return [
+        box(-chaise / 2, seat / 2, mz, w - chaise, seat, mainD, 0.9),
+        box(w / 2 - chaise / 2, seat / 2, 0, chaise, seat, d, 0.9),
+        box(0, h / 2 + seat / 4, -d / 2 + back / 2, w, h - seat / 2, back),
+        box(-w / 2 + arm / 2, (h * 0.7) / 2, mz, arm, h * 0.7, mainD),
+        box(w / 2 - arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
+        box(-chaise / 2, seat + 0.06, mz + back / 2, w - chaise - arm - 0.02, 0.12, mainD - back - 0.04, 1.1),
+        box(w / 2 - chaise / 2 - arm / 2, seat + 0.06, back / 2, chaise - arm - 0.02, 0.12, d - back - 0.04, 1.1),
+      ];
+    }
+    case 'stool':
+      return [box(0, h - 0.04, 0, w, 0.08, d, 1.05), ...legs(h - 0.08, 0.03, 0.035)];
+    case 'bench':
+      return [box(0, h - 0.03, 0, w, 0.06, d), ...legs(h - 0.06, 0.06, 0.05)];
+    case 'lamp': {
+      const shade = Math.min(0.4, h * 0.3), r = Math.max(w, d) / 2;
+      return [
+        { kind: 'cyl', c: [0, 0.015, 0], s: [r * 0.6, 0.03, r * 0.6], tone: 0.5 },
+        { kind: 'cyl', c: [0, (h - shade) / 2, 0], s: [0.012, h - shade, 0.012], tone: 0.5 },
+        { kind: 'cyl', c: [0, h - shade / 2, 0], s: [r, shade, r], tone: 1.3 },
       ];
     }
     case 'bed': {
