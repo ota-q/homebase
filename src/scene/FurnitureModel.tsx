@@ -13,9 +13,9 @@ function tint(color: string, tone: number) {
 export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; selected?: boolean }) {
   const parts = useMemo(() => furnitureParts(f), [f]);
   return (
-    <group position={[f.at[0], y, f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
+    <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {parts.map((p, i) => (
-        <mesh key={i} position={p.c} scale={p.kind === 'ball' ? p.s : [1, 1, 1]} castShadow receiveShadow>
+        <mesh key={i} position={p.c} rotation={[p.rx ?? 0, 0, 0]} scale={p.kind === 'ball' ? p.s : [1, 1, 1]} castShadow receiveShadow>
           {p.kind === 'box' ? <boxGeometry args={p.s} /> : p.kind === 'cyl' ? <cylinderGeometry args={[p.s[0], p.s[0] * 0.8, p.s[1], 20]} /> : <sphereGeometry args={[1, 20, 14]} />}
           <meshStandardMaterial
             color={tint(f.color, p.tone)}

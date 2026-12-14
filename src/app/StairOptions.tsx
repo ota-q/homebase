@@ -25,6 +25,10 @@ export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan
       {seg('Finish', STAIR_FINISHES, stair.finish ?? 'wood', (k: StairFinish) => up({ finish: k }))}
       {seg('Railing', RAILINGS, railing, (k) => up({ railing: k }))}
       {seg('Wall side (looking up)', WALLS, stair.wall ?? 'auto', (k) => up({ wall: k === 'auto' ? undefined : k }))}
+      <div className="row" style={{ marginTop: 6 }}>
+        <label className="num">Tread colour<input type="color" value={stair.color ?? '#a58c6f'} onChange={(e) => up({ color: e.target.value })} /></label>
+        {stair.color && <button className="link" onClick={() => up({ color: undefined })}>Reset colour</button>}
+      </div>
     </div>
   );
 }

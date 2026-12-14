@@ -1,6 +1,6 @@
 import type { FloorFinish } from './floors';
 import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
-import { cutsWall, type Stair, type StairFinish, type WallItem } from './openings';
+import { cutsWall, stackItems, type Stair, type StairFinish, type WallItem } from './openings';
 
 /**
  * The clean house as simple solids, from the plan alone (no scan needed): walls with their doors,
@@ -82,7 +82,8 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
       if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil, kind: 'ceiling' });
       [room.outline, ...room.holes].forEach((loop, k) => {
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
-        const items = (room.items ?? []).filter((it) => it.loop === k - 1);
+        // older plans (and scans) can have a window over a door: it goes above the door
+        const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
         walls(loop, hs, items, yL, li > 0 ? below : [], solids, { paint: room.paint ?? style.wall, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });

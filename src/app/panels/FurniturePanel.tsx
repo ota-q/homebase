@@ -7,6 +7,8 @@ import { useTool } from '../../store/useTool';
 import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
+import { PAINTS } from '../../lib/paints';
+import { SHAPES } from '../../lib/furniture';
 
 const SNAPS: [number, string][] = [[0, 'Free'], [15, '15°'], [45, '45°'], [90, '90°']];
 
@@ -32,7 +34,7 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
         <button className="pill" onClick={() => to(deg - (snap || 15))}>⟳ {snap || 15}°</button>
         <button className="pill" onClick={() => to(Math.round(deg / 90) * 90)}>Square to walls</button>
       </div>
-      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. With Move, press the middle of a piece to drag it.</p>
+      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. Drag a piece to move it, in 3D or on the plan.</p>
     </>
   );
 }
@@ -54,17 +56,17 @@ export function FurniturePanel() {
     <section>
       <h2>Furniture</h2>
       {!plan ? (
-        <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one under Plan.</p>
+        <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one, in Settings.</p>
       ) : (
-        <p className="note">{armed ? 'Now tap the floor where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
+        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
       )}
       <ProductImport />
-      <div className="tiles">
+      <div className="catalog" role="listbox" aria-label="Furniture to place">
         {catalog.map((c) => (
-          <button key={c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })}>
+          <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
             <span className="swatch" style={{ background: c.color }} />
             <span>{c.name}</span>
-            <small>{c.size.map((v) => v.toFixed(2)).join(' × ')}</small>
+            <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? ` · on the wall` : ''}</small>
             {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}
             {!c.builtIn && (
               <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); void removeFromCatalog(c.id); }}>×</span>
@@ -89,7 +91,23 @@ export function FurniturePanel() {
                 />
               </label>
             ))}
-            <label className="num">Colour<input type="color" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
+            <label className="num">
+              Off floor
+              <input
+                type="text" inputMode="decimal" aria-label="Height off the floor" defaultValue={(piece.lift ?? 0).toFixed(2)} key={piece.id + 'lift' + (piece.lift ?? 0)}
+                onBlur={(e) => {
+                  const v = parseFloat(e.target.value.replace(',', '.'));
+                  if (v >= 0) edit({ lift: v || undefined });
+                }}
+              />
+            </label>
+          </div>
+          <div className="seglabel">Colour</div>
+          <div className="swatches">
+            {PAINTS.map(([name, c]) => (
+              <button key={c} className={'sw' + (piece.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (furniture)`} onClick={() => edit({ color: c })} />
+            ))}
+            <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
           </div>
           <Turn piece={piece} planAngle={plan.angle} onTurn={(angle) => edit({ angle })} />
           <div className="btnrow">
@@ -103,14 +121,27 @@ export function FurniturePanel() {
               set({ selected: undefined });
             }}>Delete</button>
             <button className="pill" onClick={async () => {
-              await addToCatalog({ name: piece.name, shape: piece.shape, size: piece.size, color: piece.color });
+              await addToCatalog({ name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}) });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>
           </div>
           {saved && <p className="note">{saved}</p>}
         </>
       )}
-      {plan?.furniture?.length ? <p className="note">{plan.furniture.length} pieces placed. Undo in the plan editor (Plan → Edit plan) or Ctrl+Z there.</p> : null}
+      {plan?.furniture?.length ? (
+        <details className="fold" style={{ marginTop: 12 }}>
+          <summary className="seglabel">Placed ({plan.furniture.length}): colours</summary>
+          <ul className="list stylelist">
+            {plan.furniture.map((f) => (
+              <li key={f.id}>
+                <button className="link" onClick={() => set({ selected: f.id, armed: undefined })}>{f.name}</button>
+                <input type="color" aria-label={`${f.name} colour`} value={f.color} onChange={(e) => change({ ...plan, furniture: plan.furniture!.map((x) => (x.id === f.id ? { ...x, color: e.target.value } : x)) })} />
+              </li>
+            ))}
+          </ul>
+          <p className="note">Undo with Ctrl+Z in View → Plan.</p>
+        </details>
+      ) : null}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import type { FloorFinish } from './floors';
 import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
-import { ITEM_DEFAULTS, type Stair, type WallItem, type WallItemKind } from './openings';
+import { ITEM_DEFAULTS, isDoorway, stackItems, type Stair, type WallItem, type WallItemKind } from './openings';
 
 /**
  * Editing a floor plan by hand. Every operation is pure: it returns a new plan and leaves the old
@@ -166,6 +166,23 @@ export function deleteRoom(plan: Floorplan, level: number, room: number): Floorp
   return withRooms(plan, level, plan.levels[level].rooms.filter((_, i) => i !== room));
 }
 
+/**
+ * Move a whole room by `by` (world x/z): its walls, columns and tags, the stairs standing in it,
+ * and (on a plan with furniture) the pieces in it. A plain move: no clamping.
+ */
+export function moveRoom<P extends Floorplan & { furniture?: { level: number; at: Pt }[] }>(plan: P, level: number, room: number, by: Pt): P {
+  const r = plan.levels[level]?.rooms[room];
+  if (!r || (!by[0] && !by[1])) return plan;
+  const mv = (p: Pt): Pt => [Math.round((p[0] + by[0]) * 1000) / 1000, Math.round((p[1] + by[1]) * 1000) / 1000];
+  const levels = plan.levels.map((l, i) => (i !== level ? l : {
+    ...l,
+    rooms: l.rooms.map((x, k) => (k !== room ? x : { ...x, outline: x.outline.map(mv), holes: x.holes.map((h) => h.map(mv)) })),
+    stairs: l.stairs?.map((st) => (inRoom(r, st.at) ? { ...st, at: mv(st.at) } : st)),
+  }));
+  const furniture = plan.furniture?.map((f) => (f.level === level && inRoom(r, f.at) ? { ...f, at: mv(f.at) } : f));
+  return { ...plan, levels, ...(furniture ? { furniture } : {}) };
+}
+
 export function deleteHole(plan: Floorplan, r: LoopRef): Floorplan {
   if (r.loop < 0) return deleteRoom(plan, r.level, r.room);
   const rooms = plan.levels[r.level].rooms.map((room, i) =>
@@ -263,7 +280,13 @@ function clampOnWall(it: WallItem, L: number): WallItem {
 }
 
 function withItems(plan: Floorplan, level: number, room: number, f: (items: WallItem[], room: PlanRoom) => WallItem[]): Floorplan {
-  return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, items: f(x.items ?? [], x) } : x)));
+  const H = plan.levels[level].height;
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => {
+    if (k !== room) return x;
+    // a window put on (or moved onto) a door goes above it
+    const wallH = (it: WallItem) => (it.loop < 0 ? x.heights[it.edge] : x.holeHeights[it.loop]?.[it.edge]) ?? H;
+    return { ...x, items: stackItems(f(x.items ?? [], x), wallH) };
+  }));
 }
 
 /** Put a door, window… on a wall, centred `d` metres along it. */
@@ -272,7 +295,12 @@ export function addItem(plan: Floorplan, r: LoopRef, edge: number, d: number, ki
   if (!l) return { plan, id: '' };
   const L = edgeLength(l.pts, edge), def = sizes[kind] ?? ITEM_DEFAULTS[kind];
   const railing = kind === 'railing';
-  const it = clampOnWall({ id: newItemId(), kind, loop: r.loop, edge, d: railing ? L / 2 : d, width: railing ? L : def.width, height: def.height, sill: def.sill }, L);
+  let it = clampOnWall({ id: newItemId(), kind, loop: r.loop, edge, d: railing ? L / 2 : d, width: railing ? L : def.width, height: def.height, sill: def.sill }, L);
+  // a window tapped onto a door: a window above the door, as wide as it
+  if (kind === 'window') {
+    const door = (plan.levels[r.level].rooms[r.room].items ?? []).find((o) => isDoorway(o.kind) && o.loop === r.loop && o.edge === edge && Math.abs(o.d - d) <= o.width / 2 + 0.05);
+    if (door) it = { ...it, d: door.d, width: door.width, height: Math.min(def.height, 0.5) };
+  }
   return { plan: withItems(plan, r.level, r.room, (items) => [...items, it]), id: it.id };
 }
 

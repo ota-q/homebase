@@ -114,7 +114,7 @@ If a scan isn't placed, add a scan that overlaps it and the others. **Undo** res
 
 The result shows in 3D as plain walls and floor slabs for every level (switch between **Scans**, **Clean** and **Both**), and as a 2D plan per floor with wall lengths and room areas, downloadable as SVG. **Hide scan outside the plan** trims the raw scans to the plan (with 30 cm to spare), so reflections and the view out of the window disappear. Furniture can be placed later.
 
-**Plan editor** (Edit plan) fixes what the scans got wrong or missed, full screen, with what the scans saw shaded underneath (light = wall, dark grey = floor, mid grey = furniture) so the gaps show:
+**Plan editor** (View → Plan) fixes what the scans got wrong or missed, full screen, with what the scans saw shaded underneath (light = wall, dark grey = floor, mid grey = furniture) so the gaps show:
 - drag a corner (it lines up with its neighbours), or drag a wall sideways (its ends slide along the walls next to it);
 - double-tap a wall to add a corner there; select a corner to delete it;
 - select a wall to type its exact length (the next wall moves with its end) or height, or turn it into an opening;
@@ -130,11 +130,11 @@ The result shows in 3D as plain walls and floor slabs for every level (switch be
 - an evenly spaced run of at least 4 steps (13–23 cm up, 20–40 cm deep, one direction) is a **stair**;
 - open floor with no roof, reached through a door or sliding door, is a **balcony**.
 
-Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All of these can be fixed or added with the **Label** tool or in the editor.
+Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All of these can be fixed or added on the plan (View → Plan).
 
 ## Rebuilding the house without the scans
 
-**Clean** shows a model built only from the plan: walls cut round every door and window, glass, frames, door leaves, the barn door's rail, mirrors, railings, stairs, floor slabs between storeys, and ceilings. **Start blank** (Plan) draws a house from scratch with no scans at all.
+**Clean** shows a model built only from the plan: walls cut round every door and window, glass, frames, door leaves, the barn door's rail, mirrors, railings, stairs, floor slabs between storeys, and ceilings. **Start blank** (Settings) draws a house from scratch with no scans at all.
 
 **Furniture**: pick a piece from the catalogue (sofas, beds, tables, chairs, storage, counters, a rug, a plant…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, turn, duplicate or delete; **Save to catalogue** keeps your own pieces.
 
@@ -142,16 +142,13 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 
 ## Tools
 
-The rail on the left picks what a one-finger drag (or left-drag) does, so the view doesn't always move:
-- **Move**: look around (drag to orbit, two fingers or right-drag to pan, pinch or scroll to zoom), choose Scans / Clean / Both, the cutaway height, solid or see-through walls and the grid. Press the middle of a piece of furniture to drag it;
-- **Label**: tap a wall, floor or stairs to tag it. A floor tap also offers stairs, a mezzanine, a balcony, or deleting the room;
+The rail on the left picks a tab, and with it what a one-finger drag (or left-drag) does, so the view doesn't always move:
 - **Upload**: add scans (GLB/OBJ), and stitch them;
-- **Furniture**: place, drag, turn (all the way round, with snapping) and edit pieces, or add one from a product link;
-- **Floors**: concrete, wood, carpet, tile or vinyl, room by room;
-- **Paint**: paint walls room by room, trim, frames, doors, railings, stairs, ceilings and furniture;
+- **View**: **Plan** (the floor plan from above: drag rooms, furniture, corners and walls; add rooms, columns, floors, doors, windows, mirrors, railings and stairs), **Elevation** (any side of the home from outside, or a room's wall from inside with its furniture), or **3D** (drag to orbit; Scans / Clean / Both, the cutaway height, solid or see-through walls and the grid). Drag a piece of furniture to move it;
+- **Floors**: concrete, wood, carpet, tile (square, long, hexagon or penny round) or vinyl, at any angle, room by room. Under **Walls & paint**: paint walls room by room, ceilings, trim, frames, doors, railings and stairs;
+- **Furniture**: place, drag, turn (all the way round, with snapping), colour and size pieces, hang wall-mounted ones, or add one from a product link;
 - **Lighting**: lamps of many kinds (table, floor, hanging, paper lantern, light strip, LED puck, wall sconce, pot light) in white or colour, the time of day, and the sun for your home's location;
-- **Plan**: house or condo, make the floor plan, open the editor, download SVGs;
-- **Presets**: save and load whole houses.
+- **Settings**: house or condo, make the floor plan from the scans or start blank, download SVGs, sizes new doors and windows start at, and saved houses (presets).
 
 With every tool, two fingers or the right mouse button still move the view.
 
@@ -163,7 +160,7 @@ In Furniture, paste a product page's link and press **Get size**. Claude reads t
 
 ### Doors, windows and walls
 
-In the plan editor or the Label menu, a door can be hinged on the other side and can swing in or out. A barn door can slide either way or hang on either face of the wall, and a sliding door can swap its moving panel. Windows can have one, two or three panes, a grid, or a transom. Railings can be glass or bars. A window can sit above a door on the same wall: raise its sill. Walls have skirting, casings and sills. They overlap at the corners and the floors and ceilings run in under them, so no light leaks through the seams.
+On the plan, a door can be hinged on the other side and can swing in or out. A barn door can slide either way or hang on either face of the wall, and a sliding door can swap its moving panel. Windows can have one, two or three panes, a grid, or a transom. Railings can be glass or bars. A window put on a door goes above it, as wide as the door, like a transom. Walls have skirting, casings and sills. They overlap at the corners and the floors and ceilings run in under them, so no light leaks through the seams.
 
 ### Mezzanines
 

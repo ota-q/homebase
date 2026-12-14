@@ -6,12 +6,20 @@ import type { WallItemKind } from '../lib/openings';
 import type { Site } from '../lib/site';
 import type { Side } from '../lib/floorplan';
 
-type Settable = 'walls' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
+type Settable = 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
 
+/** The View tab's modes: the plan from above (and its editor), a side elevation, or the 3D model. */
+export type ViewMode = 'plan' | 'elevation' | '3d';
+
 interface ViewState {
+  mode: ViewMode;
+  /** Elevation: which side of the plan (as the plan view shows it) you look at. */
+  elevSide: Side;
+  /** Elevation: one room from inside (its index on the current floor), or the whole home from outside (-1). */
+  elevRoom: number;
   display: Display;
   /** Hide the parts of the scans outside the floor plan (reflections, the street…). */
   trimScans: boolean;
@@ -55,6 +63,9 @@ const makeLamp = (position: [number, number, number], n: number, castShadow: boo
 export const useView = create<ViewState>()(
   persist(
     (set, get) => ({
+      mode: '3d',
+      elevSide: 'bottom',
+      elevRoom: -1,
       display: 'scans',
       trimScans: true,
       home: { type: 'house' },
@@ -93,6 +104,6 @@ export const useView = create<ViewState>()(
       },
       deleteLook: (id) => set((s) => ({ looks: s.looks.filter((l) => l.id !== id) })),
     }),
-    { name: 'rp-view', version: 1 },
+    { name: 'rp-view', version: 1, partialize: ({ mode, ...rest }) => ({ ...rest, mode: mode === 'plan' ? '3d' : mode }) },
   ),
 );

@@ -76,7 +76,36 @@ export const ITEM_DEFAULTS: Record<WallItemKind, { width: number; height: number
 };
 
 /** Item kinds that take the wall away where they are (you can see or walk through). */
+/** What can be tagged on a wall, in menu order. */
+export const WALL_KINDS: WallItemKind[] = ['window', 'door', 'sliding', 'barn', 'mirror', 'railing', 'opening'];
+
 export const cutsWall = (k: WallItemKind) => k !== 'mirror';
+
+/** Things you walk through, and things that sit higher on a wall (and may go above them). */
+export const isDoorway = (k: WallItemKind) => k === 'door' || k === 'sliding' || k === 'barn' || k === 'opening';
+const isUpper = (k: WallItemKind) => k === 'window' || k === 'mirror';
+
+/** Gap between a door's top and a window above it, m. */
+export const OVER_DOOR = 0.06;
+
+/**
+ * A window (or mirror) that overlaps a door on the same wall goes above it instead, like a transom:
+ * its sill moves to just over the door and it keeps within the wall's height. `wallH` gives the
+ * height of the wall an item is on. Items that don't overlap are left alone.
+ */
+export function stackItems(items: WallItem[], wallH: (it: WallItem) => number): WallItem[] {
+  return items.map((it) => {
+    if (!isUpper(it.kind)) return it;
+    const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2;
+    const under = items.filter((o) => o !== it && isDoorway(o.kind) && o.loop === it.loop && o.edge === it.edge
+      && Math.min(t1, o.d + o.width / 2) - Math.max(t0, o.d - o.width / 2) > 0.02
+      && Math.min(it.sill + it.height, o.sill + o.height) - Math.max(it.sill, o.sill) > 0.005);
+    if (!under.length) return it;
+    const sill = Math.max(...under.map((o) => o.sill + o.height)) + OVER_DOOR, top = wallH(it) - 0.04;
+    const height = Math.max(0.1, Math.min(it.height, top - sill));
+    return { ...it, sill: Math.round(sill * 1000) / 1000, height: Math.round(height * 1000) / 1000 };
+  });
+}
 
 export interface LevelPoints {
   tx: Float32Array;

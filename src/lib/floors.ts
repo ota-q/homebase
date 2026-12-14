@@ -6,7 +6,18 @@ export interface FloorFinish {
   color: string;
   /** tile edge, or plank width, m */
   size?: number;
+  /** Which way planks and tile joints run, degrees from the plan's main walls (0 = along them). */
+  angle?: number;
+  /** Tile shape. */
+  pattern?: TilePattern;
 }
+
+export type TilePattern = 'square' | 'long' | 'hex' | 'circle';
+
+export const TILE_PATTERNS: Record<TilePattern, string> = { square: 'Square', long: 'Long', hex: 'Hexagon', circle: 'Penny round' };
+
+/** Tile sizes offered per pattern (m): square edge, long tile length (4 : 1), hexagon width, penny diameter. */
+export const PATTERN_SIZES: Record<TilePattern, number[]> = { square: [0.3, 0.6, 0.9], long: [0.3, 0.6, 1.2], hex: [0.1, 0.2, 0.3], circle: [0.02, 0.03, 0.05] };
 
 export const FLOOR_TYPES: Record<FloorType, { label: string; size: number; sizes?: number[]; roughness: number; colors: [string, string][] }> = {
   wood: { label: 'Wood', size: 0.19, sizes: [0.12, 0.19, 0.24], roughness: 0.55, colors: [['Oak', '#b48a5c'], ['Ash', '#d3b893'], ['Walnut', '#6b4a32'], ['Grey wash', '#9d958b'], ['Ebony', '#3b2e27']] },

@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
-import { ITEM_DEFAULTS, PANE_STYLES, type PaneStyle } from '../lib/openings';
+import { ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, type PaneStyle } from '../lib/openings';
 import {
-  addHole, addItem, addLevel, gridOrigin, makeMezzanine, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
+  addHole, addItem, addLevel, addMezzanine, gridOrigin, makeMezzanine, moveRoom, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
   edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
   setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, type LoopRef,
 } from '../lib/planEdit';
 import { labelPoint, levelName } from '../lib/planSvg';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
-import { WALL_KINDS } from './LabelMenu';
+import { useTool } from '../store/useTool';
+import { usePresets } from '../store/usePresets';
+import { footprint, placeFurniture, type Furniture } from '../lib/furniture';
+import { angleFor, moveWithin, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import { StairOptions } from './StairOptions';
 
 type Sel =
@@ -17,7 +20,8 @@ type Sel =
   | { kind: 'edge'; ref: LoopRef; i: number }
   | { kind: 'room'; level: number; room: number }
   | { kind: 'item'; id: string }
-  | { kind: 'stair'; id: string };
+  | { kind: 'stair'; id: string }
+  | { kind: 'piece'; id: string };
 type Tool = 'select' | 'room' | 'column' | 'stair' | WallItemKind;
 type View = { scale: number; ox: number; oy: number };
 type Drag =
@@ -26,7 +30,11 @@ type Drag =
   | { kind: 'vertex'; ref: LoopRef; i: number; base: Floorplan; moved: boolean; sx: number; sy: number }
   | { kind: 'edge'; ref: LoopRef; i: number; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number }
   | { kind: 'item'; id: string; base: Floorplan; moved: boolean; sx: number; sy: number }
-  | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number };
+  | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number }
+  | { kind: 'room'; room: number; base: House; start: Pt; moved: boolean; sx: number; sy: number }
+  | { kind: 'piece'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number };
+
+type House = Floorplan & { furniture?: Furniture[] };
 
 const isWallTool = (t: Tool): t is WallItemKind => (WALL_KINDS as string[]).includes(t);
 
@@ -60,7 +68,7 @@ export function PlanEditor() {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View | null>(null);
-  const [draft, setDraft] = useState<Floorplan | null>(null);
+  const [draft, setDraft] = useState<House | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
   const [tool, setTool] = useState<Tool>('select');
   const [showSeen, setShowSeen] = useState(true);
@@ -126,14 +134,17 @@ export function PlanEditor() {
 
   if (!plan || !shown) return null;
 
-  const commit = (next: Floorplan) => {
+  const commit = (next: House) => {
     setDraft(null);
     change(next);
   };
 
   const remove = () => {
     if (!sel) return;
-    if (sel.kind === 'item') commit(deleteItem(plan, level, sel.id));
+    if (sel.kind === 'piece') {
+      commit({ ...plan, furniture: (plan.furniture ?? []).filter((f) => f.id !== sel.id) });
+      useTool.getState().set({ selected: undefined });
+    } else if (sel.kind === 'item') commit(deleteItem(plan, level, sel.id));
     else if (sel.kind === 'stair') commit(deleteStair(plan, level, sel.id));
     else if (sel.kind === 'vertex') commit(deleteVertex(plan, sel.ref, sel.i));
     else if (sel.kind === 'edge') {
@@ -161,9 +172,27 @@ export function PlanEditor() {
       drag.current = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, view };
       return;
     }
+    // the right or middle button pans from anywhere
+    if (e.button === 1 || e.button === 2) {
+      drag.current = { kind: 'pan', sx: p.x, sy: p.y, view, moved: true };
+      return;
+    }
     const h = (e.target as Element).closest('[data-h]')?.getAttribute('data-h');
-    if (h && tool === 'select') {
+    // with Floors, or a piece of furniture to place, a tap is theirs
+    const t3 = useTool.getState(), placing = t3.tool === 'floors' || (t3.tool === 'furniture' && !!t3.armed);
+    if (h && tool === 'select' && !placing) {
       const [kind, room, loop, i] = h.split(':');
+      if (kind === 'f') {
+        setSel({ kind: 'piece', id: room });
+        useTool.getState().set({ selected: room });
+        drag.current = { kind: 'piece', id: room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        return;
+      }
+      if (kind === 'r') {
+        // press inside a room: drag to move the whole room (a tap selects it)
+        drag.current = { kind: 'room', room: +room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        return;
+      }
       if (kind === 'i' || kind === 's') {
         const id = room;
         setSel({ kind: kind === 'i' ? 'item' : 'stair', id });
@@ -222,7 +251,22 @@ export function PlanEditor() {
     }
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) < 4) return;
     d.moved = true;
-    if (d.kind === 'item') {
+    if (d.kind === 'room' || d.kind === 'piece') {
+      // the move, in the plan's turned frame, rounded (to the grid's 10 cm when it's on)
+      const w = toWorld(p.x, p.y), step = grid ? 0.1 : 0.01;
+      if (d.kind === 'room') {
+        const [tx, tz] = rot(w[0] - d.start[0], w[1] - d.start[1], -angle);
+        setDraft(moveRoom(d.base, level, d.room, rot(Math.round(tx / step) * step, Math.round(tz / step) * step, angle)));
+      } else {
+        const f = d.base.furniture?.find((x) => x.id === d.id);
+        if (!f) return;
+        let to: Pt = [f.at[0] + w[0] - d.start[0], f.at[1] + w[1] - d.start[1]];
+        if (grid) to = snapToGrid(to, d.base.angle, 0.1, gridOrigin(d.base));
+        const q = moveWithin(d.base, f, to, roomAt(d.base, f.level, f.at));
+        const at: Pt = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
+        setDraft({ ...d.base, furniture: d.base.furniture!.map((x) => (x.id === d.id ? { ...x, at } : x)) });
+      }
+    } else if (d.kind === 'item') {
       // slide along its own wall
       const f = findItem(d.base, level, d.id);
       const l = f && loopOf(d.base, { level, room: f.room, loop: f.item.loop });
@@ -259,10 +303,26 @@ export function PlanEditor() {
     drag.current = null;
     if (!d || !view) return;
     if (d.kind !== 'pan' && d.moved && draft) commit(draft);
-    if (d.kind === 'pan' && !d.moved) {
+    if (d.kind === 'room' && !d.moved) setSel({ kind: 'room', level, room: d.room });
+    if ((d.kind === 'pan' || d.kind === 'room') && !d.moved) {
       const w = toWorld(d.sx, d.sy), rooms = plan.levels[level]?.rooms ?? [];
       const inside = rooms.findIndex((r) => inRoom(r, w));
-      if (isWallTool(tool)) {
+      const t3 = useTool.getState();
+      if (tool === 'select' && t3.tool === 'floors') {
+        // Floors tab: a tap lays the chosen floor
+        if (inside >= 0) commit(setRoom(plan, level, inside, { floor: t3.floor }));
+      } else if (tool === 'select' && t3.tool === 'furniture' && t3.armed) {
+        // Furniture tab: a tap places the chosen piece, square to the walls
+        const type = usePresets.getState().catalog.find((c) => c.id === t3.armed);
+        if (type) {
+          const f = placeFurniture(type, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], -plan.angle);
+          commit({ ...plan, furniture: [...(plan.furniture ?? []), f] });
+          t3.set({ selected: f.id, armed: undefined });
+          setSel({ kind: 'piece', id: f.id });
+        }
+      } else if (d.kind === 'room') {
+        // selected above
+      } else if (isWallTool(tool)) {
         const hit = nearestWall(plan, level, w, Math.max(0.25, 30 / view.scale));
         if (hit) {
           const r = addItem(plan, hit.ref, hit.edge, hit.d, tool, itemSizes);
@@ -325,7 +385,7 @@ export function PlanEditor() {
   return (
     <div className="editor" role="dialog" aria-label="Plan editor">
       <div className="ebar">
-        <button className="on" onClick={() => { setEditing(false); setSel(null); }}>Done</button>
+        <button className="on" onClick={() => { setEditing(false); setSel(null); }} title="Back to the 3D view">3D view</button>
         <button onClick={() => { undo(); setSel(null); }} disabled={!past.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
         <button onClick={() => { redo(); setSel(null); }} disabled={!future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
         <span className="sep" />
@@ -360,6 +420,7 @@ export function PlanEditor() {
             width={size.w} height={size.h}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
             onWheel={onWheel}
+            onContextMenu={(e) => e.preventDefault()}
             style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
           >
             {showSeen && ev && seen && (
@@ -441,6 +502,9 @@ export function PlanEditor() {
                 </g>
               );
             })}
+            {shown.furniture?.filter((f) => f.level === level).map((f) => (
+              <PieceShape key={f.id} f={f} at={toScreen} sel={sel?.kind === 'piece' && sel.id === f.id} />
+            ))}
             {lvl?.stairs?.map((st) => (
               <StairShape key={st.id} st={st} at={toScreen} sel={sel?.kind === 'stair' && sel.id === st.id} />
             ))}
@@ -470,6 +534,7 @@ export function PlanEditor() {
           </div>
         )}
         {!lvl?.rooms.length && tool === 'select' && <div className="ehint">Nothing on this floor yet. Use "Add room" to draw one.</div>}
+        <PlaceHint />
       </div>
 
       <Sheet
@@ -503,8 +568,8 @@ function ScaleBar({ scale, h }: { scale: number; h: number }) {
 
 /** Details of what's selected, with typed-in lengths and heights. */
 function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, itemSizes }: {
-  plan: Floorplan; sel: Sel | null; level: number; itemSizes: ReturnType<typeof useView.getState>['itemSizes'];
-  onChange: (p: Floorplan) => void; onDelete: () => void; onDeleteLevel?: () => void; onSelect: (s: Sel | null) => void;
+  plan: House; sel: Sel | null; level: number; itemSizes: ReturnType<typeof useView.getState>['itemSizes'];
+  onChange: (p: House) => void; onDelete: () => void; onDeleteLevel?: () => void; onSelect: (s: Sel | null) => void;
 }) {
   const lvl = plan.levels[level];
   const setItemSize = useView((v) => v.setItemSize);
@@ -518,6 +583,27 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           {lvl ? ` ${levelName(plan, level)}: ${lvl.rooms.length} ${lvl.rooms.length === 1 ? 'room' : 'rooms'}.` : ''}
         </small>
         {onDeleteLevel && <div className="row" style={{ marginTop: 6 }}><button onClick={onDeleteLevel}>Delete this floor</button></div>}
+      </div>
+    );
+  }
+  if (sel.kind === 'piece') {
+    const f = plan.furniture?.find((x) => x.id === sel.id);
+    if (!f) return null;
+    const snap = useView.getState().snap || 15;
+    const turn = (by: number) => onChange({ ...plan, furniture: plan.furniture!.map((x) => (x.id === f.id ? { ...x, angle: angleFor(turnOf(x, plan.angle) + by, plan.angle, snap) } : x)) });
+    return (
+      <div className="esheet">
+        <div className="row">
+          <b>{f.name}</b><span className="mute">{f.size[0].toFixed(2)} × {f.size[2].toFixed(2)} m · {turnOf(f, plan.angle)}°</span>
+          <span style={{ flex: 1 }} />
+          <button onClick={() => onSelect(null)}>Close</button>
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <button onClick={() => turn(snap)} aria-label={`Turn left ${snap}°`}>⟲ {snap}°</button>
+          <button onClick={() => turn(-snap)} aria-label={`Turn right ${snap}°`}>⟳ {snap}°</button>
+          <button onClick={onDelete}>Delete</button>
+        </div>
+        <small className="mute">Drag it to move it; it stays in its room. Size, colour and height off the floor are in the Furniture tab.</small>
       </div>
     );
   }
@@ -610,8 +696,13 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
               {r.kind === 'mezzanine' ? 'Mezzanine ✓' : 'Make mezzanine'}
             </button>
           )}
+          <button onClick={() => {
+            const r2 = addMezzanine(plan, level, labelPoint(r.outline, r.holes));
+            onChange(r2.plan);
+          }} title="A floor partway up this room, open to it behind a railing">Add a mezzanine above</button>
           <button onClick={onDelete}>Delete room</button>
         </div>
+        <small className="mute">Drag the room's middle to move it, with its doors, windows, stairs and furniture.</small>
       </div>
     );
   }
@@ -731,6 +822,23 @@ function StairShape({ st, at, sel }: { st: NonNullable<Floorplan['levels'][numbe
 
 /** Hinge side and swing for doors, which way a barn door slides, panes for windows, railing style. */
 export function ItemOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallItem>) => void }) {
+  const opts = <ItemShapeOptions it={it} up={up} />;
+  if (it.kind === 'opening' || it.kind === 'mirror') return opts;
+  return (
+    <>
+      {opts}
+      <div className="row" style={{ marginTop: 6 }}>
+        <label className="num">
+          {it.kind === 'window' ? 'Frame colour' : it.kind === 'railing' ? 'Railing colour' : 'Door colour'}
+          <input type="color" value={it.color ?? (it.kind === 'window' || it.kind === 'sliding' ? '#d6d8dc' : it.kind === 'railing' ? '#2c2f34' : '#b9b3aa')} onChange={(e) => up({ color: e.target.value })} />
+        </label>
+        {it.color && <button className="link" onClick={() => up({ color: undefined })}>Reset colour</button>}
+      </div>
+    </>
+  );
+}
+
+function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallItem>) => void }) {
   if (it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding') {
     return (
       <div className="row" style={{ marginTop: 6 }}>
@@ -756,5 +864,26 @@ export function ItemOptions({ it, up }: { it: WallItem; up: (patch: Partial<Wall
       </div>
     );
   }
+  return null;
+}
+
+/** A piece of furniture from above: its footprint, with a line along its front. */
+function PieceShape({ f, at, sel }: { f: Furniture; at: (p: Pt) => Pt; sel: boolean }) {
+  const cs = footprint(f).map((p) => at(p));
+  return (
+    <g className={`epiece${sel ? ' sel' : ''}`} data-h={`f:${f.id}`}>
+      <polygon points={cs.map((p) => p.join(',')).join(' ')} style={{ fill: f.color }} />
+      <line x1={cs[2][0]} y1={cs[2][1]} x2={cs[3][0]} y2={cs[3][1]} className="efront" />
+      {f.lift ? <polygon points={cs.map((p) => p.join(',')).join(' ')} className="emounted" /> : null}
+    </g>
+  );
+}
+
+/** What a tap does here when the Floors or Furniture tab is open. */
+function PlaceHint() {
+  const tool = useTool((s) => s.tool), armed = useTool((s) => s.armed);
+  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name);
+  if (tool === 'floors') return <div className="ehint">Tap a room to lay the chosen floor.</div>;
+  if (tool === 'furniture' && name) return <div className="ehint">Tap where the {name.toLowerCase()} goes.</div>;
   return null;
 }

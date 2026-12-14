@@ -168,7 +168,34 @@ table.sizes input { width: 100%; min-width: 0; padding: 4px 6px; }
 }
 
 /* plan editor */
-.editor { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; }
+.editor, .elev { position: fixed; top: 0; right: 0; bottom: 0; left: var(--stage-left, 72px); z-index: 12; background: var(--bg); display: flex; flex-direction: column; }
+@media (max-width: 640px) { .editor, .elev { left: 60px; } }
+.elevtitle { padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); background: var(--card); font: 600 12px/1.2 "Space Grotesk", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.elev .ecanvas { cursor: grab; }
+.elground { stroke: var(--mute); stroke-width: 2; }
+.el-wall { stroke: #8d939c; stroke-width: 1; }
+.el-lowwall { stroke: #8d939c; stroke-width: 1; }
+.el-item { stroke: #6f757e; stroke-width: 1; }
+.el-item.el-window, .el-item.el-sliding { fill-opacity: .85; }
+.el-item.el-railing { fill-opacity: .35; }
+.el-part { stroke: rgba(0, 0, 0, .45); stroke-width: .75; }
+.eldim line, .eldim path { stroke: var(--mute); stroke-width: 1; fill: none; }
+.eldim text { font-size: 12px; fill: var(--ink); dominant-baseline: middle; }
+.epiece polygon { fill-opacity: .55; stroke: rgba(255, 255, 255, .55); stroke-width: 1; cursor: move; }
+.epiece .efront { stroke: #fff; stroke-width: 2.5; pointer-events: none; }
+.epiece .emounted { fill: none; stroke-dasharray: 4 3; pointer-events: none; }
+.epiece.sel polygon { stroke: #fff; stroke-width: 2.5; fill-opacity: .8; }
+.efill { cursor: move; }
+/* the furniture catalogue: one column, scrolling */
+.catalog { display: flex; flex-direction: column; gap: 4px; max-height: min(46vh, 420px); overflow-y: auto; padding-right: 2px; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.catalog .tile { width: 100%; grid-template-columns: 14px 1fr auto; align-items: center; padding: 7px 10px; border-radius: 8px; flex: none; }
+.catalog .tile .swatch { grid-row: auto; margin-top: 0; }
+.catalog .tile small { color: var(--mute); white-space: nowrap; margin-right: 18px; }
+details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: '▾'; color: var(--mute); margin-left: auto; transition: transform .15s; }
+details.fold:not([open]) > summary::after { transform: rotate(-90deg); }
+details.fold > summary h2 { margin: 0; }
 .ebar { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); background: var(--card); }
 .ebar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
 .ecanvas { flex: 1; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }

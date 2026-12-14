@@ -1,29 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Viewport } from '../scene/Viewport';
 import { useScans } from '../store/useScans';
 import { usePlan } from '../store/usePlan';
 import { usePresets } from '../store/usePresets';
 import { useTool } from '../store/useTool';
+import { useView } from '../store/useView';
 import { LightingPanel } from './LightingPanel';
 import { ScansPanel } from './ScansPanel';
-import { FloorplanPanel } from './FloorplanPanel';
 import { PlanEditor } from './PlanEditor';
+import { ElevationView } from './ElevationView';
 import { Rail } from './Rail';
-import { LabelMenu } from './LabelMenu';
 import { ViewPanel } from './panels/ViewPanel';
-import { LabelPanel } from './panels/LabelPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
-import { PresetsPanel } from './panels/PresetsPanel';
 import { FloorsPanel } from './panels/FloorsPanel';
-import { StylePanel } from './panels/StylePanel';
+import { SettingsPanel } from './panels/SettingsPanel';
+
+/** Is the window wide enough for the plan and elevation to sit beside the open panel? */
+function useWide() {
+  const q = '(min-width: 900px)';
+  const [wide, setWide] = useState(() => window.matchMedia?.(q).matches ?? true);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const f = () => setWide(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return wide;
+}
 
 export function App() {
-  const [message, setMessage] = useState('Sample room. Add your scans with Upload, or start a blank plan under Plan.');
+  const [message, setMessage] = useState('Sample room. Add your scans with Upload, or start a blank plan in Settings.');
   const load = useScans((s) => s.load);
   const loadPlan = usePlan((s) => s.load);
   const loadPresets = usePresets((s) => s.load);
-  const editing = usePlan((s) => s.editing);
+  const plan = usePlan((s) => s.plan);
+  const mode = useView((s) => s.mode);
   const { tool, panel, pick } = useTool();
+  const wide = useWide();
   useEffect(() => {
     loadPlan().catch(console.error);
     loadPresets().catch(console.error);
@@ -38,30 +52,34 @@ export function App() {
     const t = setTimeout(() => setMessage(''), 9000);
     return () => clearTimeout(t);
   }, [message]);
+  // plan and elevation need a plan; the plan editor is Plan mode
+  useEffect(() => {
+    if (mode !== '3d' && !plan) useView.getState().set({ mode: '3d' });
+    if (usePlan.getState().editing !== (mode === 'plan' && !!plan)) usePlan.setState({ editing: mode === 'plan' && !!plan });
+  }, [mode, plan]);
 
+  // the flat views sit to the right of the panel when there's room
+  const stage = { '--stage-left': panel && wide ? '446px' : undefined } as CSSProperties;
   return (
-    <>
+    <div style={stage}>
       <main id="view">
         <Viewport onMessage={setMessage} />
-        {message && <div id="status" role="status"><span>{message}</span></div>}
+        {message && mode === '3d' && <div id="status" role="status"><span>{message}</span></div>}
       </main>
+      {mode === 'plan' && plan && <PlanEditor />}
+      {mode === 'elevation' && plan && <ElevationView />}
       <Rail />
       {panel && (
         <aside id="side" aria-label={`${tool} panel`}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
-          {tool === 'move' && <ViewPanel />}
-          {tool === 'label' && <LabelPanel />}
           {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
-          {tool === 'furniture' && <FurniturePanel />}
+          {tool === 'view' && <ViewPanel />}
           {tool === 'floors' && <FloorsPanel />}
-          {tool === 'style' && <StylePanel />}
+          {tool === 'furniture' && <FurniturePanel />}
           {tool === 'lighting' && <LightingPanel />}
-          {tool === 'plan' && <FloorplanPanel />}
-          {tool === 'presets' && <PresetsPanel />}
+          {tool === 'settings' && <SettingsPanel />}
         </aside>
       )}
-      <LabelMenu />
-      {editing && <PlanEditor />}
-    </>
+    </div>
   );
 }

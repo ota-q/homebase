@@ -5,6 +5,33 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **View tab with three modes**: **Plan** (the floor plan from above, where you edit it), **Elevation** and **3D**. Plan and Elevation sit beside the open panel, so the tabs stay in reach.
+- **Elevations**: look at any side of the whole home from outside, or at one wall of a room from inside with its furniture in front of it. Heights are to scale, with floor heights and the overall width marked.
+- **Drag rooms on the plan**: press a room's middle and drag to move it, with its doors, windows, stairs and furniture. Furniture shows on the plan too, and can be dragged, turned and deleted there.
+- **Floor direction**: planks and tiles can run horizontally, vertically, on the diagonal, or at any angle.
+- **Tile shapes**: square, long rectangles (laid in a running bond, horizontal or vertical), hexagons and penny rounds, each in three sizes.
+- **New furniture**: toilet, bathtub, kitchen sink, bathroom sink, standing desk, wall shelf, wall shelves, wall cabinet with doors, fridge, record player with vinyl storage, low console, clothes rail, washing machine and dryer.
+- **Wall-mounted pieces**: wall shelves and cabinets start off the floor. Tap a wall to hang one where you tapped. Any piece has a "Height off the floor" setting.
+- Pieces placed by tapping a wall now back onto it, facing the room.
+- With Floors or Furniture open, taps on the plan lay floors and place pieces there too.
+
+### Changed
+- The rail is now **Upload, View, Floors, Furniture, Lighting, Settings**.
+- **Settings** holds house or condo, making the plan from the scans (or starting blank), downloading it, the sizes new doors and windows start at, and the saved houses (presets).
+- The **Label** tool and its menu are gone. Tag doors, windows, stairs, mezzanines and balconies on the plan (View → Plan).
+- The **Paint** tab is gone. Its settings moved to where they belong: wall, ceiling, trim, door and railing paint are under **Floors → Walls & paint**; furniture colours are in **Furniture**; a single door or window frame, or a flight of stairs, has its colour on the plan.
+- The furniture catalogue is a single scrolling list.
+- The bed's headboard is lower.
+- In 3D, press anywhere on a piece of furniture (in View or Furniture) to drag it. Before, View only grabbed it near the middle.
+
+### Fixed
+- Wood and tile floors were laid at a slant (often 45°) instead of along the walls.
+- Dragging furniture with View could turn the camera instead, so the piece didn't move.
+- A window could overlap a door. A window on a door now goes above it, like a transom, as wide as the door. Plans that already had one overlapping are drawn the same way.
+
+## 2026-12-14: Paint, lamps, mezzanines, doors and windows
+
+### Added
 - **Paint & style tool** (Paint, in the left rail): pick a paint colour, then tap a wall to paint that room, tap a door or window frame, the stairs, the trim or a piece of furniture. You can also set colours for the whole home: walls, ceilings, trim and skirting, window and door frames, doors, and railings. Each room and each piece of furniture can be repainted from a list.
 - **More lamps**: table lamp, floor lamp, hanging pendant, paper lantern, light strip, LED puck, wall sconce and recessed pot light, as well as the bare bulb. Each kind sits where it belongs: pot lights in the ceiling, pendants hang from it, sconces go on the wall, strips run along a wall or under a cabinet.
 - **Coloured lights**: any lamp can be white at a colour temperature, or a colour (presets or any colour).

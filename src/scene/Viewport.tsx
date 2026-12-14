@@ -8,14 +8,13 @@ import { labelPoint } from '../lib/planSvg';
 import { PlanGrid } from './PlanGrid';
 import { placeFurniture, type Furniture } from '../lib/furniture';
 import { placeLamp } from '../lib/lamps';
-import { angleFor, moveWithin, nearCentre, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
+import { angleFor, moveWithin, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import type { Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
 import { usePlan } from '../store/usePlan';
 import { useStitch } from '../store/useStitch';
 import { useTool, ACTION_TOOLS } from '../store/useTool';
-import { useLabel } from '../store/useLabel';
 import { usePresets } from '../store/usePresets';
 import { Cutaway } from './Cutaway';
 import { Lighting } from './Lighting';
@@ -59,62 +58,90 @@ function ShareCamera() {
 }
 
 /**
- * Furniture. With the Furniture tool, drag a piece anywhere on it; with Move, press near its middle to
- * drag it (elsewhere still turns the view). It stays inside its room and snaps to the grid when the grid is on.
+ * Furniture. In View and Furniture, press anywhere on a piece and drag to move it (elsewhere, View still
+ * turns the camera). It stays inside its room and snaps to the grid when the grid is on.
  */
 function FurnitureLayer({ plan }: { plan: Plan }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const tool = useTool((s) => s.tool), selected = useTool((s) => s.selected);
   const [draft, setDraft] = useState<{ id: string; at: [number, number] }>();
   const furniture = plan.furniture ?? [];
+  const live = useRef({ plan, tool, controls });
+  live.current = { plan, tool, controls };
 
-  const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if ((tool !== 'furniture' && tool !== 'move') || e.button > 0) return;
-    let o: THREE.Object3D | null = e.object;
-    while (o && !o.userData.furnitureId) o = o.parent;
-    const f = furniture.find((x) => x.id === o?.userData.furnitureId);
-    if (!f) return;
-    if (tool === 'move' && !nearCentre(f, [e.point.x, e.point.z])) return; // the edges still turn the view
-    e.stopPropagation();
-    useTool.getState().set({ selected: f.id, armed: undefined });
-    const y = plan.levels[f.level]?.y ?? 0;
-    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
-    const at = (ev: PointerEvent) => {
+  // Listen before the camera controls do (capture, on the canvas's parent): a press on a piece is a drag,
+  // and the controls never see it, so the view doesn't turn under it.
+  useEffect(() => {
+    const host = gl.domElement.parentElement ?? gl.domElement;
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+    const toNdc = (ev: PointerEvent) => {
       const r = gl.domElement.getBoundingClientRect();
-      ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-      return ray.ray.intersectPlane(floor, hit) ? ([hit.x, hit.z] as [number, number]) : undefined;
+      return ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     };
-    const start = at(e.nativeEvent);
-    if (!start) return;
-    if (controls) controls.enabled = false;
-    const off = [f.at[0] - start[0], f.at[1] - start[1]];
-    const room = roomAt(plan, f.level, f.at);
-    let last: [number, number] | undefined, cur: Furniture = f;
-    const move = (ev: PointerEvent) => {
-      const p = at(ev);
-      if (!p) return;
-      let to: [number, number] = [p[0] + off[0], p[1] + off[1]];
-      if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
-      const q = moveWithin(plan, cur, to, room);
-      last = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
-      cur = { ...cur, at: last };
-      setDraft({ id: f.id, at: last });
+    let pointers = 0;
+    const down = (ev: PointerEvent) => {
+      pointers++;
+      const { plan, tool, controls } = live.current;
+      if ((tool !== 'view' && tool !== 'furniture') || ev.button !== 0 || pointers > 1 || useTool.getState().armed) return;
+      ray.setFromCamera(toNdc(ev), camera);
+      const cut = useView.getState().cutaway;
+      const first = ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit));
+      let o: THREE.Object3D | null = first?.object ?? null;
+      while (o && !o.userData.furnitureId) o = o.parent;
+      const f = (plan.furniture ?? []).find((x) => x.id === o?.userData.furnitureId);
+      if (!f) return;
+      ev.stopPropagation();
+      if (controls) controls.enabled = false;
+      useTool.getState().set({ selected: f.id });
+      const y = (plan.levels[f.level]?.y ?? 0);
+      const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+      const at = (e: PointerEvent) => {
+        ray.setFromCamera(toNdc(e), camera);
+        return ray.ray.intersectPlane(floor, hit) ? ([hit.x, hit.z] as [number, number]) : undefined;
+      };
+      const start = at(ev) ?? f.at;
+      const off = [f.at[0] - start[0], f.at[1] - start[1]];
+      const room = roomAt(plan, f.level, f.at);
+      let last: [number, number] | undefined, cur: Furniture = f;
+      const move = (e: PointerEvent) => {
+        const p = at(e);
+        if (!p) return;
+        let to: [number, number] = [p[0] + off[0], p[1] + off[1]];
+        if (Math.hypot(to[0] - f.at[0], to[1] - f.at[1]) < 0.01 && !last) return;
+        if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
+        const q = moveWithin(plan, cur, to, room);
+        last = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
+        cur = { ...cur, at: last };
+        setDraft({ id: f.id, at: last });
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        // after the controls have seen this pointer go up
+        setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        setDraft(undefined);
+        if (!last) return;
+        const now = usePlan.getState().plan;
+        if (now) usePlan.getState().change({ ...now, furniture: (now.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      if (controls) controls.enabled = true;
-      setDraft(undefined);
-      if (!last) return;
-      const now = usePlan.getState().plan;
-      if (now) usePlan.getState().change({ ...now, furniture: (now.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
+    const gone = () => { pointers = Math.max(0, pointers - 1); };
+    host.addEventListener('pointerdown', down, { capture: true });
+    window.addEventListener('pointerup', gone);
+    window.addEventListener('pointercancel', gone);
+    return () => {
+      host.removeEventListener('pointerdown', down, { capture: true });
+      window.removeEventListener('pointerup', gone);
+      window.removeEventListener('pointercancel', gone);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
+  }, [gl, camera, scene]);
 
-  const sel = (tool === 'furniture' || tool === 'move') ? furniture.find((f) => f.id === selected) : undefined;
+  const sel = (tool === 'furniture' || tool === 'view') ? furniture.find((f) => f.id === selected) : undefined;
   // Delete / Backspace removes the selected piece; R turns it (Shift+R the other way)
   useEffect(() => {
     if (!sel) return;
@@ -136,7 +163,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     return () => window.removeEventListener('keydown', k);
   }, [sel]);
   return (
-    <group onPointerDown={onPointerDown}>
+    <group>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
         return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} />;
@@ -153,7 +180,7 @@ function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
   const set = (patch: Partial<Furniture>) => change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
   const turn = (by: number) => set({ angle: angleFor(turnOf(f, plan.angle) + by, plan.angle, snap) });
   return (
-    <Html position={[f.at[0], (plan.levels[f.level]?.y ?? 0) + f.size[1] + 0.25, f.at[1]]} center zIndexRange={[20, 0]}>
+    <Html position={[f.at[0], (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] + 0.25, f.at[1]]} center zIndexRange={[20, 0]}>
       <div className="chip3d" onPointerDown={(e) => e.stopPropagation()}>
         <span>{f.name}</span>
         <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
@@ -217,12 +244,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     e.stopPropagation();
     if (e.delta > 6) return;
     const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object));
-    if (tool === 'label') {
-      if (!hit) return;
-      useLabel.getState().open({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, point: hit.point.toArray() as [number, number, number] });
-      return;
-    }
-    if (tool === 'move') {
+    if (tool === 'view') {
       // tapping a piece picks it (to turn or delete it); tapping anything else lets it go
       let o: THREE.Object3D | null = hit?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
@@ -237,45 +259,47 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (o) return t.set({ selected: o.userData.furnitureId });
       const type = usePresets.getState().catalog.find((c) => c.id === t.armed);
       if (!type) return t.set({ selected: undefined });
-      // tapped a wall rather than a floor: stand the piece just off it, on the side you're looking from
+      // tapped a wall rather than a floor: back the piece onto it, facing the room you're looking from
       const at = hit.point.clone();
+      let facing: number | undefined;
       if (hit.face) {
         const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
         if (n.dot(e.ray.direction) > 0) n.negate();
-        if (Math.abs(n.y) < 0.7) at.addScaledVector(n.setY(0).normalize(), Math.max(type.size[0], type.size[2]) / 2 + 0.05);
+        if (Math.abs(n.y) < 0.7) {
+          n.setY(0).normalize();
+          at.addScaledVector(n, type.size[2] / 2 + 0.02);
+          facing = Math.atan2(n.x, n.z); // the piece's front (+z) along n
+        }
       }
-      const level = levelAt(plan, at.y);
+      const level = levelAt(plan, facing !== undefined ? at.y - 0.31 : at.y);
       // square to the main walls (three turns the other way to the plan)
-      const f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], -plan.angle);
+      let f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], facing ?? -plan.angle);
+      // a wall-mounted piece hangs where the wall was tapped
+      if (f.lift !== undefined && facing !== undefined) f = { ...f, lift: Math.max(0, Math.round((at.y - (plan.levels[level]?.y ?? 0) - f.size[1] / 2) * 100) / 100) };
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
       onMessage(`${type.name} placed. Drag it to move it; turn it in the Furniture panel.`);
       return;
     }
     if (tool === 'floors') {
+      // a tap on a floor lays the chosen floor; on a wall, ceiling, trim, door, frame or stairs, it paints
       if (!hit || !plan) return;
-      const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
-      const room = plan.levels[level]?.rooms.findIndex((r) => inRoom(r, p)) ?? -1;
-      if (room < 0) return onMessage('Tap inside a room on the plan.');
-      const r = plan.levels[level].rooms[room];
-      usePlan.getState().change(setRoom(plan, level, room, { floor: useTool.getState().floor }));
-      onMessage(`${r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${room + 1}`)}: floor laid.`);
-      return;
-    }
-    if (tool === 'style') {
-      if (!hit || !plan) return;
+      const surf0 = hit.object.userData.surface as string | undefined;
+      if (surf0 && surf0 !== 'ceiling') {
+        const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
+        const room = plan.levels[level]?.rooms.findIndex((r) => inRoom(r, p)) ?? -1;
+        if (room < 0) return onMessage('Tap inside a room on the plan.');
+        const r = plan.levels[level].rooms[room];
+        usePlan.getState().change(setRoom(plan, level, room, { floor: useTool.getState().floor }));
+        return onMessage(`${r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${room + 1}`)}: floor laid.`);
+      }
       const paint = useTool.getState().paint, change = usePlan.getState().change;
       let o: THREE.Object3D | null = hit.object;
       while (o && !o.userData.furnitureId) o = o.parent;
-      if (o) {
-        const f = plan.furniture?.find((x) => x.id === o!.userData.furnitureId);
-        change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f?.id ? { ...x, color: paint } : x)) });
-        return onMessage(`${f?.name ?? 'Piece'} painted.`);
-      }
+      if (o) return onMessage('Furniture colours are in the Furniture tab.');
       const m = hit.object.userData.material as string | undefined, surf = hit.object.userData.surface as string | undefined;
       const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
       if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint } }); return onMessage('Ceilings painted.'); }
-      if (surf) return onMessage('Floors are set with the Floors tool.');
       if (m?.startsWith('stair')) {
         const st = (plan.levels[level]?.stairs ?? []).concat(plan.levels[level - 1]?.stairs ?? []).find((x) => {
           const c = stairCorners(x), xs = c.map((q) => q[0]), zs = c.map((q) => q[1]);

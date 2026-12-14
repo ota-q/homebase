@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FLOOR_TYPES, type FloorFinish } from '../lib/floors';
+import { FLOOR_TYPES, PATTERN_SIZES, type FloorFinish, type TilePattern } from '../lib/floors';
 
 /**
  * Procedural floor textures, drawn on a canvas: planks, tiles, concrete and carpet. Each texture
@@ -19,13 +19,27 @@ function shade(hex: string, f: number) {
   return `#${c.getHexString()}`;
 }
 
-export function floorTexture(f: FloorFinish, angle: number): { map: THREE.CanvasTexture; span: number } {
-  const def = FLOOR_TYPES[f.type], size = f.size ?? def.size;
-  const span = f.type === 'tile' ? size * Math.max(1, Math.round(2 / size)) : f.type === 'concrete' || f.type === 'carpet' ? 2 : 2.4;
-  const key = `${f.type}|${f.color}|${size}|${angle.toFixed(4)}`;
+/**
+ * The texture for a finish. `planAngle` is the plan's turn (radians); the finish's own `angle`
+ * (degrees) turns planks and joints from the main walls. The floor's UVs are world (x, −z) in metres.
+ */
+export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.CanvasTexture } {
+  const def = FLOOR_TYPES[f.type], pattern: TilePattern = f.type === 'tile' ? f.pattern ?? 'square' : 'square';
+  const size = f.size ?? (f.type === 'tile' ? PATTERN_SIZES[pattern][1] : def.size);
+  // how much floor one copy of the picture covers, across (sx) and along (sy): whole tiles each way
+  const whole = (unit: number, about: number, even = false) => { let k = Math.max(1, Math.round(about / unit)); if (even && k % 2) k++; return unit * k; };
+  let sx = 2.4, sy = 2.4;
+  if (f.type === 'tile') {
+    if (pattern === 'square') sx = sy = whole(size, 2);
+    else if (pattern === 'long') { sx = whole(size, 2.4); sy = whole(size / 4, 2.4, true); }
+    else if (pattern === 'hex') { sx = whole(size, 1.6); sy = whole(size * Math.sqrt(3), 1.6); }
+    else sx = sy = whole(size, 0.8);
+  } else if (f.type === 'concrete' || f.type === 'carpet') sx = sy = 2;
+  const turn = -(planAngle + ((f.angle ?? 0) * Math.PI) / 180);
+  const key = `${f.type}|${pattern}|${f.color}|${size}|${turn.toFixed(4)}`;
   let map = cache.get(key);
   if (!map) {
-    const px = 1024, s = px / span, c = document.createElement('canvas');
+    const px = 1024, kx = px / sx, ky = px / sy, c = document.createElement('canvas');
     c.width = c.height = px;
     const g = c.getContext('2d')!, r = rng(7 + Math.round(size * 1000));
     g.fillStyle = f.color;
@@ -38,8 +52,9 @@ export function floorTexture(f: FloorFinish, angle: number): { map: THREE.Canvas
       }
       g.globalAlpha = 1;
     };
+    const grout = shade(f.color, f.color < '#777777' ? 1.6 : 0.78);
     if (f.type === 'wood' || f.type === 'vinyl') {
-      const w = size * s, rows = Math.round(px / w), plank = (f.type === 'wood' ? 1.2 : 1.2) * s;
+      const w = size * ky, rows = Math.round(px / w), plank = 1.2 * kx;
       for (let y = 0; y < rows; y++) {
         let x = -r() * plank;
         while (x < px) {
@@ -65,18 +80,51 @@ export function floorTexture(f: FloorFinish, angle: number): { map: THREE.Canvas
         g.fillStyle = shade(f.color, 0.55);
         g.fillRect(0, y * w, px, 1.5);
       }
-    } else if (f.type === 'tile') {
-      const t = size * s, n = Math.round(px / t);
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) {
+    } else if (f.type === 'tile' && (pattern === 'square' || pattern === 'long')) {
+      // square tiles on a grid; long ones in a running bond (each row shifted half a tile)
+      const tw = size * kx, th = (pattern === 'long' ? size / 4 : size) * ky, cols = Math.round(px / tw), rows = Math.round(px / th);
+      for (let j = 0; j < rows; j++) {
+        const shift = pattern === 'long' && j % 2 ? tw / 2 : 0;
+        for (let i = -1; i < cols; i++) {
           g.fillStyle = shade(f.color, 0.95 + r() * 0.1);
-          g.fillRect(i * t, j * t, t, t);
+          g.fillRect(i * tw + shift, j * th, tw, th);
+          g.fillStyle = grout;
+          g.fillRect(i * tw + shift - 1.5, j * th, 3, th);
         }
-      g.fillStyle = shade(f.color, f.color < '#777777' ? 1.6 : 0.78);
-      for (let i = 0; i <= n; i++) {
-        g.fillRect(i * t - 1.5, 0, 3, px);
-        g.fillRect(0, i * t - 1.5, px, 3);
+        g.fillStyle = grout;
+        g.fillRect(0, j * th - 1.5, px, 3);
       }
+      g.fillRect(0, px - 1.5, px, 3);
+    } else if (f.type === 'tile' && pattern === 'hex') {
+      // flat-to-flat `size` across, pointy ends along the length; rows of hexagons offset by half
+      g.fillStyle = grout;
+      g.fillRect(0, 0, px, px);
+      const R = size / Math.sqrt(3), pitchY = 1.5 * R, cols = Math.round(sx / size), rows = Math.round(sy / pitchY);
+      for (let j = -1; j <= rows; j++)
+        for (let i = -1; i <= cols; i++) {
+          const cx = (i + (j % 2 ? 0.5 : 0)) * size, cy = j * pitchY;
+          g.fillStyle = shade(f.color, 0.94 + r() * 0.12);
+          g.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = Math.PI / 6 + (k * Math.PI) / 3, rr = R - 0.004;
+            const X = (cx + Math.sin(a) * rr) * kx, Y = (cy + Math.cos(a) * rr) * ky;
+            if (k) g.lineTo(X, Y); else g.moveTo(X, Y);
+          }
+          g.closePath();
+          g.fill();
+        }
+    } else if (f.type === 'tile') {
+      // penny rounds: little circles on a grid, grout between
+      g.fillStyle = grout;
+      g.fillRect(0, 0, px, px);
+      const n = Math.round(sx / size), t = px / n;
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = shade(f.color, 0.92 + r() * 0.16);
+          g.beginPath();
+          g.arc((i + 0.5) * t, (j + 0.5) * t, t * 0.43, 0, Math.PI * 2);
+          g.fill();
+        }
     } else if (f.type === 'concrete') {
       speckle(9000, 0.85, 1.12, 0.35, 2);
       speckle(500, 0.7, 0.9, 0.25, 6);
@@ -95,10 +143,11 @@ export function floorTexture(f: FloorFinish, angle: number): { map: THREE.Canvas
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
-    map.repeat.set(1 / span, 1 / span);
-    // planks and tile joints run along the plan's walls
-    map.rotation = angle;
+    map.repeat.set(1 / sx, 1 / sy);
+    // three turns the picture by +rotation in UV space; the floor's UVs are world (x, −z), where the
+    // plan's main walls run at −planAngle: so planks lie along the walls, then turn by the finish's angle
+    map.rotation = turn;
     cache.set(key, map);
   }
-  return { map, span };
+  return { map };
 }

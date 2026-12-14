@@ -101,7 +101,8 @@ export const usePlan = create<PlanState>((set, get) => ({
   async clear() {
     const old = get().plan;
     if (old) await db.plans.delete(old.id);
-    set({ plan: undefined, past: [], future: [], editing: false, level: 0 });
+    set({ plan: undefined, past: [], future: [], level: 0 });
+    get().setEditing(false);
     useView.getState().set({ display: 'scans' });
   },
   async adopt(house) {
@@ -117,10 +118,16 @@ export const usePlan = create<PlanState>((set, get) => ({
   },
   async startBlank() {
     await get().adopt({ angle: 0, levels: [{ y: 0, height: 2.6, rooms: [] }], furniture: [] });
-    set({ editing: true });
+    get().setEditing(true);
   },
   setLevel: (level) => set({ level }),
-  setEditing: (editing) => set({ editing }),
+  // the plan editor is the View tab's Plan mode
+  setEditing: (editing) => {
+    set({ editing });
+    const v = useView.getState();
+    if (editing && v.mode !== 'plan') v.set({ mode: 'plan' });
+    if (!editing && v.mode === 'plan') v.set({ mode: '3d' });
+  },
   change(next) {
     const cur = get().plan;
     if (!cur || next === cur) return;
