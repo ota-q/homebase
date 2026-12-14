@@ -76,9 +76,9 @@ export function CleanModel({ plan, faded = false }: { plan: Floorplan; faded?: b
         >
           {s.finish && s.kind !== 'ceiling' ? (
             // the texture is shared and cached: keep it when this material goes
-            <meshStandardMaterial dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish, angle).map, roughness: FLOOR_TYPES[s.finish.type].roughness })} side={THREE.DoubleSide} />
+            <meshStandardMaterial key="tex" dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish, angle).map, roughness: FLOOR_TYPES[s.finish.type].roughness })} side={THREE.DoubleSide} />
           ) : (
-            <meshStandardMaterial {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.DoubleSide} />
+            <meshStandardMaterial key="plain" {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.DoubleSide} />
           )}
         </mesh>
       ))}
