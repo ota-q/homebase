@@ -8,7 +8,13 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { PAINTS } from '../../lib/paints';
-import { SHAPES } from '../../lib/furniture';
+import { PLANTS, SHAPES, STAIR_ENTRIES, type PlantKind } from '../../lib/furniture';
+import { FINISHES, POTS, type Finish } from '../../lib/finishes';
+import { deleteStair, updateStair } from '../../lib/planEdit';
+import { stepCount } from '../../lib/stairs';
+import { StairOptions } from '../StairOptions';
+import type { Plan } from '../../db/schema';
+import type { Stair } from '../../lib/openings';
 
 const SNAPS: [number, string][] = [[0, 'Free'], [15, '15°'], [45, '45°'], [90, '90°']];
 
@@ -43,7 +49,8 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
 export function FurniturePanel() {
   const plan = usePlan((s) => s.plan), change = usePlan((s) => s.change);
   const { catalog, addToCatalog, removeFromCatalog } = usePresets();
-  const { armed, selected, set } = useTool();
+  const { armed, selected, stair, set } = useTool();
+  const st = stair && plan?.levels[stair.level]?.stairs?.find((x) => x.id === stair.id);
   const piece = plan?.furniture?.find((f) => f.id === selected);
   const [saved, setSaved] = useState('');
 
@@ -62,9 +69,16 @@ export function FurniturePanel() {
       )}
       <ProductImport />
       <div className="catalog" role="listbox" aria-label="Furniture to place">
+        {STAIR_ENTRIES.map((c) => (
+          <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined, stair: undefined })}>
+            <span className="swatch stairsw" />
+            <span>{c.name}</span>
+            <small>to the floor above</small>
+          </button>
+        ))}
         {catalog.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
-            <span className="swatch" style={{ background: c.color }} />
+            <span className="swatch" style={{ background: c.finish ? FINISHES[c.finish].base : c.color }} />
             <span>{c.name}</span>
             <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? ` · on the wall` : ''}</small>
             {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}
@@ -74,6 +88,7 @@ export function FurniturePanel() {
           </button>
         ))}
       </div>
+      {st && stair && plan && <StairEditor plan={plan} level={stair.level} st={st} />}
       {piece && plan && (
         <>
           <div className="seglabel" style={{ marginTop: 14 }}>Selected</div>
@@ -109,6 +124,29 @@ export function FurniturePanel() {
             ))}
             <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
           </div>
+          <div className="seglabel">Finish{piece.finish ? '' : ' (frame, legs, tops and doors)'}</div>
+          <div className="swatches">
+            <button className={'sw fin' + (!piece.finish ? ' active' : '')} style={{ background: piece.color }} title="Its colour" aria-label="No finish: its colour" onClick={() => edit({ finish: undefined })}>∅</button>
+            {(Object.keys(FINISHES) as Finish[]).map((k) => (
+              <button key={k} className={'sw fin fin-' + k + (piece.finish === k ? ' active' : '')} style={{ background: FINISHES[k].base }} title={FINISHES[k].label} aria-label={`${FINISHES[k].label} finish`} onClick={() => edit({ finish: k })} />
+            ))}
+          </div>
+          {piece.finish && <p className="note">{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</p>}
+          {piece.shape === 'plant' && (
+            <>
+              <div className="seglabel">Plant</div>
+              <select aria-label="Plant" value={piece.variant ?? 'bush'} onChange={(e) => edit({ variant: e.target.value as PlantKind })}>
+                {(Object.keys(PLANTS) as PlantKind[]).map((k) => <option key={k} value={k}>{PLANTS[k]}</option>)}
+              </select>
+              <div className="seglabel">Pot</div>
+              <div className="swatches">
+                {POTS.map(([name, c]) => (
+                  <button key={c} className={'sw' + (piece.pot === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} pot`} onClick={() => edit({ pot: c })} />
+                ))}
+                <label className="sw custom" title="Any colour"><input type="color" aria-label="Pot colour" value={piece.pot ?? '#b8664a'} onChange={(e) => edit({ pot: e.target.value })} /></label>
+              </div>
+            </>
+          )}
           <Turn piece={piece} planAngle={plan.angle} onTurn={(angle) => edit({ angle })} />
           <div className="btnrow">
             <button className="pill" onClick={() => {
@@ -121,7 +159,10 @@ export function FurniturePanel() {
               set({ selected: undefined });
             }}>Delete</button>
             <button className="pill" onClick={async () => {
-              await addToCatalog({ name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}) });
+              await addToCatalog({
+                name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}),
+                ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
+              });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>
           </div>
@@ -143,5 +184,38 @@ export function FurniturePanel() {
         </details>
       ) : null}
     </section>
+  );
+}
+
+/** The selected stairs: size, turn, shape and look. */
+function StairEditor({ plan, level, st }: { plan: Plan; level: number; st: Stair }) {
+  const change = usePlan((s) => s.change), set = useTool((s) => s.set);
+  const up = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch) as Plan);
+  const n = stepCount(st.rise);
+  const field = (label: string, k: 'width' | 'length' | 'rise', min: number) => (
+    <label className="num">
+      {label}
+      <input
+        type="text" inputMode="decimal" defaultValue={st[k].toFixed(2)} key={st.id + k + st[k]}
+        onBlur={(e) => {
+          const v = parseFloat(e.target.value.replace(',', '.'));
+          if (v > 0) up({ [k]: Math.max(min, v) });
+        }}
+      />
+    </label>
+  );
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 14 }}>Selected: stairs · {n} steps of {((st.rise / n) * 100).toFixed(0)} cm</div>
+      <div className="row">{field('Width', 'width', 0.4)}{field('Length', 'length', 0.5)}{field('Climbs', 'rise', 0.2)}</div>
+      <div className="btnrow">
+        <button className="pill" onClick={() => up({ angle: st.angle - Math.PI / 2 })}>⟲ 90°</button>
+        <button className="pill" onClick={() => up({ angle: st.angle + Math.PI / 2 })}>⟳ 90°</button>
+        <button className="pill" onClick={() => up(st.turn ? { turn: st.turn === 'left' ? 'right' : 'left' } : { angle: st.angle + Math.PI })}>Flip</button>
+        <button className="pill" onClick={() => { change(deleteStair(plan, level, st.id) as Plan); set({ stair: undefined }); }}>Delete</button>
+      </div>
+      <StairOptions plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
+      <p className="note">Drag the stairs to move them, in 3D or on the plan. R turns them; Delete removes them.</p>
+    </>
   );
 }

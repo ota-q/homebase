@@ -14,6 +14,14 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Wall-mounted pieces**: wall shelves and cabinets start off the floor. Tap a wall to hang one where you tapped. Any piece has a "Height off the floor" setting.
 - Pieces placed by tapping a wall now back onto it, facing the room.
 - With Floors or Furniture open, taps on the plan lay floors and place pieces there too.
+- **Stairs in the Furniture tab**: straight stairs, or stairs with a corner landing turning left or right. Tap to place them (in 3D or on the plan), then drag them, turn them 90°, flip them or delete them from the chip over them, like furniture. Their size, shape and look are in the Furniture panel while they're selected.
+- **Corner landings**: any stairs can turn 90° left or right at a square landing partway up. Choose how many steps come before the landing. Railings and walls follow both flights.
+- **Bar railings**: stairs (and railings on balconies and mezzanines) can have upright bars, with a slider for the gap between them, from 5 to 25 cm.
+- **Window panes across and down**: set any number of panes across and down (up to 12 each), for tall windows divided vertically.
+- **Paint one wall at a time**: in Floors → Walls & paint, choose whether a tap paints just that wall or the whole room. Each side of a wall is its room's own.
+- **Paint furniture by tapping it** in 3D with the Floors tab's paint.
+- **Finishes for furniture**: ebony, walnut, oak, maple, birch, glass, marble, steel and brass, for frames, legs, tops and doors. Cushions and upholstery keep their colour. Saved pieces keep their finish.
+- **More plants**: fiddle-leaf fig, monstera, snake plant, cactus, olive tree, palm, trailing pothos and succulent, as well as the leafy bush. Any plant can change kind, and its pot has its own colour.
 
 ### Changed
 - The rail is now **Upload, View, Floors, Furniture, Lighting, Settings**.
@@ -22,6 +30,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - The **Paint** tab is gone. Its settings moved to where they belong: wall, ceiling, trim, door and railing paint are under **Floors → Walls & paint**; furniture colours are in **Furniture**; a single door or window frame, or a flight of stairs, has its colour on the plan.
 - The furniture catalogue is a single scrolling list.
 - The bed's headboard is lower.
+- Sofas, armchairs and sectionals have rounded, separate seat and back cushions on short legs; mattresses and pillows are rounded too.
 - In 3D, press anywhere on a piece of furniture (in View or Furniture) to drag it. Before, View only grabbed it near the middle.
 
 ### Fixed

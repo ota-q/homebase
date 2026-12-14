@@ -1,19 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
-import { ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, type PaneStyle } from '../lib/openings';
+import { BAR_GAP, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts } from '../lib/openings';
 import {
   addHole, addItem, addLevel, addMezzanine, gridOrigin, makeMezzanine, moveRoom, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
   edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
   setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, type LoopRef,
 } from '../lib/planEdit';
 import { labelPoint, levelName } from '../lib/planSvg';
+import { stairLines } from '../lib/stairs';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
 import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
-import { footprint, placeFurniture, type Furniture } from '../lib/furniture';
+import { footprint, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
 import { angleFor, moveWithin, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
-import { StairOptions } from './StairOptions';
+import { BarGap, StairOptions } from './StairOptions';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
@@ -314,7 +315,13 @@ export function PlanEditor() {
       } else if (tool === 'select' && t3.tool === 'furniture' && t3.armed) {
         // Furniture tab: a tap places the chosen piece, square to the walls
         const type = usePresets.getState().catalog.find((c) => c.id === t3.armed);
-        if (type) {
+        const stairs = STAIR_ENTRIES.find((x) => x.id === t3.armed);
+        if (stairs) {
+          const r = addStair(plan, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], stairs.turn);
+          commit(r.plan);
+          t3.set({ armed: undefined });
+          setSel({ kind: 'stair', id: r.id });
+        } else if (type) {
           const f = placeFurniture(type, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], -plan.angle);
           commit({ ...plan, furniture: [...(plan.furniture ?? []), f] });
           t3.set({ selected: f.id, armed: undefined });
@@ -800,22 +807,16 @@ function ItemShape({ it, room, loop, at, sel }: { it: WallItem; room: PlanRoom; 
   );
 }
 
-/** Stairs: the footprint, its treads, and an arrow pointing up. */
+/** Stairs: the footprint (straight, or round a corner landing), its treads, and an arrow pointing up. */
 function StairShape({ st, at, sel }: { st: NonNullable<Floorplan['levels'][number]['stairs']>[number]; at: (p: Pt) => Pt; sel: boolean }) {
-  const cs = stairCorners(st).map((p) => at(p));
-  const steps = Math.max(3, Math.round(st.rise / 0.18)), treads: string[] = [];
-  for (let k = 1; k < steps; k++) {
-    const t = k / steps, q = [cs[0][0] + (cs[1][0] - cs[0][0]) * t, cs[0][1] + (cs[1][1] - cs[0][1]) * t], r = [cs[3][0] + (cs[2][0] - cs[3][0]) * t, cs[3][1] + (cs[2][1] - cs[3][1]) * t];
-    treads.push(`M${q[0]},${q[1]}L${r[0]},${r[1]}`);
-  }
-  const m0 = [(cs[0][0] + cs[3][0]) / 2, (cs[0][1] + cs[3][1]) / 2], m1 = [(cs[1][0] + cs[2][0]) / 2, (cs[1][1] + cs[2][1]) / 2];
-  const ang = Math.atan2(m1[1] - m0[1], m1[0] - m0[0]), hx = m0[0] + (m1[0] - m0[0]) * 0.88, hy = m0[1] + (m1[1] - m0[1]) * 0.88;
-  const head = [ang + 2.6, ang - 2.6].map((g) => `${hx + Math.cos(g) * 9},${hy + Math.sin(g) * 9}`);
+  const cs = stairCorners(st).map((p) => at(p)), { treads, path } = stairLines(st);
+  const ps = path.map((p) => at(p)), [hx, hy] = ps[ps.length - 1], [px, py] = ps[ps.length - 2];
+  const ang = Math.atan2(hy - py, hx - px), head = [ang + 2.6, ang - 2.6].map((g) => `${hx + Math.cos(g) * 9},${hy + Math.sin(g) * 9}`);
   return (
     <g className={`estair${sel ? ' sel' : ''}`} data-h={`s:${st.id}`}>
       <polygon points={cs.map((p) => p.join(',')).join(' ')} className="estairbox" />
-      <path d={treads.join('')} className="estep" />
-      <path d={`M${m0[0] + (m1[0] - m0[0]) * 0.1},${m0[1] + (m1[1] - m0[1]) * 0.1}L${hx},${hy}M${head[0]}L${hx},${hy}L${head[1]}`} className="earrow" />
+      <path d={treads.map(([p, q]) => { const [a, b] = [at(p), at(q)]; return `M${a[0]},${a[1]}L${b[0]},${b[1]}`; }).join('')} className="estep" />
+      <path d={`${ps.map((p, k) => `${k ? 'L' : 'M'}${p[0]},${p[1]}`).join('')}M${head[0]}L${hx},${hy}L${head[1]}`} className="earrow" fill="none" />
     </g>
   );
 }
@@ -848,20 +849,37 @@ function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallIt
     );
   }
   if (it.kind === 'window') {
+    const pc = paneCounts(it);
+    // custom: any number of panes across and down (tall windows split into rows, say)
+    const count = (key: 'cols' | 'rows', by: number) => up({ panes: 'custom', cols: pc.cols, rows: pc.rows, [key]: Math.max(1, Math.min(12, pc[key] + by)) });
     return (
-      <div className="seg seg5" role="group" aria-label="Panes" style={{ marginTop: 6 }}>
-        {(Object.keys(PANE_STYLES) as PaneStyle[]).map((p) => (
-          <button key={p} className={(it.panes ?? 'single') === p ? 'active' : ''} onClick={() => up({ panes: p })}>{PANE_STYLES[p]}</button>
-        ))}
-      </div>
+      <>
+        <div className="seg seg5" role="group" aria-label="Panes" style={{ marginTop: 6 }}>
+          {(Object.keys(PANE_STYLES) as (keyof typeof PANE_STYLES)[]).map((p) => (
+            <button key={p} className={(it.panes ?? 'single') === p ? 'active' : ''} onClick={() => up({ panes: p })}>{PANE_STYLES[p]}</button>
+          ))}
+        </div>
+        <div className="row panecount" style={{ marginTop: 6 }}>
+          <span>Panes across</span>
+          <button aria-label="Fewer panes across" onClick={() => count('cols', -1)} disabled={pc.cols <= 1}>−</button><b>{pc.cols}</b>
+          <button aria-label="More panes across" onClick={() => count('cols', 1)}>+</button>
+          <span>down</span>
+          <button aria-label="Fewer panes down" onClick={() => count('rows', -1)} disabled={pc.rows <= 1}>−</button><b>{pc.rows}</b>
+          <button aria-label="More panes down" onClick={() => count('rows', 1)}>+</button>
+        </div>
+      </>
     );
   }
   if (it.kind === 'railing') {
+    const gap = it.barGap ?? BAR_GAP;
     return (
-      <div className="seg seg2" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
-        <button className={it.rail !== 'bars' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
-        <button className={it.rail === 'bars' ? 'active' : ''} onClick={() => up({ rail: 'bars' })}>Bars</button>
-      </div>
+      <>
+        <div className="seg seg2" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
+          <button className={it.rail !== 'bars' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
+          <button className={it.rail === 'bars' ? 'active' : ''} onClick={() => up({ rail: 'bars' })}>Bars</button>
+        </div>
+        {it.rail === 'bars' && <BarGap gap={gap} onChange={(barGap) => up({ barGap })} />}
+      </>
     );
   }
   return null;
@@ -882,8 +900,9 @@ function PieceShape({ f, at, sel }: { f: Furniture; at: (p: Pt) => Pt; sel: bool
 /** What a tap does here when the Floors or Furniture tab is open. */
 function PlaceHint() {
   const tool = useTool((s) => s.tool), armed = useTool((s) => s.armed);
-  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name);
+  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name) ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
   if (tool === 'floors') return <div className="ehint">Tap a room to lay the chosen floor.</div>;
   if (tool === 'furniture' && name) return <div className="ehint">Tap where the {name.toLowerCase()} goes.</div>;
   return null;
 }
+

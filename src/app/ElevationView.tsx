@@ -54,7 +54,7 @@ export function ElevationView() {
             const cls = `el-${sh.kind}${sh.what ? ' el-' + sh.what.replace(/\s+/g, '') : ''}`;
             return sh.ellipse
               ? <ellipse key={i} cx={x + wd / 2} cy={y + ht / 2} rx={wd / 2} ry={ht / 2} fill={sh.fill} className={cls}><title>{sh.what}</title></ellipse>
-              : <rect key={i} x={x} y={y} width={Math.max(0.5, wd)} height={Math.max(0.5, ht)} fill={sh.fill} className={cls}>{sh.what && sh.kind === 'part' ? <title>{sh.what}</title> : null}</rect>;
+              : <rect key={i} x={x} y={y} width={Math.max(0.5, wd)} height={Math.max(0.5, ht)} rx={sh.round ? Math.min(wd / 2, ht / 2, sh.round * Math.abs(X(1) - X(0))) : undefined} fill={sh.fill} className={cls}>{sh.what && sh.kind === 'part' ? <title>{sh.what}</title> : null}</rect>;
           })}
           {/* floor levels and the overall width */}
           {heights.map((l, i) => (

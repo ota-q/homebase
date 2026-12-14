@@ -1,5 +1,6 @@
 import type { FloorFinish } from './floors';
 import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
+import { stairShape } from './stairs';
 import { ITEM_DEFAULTS, isDoorway, stackItems, type Stair, type WallItem, type WallItemKind } from './openings';
 
 /**
@@ -118,9 +119,33 @@ export function insertVertex(plan: Floorplan, r: LoopRef, i: number, p?: Pt): Fl
   const pts = [...l.pts.slice(0, i + 1), q, ...l.pts.slice(i + 1)];
   const heights = [...l.heights.slice(0, i + 1), l.heights[i], ...l.heights.slice(i + 1)];
   const split = len(sub(q, a));
-  const next = withLoop(plan, r, pts, heights);
+  const next = remapPaint(withLoop(plan, r, pts, heights), r, (e) => (e < i ? [e] : e > i ? [e + 1] : [i, i + 1]));
   return remapItems(next, r, (it) =>
     it.edge < i ? it : it.edge > i ? { ...it, edge: it.edge + 1 } : it.d < split ? it : { ...it, edge: i + 1, d: it.d - split });
+}
+
+/** Re-key one loop's single-wall paints after its corners change (edges mapped to undefined lose theirs). */
+function remapPaint(plan: Floorplan, r: LoopRef, f: (edge: number) => number[]): Floorplan {
+  const room = plan.levels[r.level]?.rooms[r.room];
+  if (!room?.wallPaint) return plan;
+  const out: Record<string, string> = {};
+  for (const [k, c] of Object.entries(room.wallPaint)) {
+    const [loop, edge] = k.split(':').map(Number);
+    if (loop !== r.loop) { out[k] = c; continue; }
+    for (const e of f(edge)) out[`${loop}:${e}`] ??= c;
+  }
+  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, i) => (i === r.room ? { ...x, wallPaint: out } : x)));
+}
+
+/** Paint one wall of a room (edge `edge` of loop `loop`, -1 the outline), or clear it with undefined. */
+export function paintWall(plan: Floorplan, level: number, room: number, loop: number, edge: number, color: string | undefined): Floorplan {
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, i) => {
+    if (i !== room) return x;
+    const wallPaint = { ...(x.wallPaint ?? {}) };
+    if (color) wallPaint[`${loop}:${edge}`] = color;
+    else delete wallPaint[`${loop}:${edge}`];
+    return { ...x, wallPaint };
+  }));
 }
 
 /** Rewrite the wall items of one loop (dropping those mapped to undefined). */
@@ -141,7 +166,7 @@ export function deleteVertex(plan: Floorplan, r: LoopRef, i: number): Floorplan 
   // items on the two joined walls move onto the new one, where they were
   const A = l.pts[before], B = l.pts[(i + 1) % n], u = sub(B, A), U = len(u) || 1;
   const merged = before > i ? before - 1 : before;
-  const next = withLoop(plan, r, pts, heights);
+  const next = remapPaint(withLoop(plan, r, pts, heights), r, (e) => (e === before || e === i ? [merged] : [e > i ? e - 1 : e]));
   return remapItems(next, r, (it) => {
     if (it.edge !== before && it.edge !== i) return { ...it, edge: it.edge > i ? it.edge - 1 : it.edge };
     const p = itemCentre(l.pts, it);
@@ -346,7 +371,7 @@ export function nearestWall(plan: Floorplan, level: number, p: Pt, maxDist = 0.4
 
 // ---- rooms and stairs
 
-export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: PlanRoom['kind']; floor?: FloorFinish; paint?: string }): Floorplan {
+export function setRoom(plan: Floorplan, level: number, room: number, patch: { name?: string; kind?: PlanRoom['kind']; floor?: FloorFinish; paint?: string; wallPaint?: PlanRoom['wallPaint'] }): Floorplan {
   return withRooms(plan, level, plan.levels[level].rooms.map((x, k) => (k === room ? { ...x, ...patch } : x)));
 }
 
@@ -355,12 +380,12 @@ function withStairs(plan: Floorplan, level: number, f: (s: Stair[]) => Stair[]):
 }
 
 /** Add a straight flight centred at `at`, climbing along the plan's main direction to the next floor. */
-export function addStair(plan: Floorplan, level: number, at: Pt): { plan: Floorplan; id: string } {
+export function addStair(plan: Floorplan, level: number, at: Pt, turn?: Stair['turn']): { plan: Floorplan; id: string } {
   const lvl = plan.levels[level];
   if (!lvl) return { plan, id: '' };
   const rise = (plan.levels[level + 1]?.y ?? lvl.y + 2.8) - lvl.y;
   const steps = Math.max(3, Math.round(rise / 0.18));
-  const st: Stair = { id: newItemId(), at, width: 0.9, length: Math.round((steps - 1) * 0.26 * 100) / 100, angle: plan.angle, rise };
+  const st: Stair = { id: newItemId(), at, width: 0.9, length: Math.round((steps - 1) * 0.26 * 100) / 100, angle: plan.angle, rise, ...(turn ? { turn } : {}) };
   return { plan: withStairs(plan, level, (s) => [...s, st]), id: st.id };
 }
 
@@ -372,10 +397,9 @@ export function deleteStair(plan: Floorplan, level: number, id: string): Floorpl
   return withStairs(plan, level, (s) => s.filter((x) => x.id !== id));
 }
 
-/** Corners of a stair's footprint (world), starting at the bottom left. */
+/** A stair's footprint outline (world): four corners for a straight flight, six round a corner landing. */
 export function stairCorners(st: Stair): Pt[] {
-  const ux = Math.cos(st.angle), uz = Math.sin(st.angle), l = st.length / 2, w = st.width / 2;
-  return [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => [st.at[0] + ux * a - uz * b, st.at[1] + uz * a + ux * b] as Pt);
+  return stairShape(st).outline;
 }
 
 /** The level a point (world height y) belongs to: the highest whose floor is at most a little above it. */

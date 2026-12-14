@@ -29,14 +29,34 @@ export interface WallItem {
   outward?: boolean;
   /** Windows: how the glass is divided. */
   panes?: PaneStyle;
+  /** Windows with custom panes: how many across and how many down. */
+  cols?: number;
+  rows?: number;
   /** Paint for this door or frame, instead of the home's. */
   color?: string;
   /** Railings: glass panels (default) or bars. */
   rail?: 'glass' | 'bars';
+  /** Railings with bars: space between bars, m. */
+  barGap?: number;
 }
 
-export type PaneStyle = 'single' | 'double' | 'triple' | 'grid' | 'transom';
-export const PANE_STYLES: Record<PaneStyle, string> = { single: 'One pane', double: 'Two', triple: 'Three', grid: 'Grid', transom: 'Transom' };
+export type PaneStyle = 'single' | 'double' | 'triple' | 'grid' | 'transom' | 'custom';
+export const PANE_STYLES: Record<Exclude<PaneStyle, 'custom'>, string> = { single: 'One pane', double: 'Two', triple: 'Three', grid: 'Grid', transom: 'Transom' };
+
+/** How many panes across and down a window has. */
+export function paneCounts(it: Pick<WallItem, 'panes' | 'cols' | 'rows' | 'width' | 'height'>): { cols: number; rows: number; transom?: boolean } {
+  switch (it.panes ?? 'single') {
+    case 'double': return { cols: 2, rows: 1 };
+    case 'triple': return { cols: 3, rows: 1 };
+    case 'grid': return { cols: Math.max(2, Math.round(it.width / 0.35)), rows: Math.max(2, Math.round(it.height / 0.35)) };
+    case 'transom': return { cols: 1, rows: 1, transom: true };
+    case 'custom': return { cols: Math.max(1, Math.min(12, Math.round(it.cols ?? 1))), rows: Math.max(1, Math.min(12, Math.round(it.rows ?? 1))) };
+    default: return { cols: 1, rows: 1 };
+  }
+}
+
+/** Bar spacing for railings, m (gap between bars, centre to centre). */
+export const BAR_GAP = 0.11;
 
 export interface Stair {
   id: string;
@@ -53,7 +73,13 @@ export interface Stair {
   style?: StairStyle;
   /** which side runs along a wall (looking up the stairs); found from the plan when unset */
   wall?: 'left' | 'right' | 'none';
-  railing?: 'none' | 'glass' | 'rail';
+  railing?: 'none' | 'glass' | 'rail' | 'bars';
+  /** Railing bars: space between them, m. */
+  barGap?: number;
+  /** A corner landing: the stairs turn 90° to the left or right (looking up) partway. */
+  turn?: 'left' | 'right';
+  /** Steps before the landing (corner stairs); half way when unset. */
+  landingAfter?: number;
   finish?: StairFinish;
   /** Paint for the treads, instead of the finish's own colour. */
   color?: string;

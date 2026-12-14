@@ -136,7 +136,7 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 
 **Clean** shows a model built only from the plan: walls cut round every door and window, glass, frames, door leaves, the barn door's rail, mirrors, railings, stairs, floor slabs between storeys, and ceilings. **Start blank** (Settings) draws a house from scratch with no scans at all.
 
-**Furniture**: pick a piece from the catalogue (sofas, beds, tables, chairs, storage, counters, a rug, a plant…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, turn, duplicate or delete; **Save to catalogue** keeps your own pieces.
+**Furniture**: pick a piece from the catalogue (stairs, sofas, beds, tables, chairs, storage, counters, a rug, plants…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, give it a finish (ebony, walnut, oak, maple, birch, glass, marble, steel or brass), turn, duplicate or delete; plants can change kind and pot colour. **Save to catalogue** keeps your own pieces. Stairs straight or with a corner landing are moved and turned the same way.
 
 **Presets** save the whole house (plan, tags, stairs, furniture, lamps, materials, time of day) on the device. Load one to start from it instead of from scratch, update it, or export it as a `.json` file to keep or move to another device, and import it again.
 
@@ -145,8 +145,8 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 The rail on the left picks a tab, and with it what a one-finger drag (or left-drag) does, so the view doesn't always move:
 - **Upload**: add scans (GLB/OBJ), and stitch them;
 - **View**: **Plan** (the floor plan from above: drag rooms, furniture, corners and walls; add rooms, columns, floors, doors, windows, mirrors, railings and stairs), **Elevation** (any side of the home from outside, or a room's wall from inside with its furniture), or **3D** (drag to orbit; Scans / Clean / Both, the cutaway height, solid or see-through walls and the grid). Drag a piece of furniture to move it;
-- **Floors**: concrete, wood, carpet, tile (square, long, hexagon or penny round) or vinyl, at any angle, room by room. Under **Walls & paint**: paint walls room by room, ceilings, trim, frames, doors, railings and stairs;
-- **Furniture**: place, drag, turn (all the way round, with snapping), colour and size pieces, hang wall-mounted ones, or add one from a product link;
+- **Floors**: concrete, wood, carpet, tile (square, long, hexagon or penny round) or vinyl, at any angle, room by room. Under **Walls & paint**: paint walls one at a time or room by room, furniture, ceilings, trim, frames, doors, railings and stairs;
+- **Furniture**: place, drag, turn (all the way round, with snapping), colour, finish and size pieces, hang wall-mounted ones, add stairs, or add one from a product link;
 - **Lighting**: lamps of many kinds (table, floor, hanging, paper lantern, light strip, LED puck, wall sconce, pot light) in white or colour, the time of day, and the sun for your home's location;
 - **Settings**: house or condo, make the floor plan from the scans or start blank, download SVGs, sizes new doors and windows start at, and saved houses (presets).
 

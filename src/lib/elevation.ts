@@ -1,5 +1,6 @@
 import { rot, type Floorplan, type Pt, type Side } from './floorplan';
 import { furnitureParts, type Furniture } from './furniture';
+import { FINISHES } from './finishes';
 import { stackItems, type WallItem } from './openings';
 import { inRoom } from './planEdit';
 
@@ -15,6 +16,8 @@ export interface ElevShape {
   /** what it is (wall item kind, furniture name) */
   what?: string;
   ellipse?: boolean;
+  /** rounded corners, m */
+  round?: number;
 }
 
 export interface Elevation { shapes: ElevShape[]; x0: number; x1: number; y0: number; y1: number; empty: boolean }
@@ -67,7 +70,7 @@ export function elevation(plan: Floorplan & { furniture?: Furniture[] }, side: S
         if (on[0] * n[0] + on[1] * n[1] < 0.5) return;
         const xa = across(a), xb = across(b), y0 = lvl.y;
         if (Math.abs(xb - xa) < 0.01) return;
-        const wall: ElevShape = { kind: 'wall', pts: [[xa, y0], [xb, y0], [xb, y0 + h], [xa, y0 + h]], fill: rm.paint ?? style.wall ?? '#e9e9ea', what: h < 1.3 ? 'low wall' : 'wall' };
+        const wall: ElevShape = { kind: 'wall', pts: [[xa, y0], [xb, y0], [xb, y0 + h], [xa, y0 + h]], fill: rm.wallPaint?.[`-1:${i}`] ?? rm.paint ?? style.wall ?? '#e9e9ea', what: h < 1.3 ? 'low wall' : 'wall' };
         const shapes = [wall];
         for (const it of items.filter((x) => x.loop < 0 && x.edge === i)) {
           const p0: Pt = [a[0] + u[0] * (it.d - it.width / 2), a[1] + u[1] * (it.d - it.width / 2)], p1: Pt = [a[0] + u[0] * (it.d + it.width / 2), a[1] + u[1] * (it.d + it.width / 2)];
@@ -103,15 +106,32 @@ export function elevation(plan: Floorplan & { furniture?: Furniture[] }, side: S
 function pieceShapes(f: Furniture, y: number, across: (p: Pt) => number, depth: (p: Pt) => number): ElevShape[] {
   const c = Math.cos(f.angle), s = Math.sin(f.angle), lift = y + (f.lift ?? 0);
   const world = (x: number, z: number): Pt => [f.at[0] + c * x + s * z, f.at[1] - s * x + c * z];
-  return furnitureParts(f)
-    .map((p) => {
+  const parts = furnitureParts(f), hard = parts.some((p) => !p.soft && !p.pot), takes = parts.map((p) => !p.pot && (hard ? !p.soft : true));
+  return parts
+    .map((p, i) => {
       // half sizes in the piece's frame; a cylinder turned about x lies on its side
-      const [hx, hy, hz] = p.kind === 'box' ? [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2] : p.kind === 'ball' ? p.s : p.rx ? [p.s[0], p.s[0], p.s[1] / 2] : [p.s[0], p.s[1] / 2, p.s[0]];
+      let [hx, hy, hz] = p.kind === 'box' ? [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2] : p.kind === 'ball' ? p.s : p.rx ? [p.s[0], p.s[0], p.s[1] / 2] : [p.s[0], p.s[1] / 2, p.s[0]];
+      // a turned part (a leaf): the extent of its turned box
+      if (p.rot) [hx, hy, hz] = turnedExtent(p.rot, p.kind === 'cyl' ? [p.s[0], p.s[1] / 2, p.s[0]] : [hx, hy, hz]);
       const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => world(p.c[0] + x, p.c[2] + z));
       const ax = corners.map(across), xa = Math.min(...ax), xb = Math.max(...ax), ya = lift + p.c[1] - hy, yb = lift + p.c[1] + hy;
-      const sh: ElevShape = { kind: 'part', what: f.name, fill: tint(f.color, p.tone), pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball' };
+      const fin = f.finish && takes[i] ? FINISHES[f.finish] : undefined;
+      const fill = p.pot && f.pot ? tint(f.pot, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      const sh: ElevShape = { kind: 'part', what: f.name, fill, pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball', ...(p.round ? { round: p.round } : {}) };
       return { d: depth(world(p.c[0], p.c[2])), sh };
     })
     .sort((p, q) => q.d - p.d)
     .map((x) => x.sh);
+}
+
+/** Half sizes, along x, y and z, of a box with half sizes `h` turned by three's Euler angles (x, y, z order). */
+function turnedExtent([a, b, c]: [number, number, number], h: [number, number, number]): [number, number, number] {
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+  // R = Rx(a) · Ry(b) · Rz(c)
+  const R = [
+    [cb * cc, -cb * sc, sb],
+    [ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb],
+    [sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb],
+  ];
+  return R.map((row) => Math.abs(row[0]) * h[0] + Math.abs(row[1]) * h[1] + Math.abs(row[2]) * h[2]) as [number, number, number];
 }

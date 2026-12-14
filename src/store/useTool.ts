@@ -20,12 +20,18 @@ interface ToolState {
   armed?: string;
   /** Furniture: the piece selected in the scene. */
   selected?: string;
+  /** Stairs selected in the scene (they're moved and turned like furniture). */
+  stair?: { level: number; id: string };
+  /** Stairs being dragged: where they are now, before letting go. */
+  stairDraft?: { level: number; id: string; at: [number, number] };
   /** Floors: the finish a tap puts down. */
   floor: FloorFinish;
   /** Floors tab: the paint a tap on a wall puts on. */
   paint: string;
+  /** Floors tab: a tap on a wall paints just that wall, or all the room's walls. */
+  paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'panel' | 'floor' | 'paint'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope'>>) => void;
 }
 
 export const useTool = create<ToolState>()(
@@ -35,12 +41,13 @@ export const useTool = create<ToolState>()(
       panel: true,
       floor: DEFAULT_FLOOR,
       paint: '#d9d2c5',
+      paintScope: 'wall',
       pick: (t) => set(get().tool === t ? { panel: !get().panel } : { tool: t, panel: true, armed: undefined }),
       set: (patch) => set(patch),
     }),
     {
       name: 'rp-tool', version: 2,
-      partialize: (s) => ({ tool: s.tool, panel: s.panel, floor: s.floor, paint: s.paint }),
+      partialize: (s) => ({ tool: s.tool, panel: s.panel, floor: s.floor, paint: s.paint, paintScope: s.paintScope }),
       // tabs from before (Move, Label, Paint, Plan, Presets) open View
       migrate: (old) => {
         const o = (old ?? {}) as Partial<ToolState>;

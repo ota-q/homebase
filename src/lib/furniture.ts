@@ -1,4 +1,5 @@
 import type { Pt } from './floorplan';
+import type { Finish } from './finishes';
 
 /**
  * Furniture: simple, recognisable pieces placed on a floor level. Sizes are metres:
@@ -36,7 +37,18 @@ export interface Furniture {
   url?: string;
   /** Height of its underside off the floor, m (wall-mounted pieces). */
   lift?: number;
+  /** What its hard parts are made of (wood, glass, stone or metal); unset, they take its colour. */
+  finish?: Finish;
+  /** Plants: which plant, and the pot's colour. */
+  variant?: PlantKind;
+  pot?: string;
 }
+
+export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent';
+export const PLANTS: Record<PlantKind, string> = {
+  bush: 'Leafy bush', fiddle: 'Fiddle-leaf fig', monstera: 'Monstera', snake: 'Snake plant', cactus: 'Cactus',
+  olive: 'Olive tree', palm: 'Palm', trailing: 'Trailing pothos', succulent: 'Succulent',
+};
 
 /** A catalogue entry: what a new piece starts as. Built in, or saved by the user. */
 export interface FurnitureType {
@@ -50,6 +62,9 @@ export interface FurnitureType {
   url?: string;
   image?: string;
   lift?: number;
+  finish?: Finish;
+  variant?: PlantKind;
+  pot?: string;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -71,6 +86,14 @@ export const CATALOG: FurnitureType[] = [
   { id: 'island', name: 'Kitchen island', shape: 'counter', size: [1.8, 0.92, 0.9], color: '#e4e1da' },
   { id: 'rug', name: 'Rug', shape: 'rug', size: [2.4, 0.01, 1.7], color: '#b8ab96' },
   { id: 'plant', name: 'Plant', shape: 'plant', size: [0.5, 1.2, 0.5], color: '#56724f' },
+  { id: 'fiddle', name: 'Fiddle-leaf fig', shape: 'plant', variant: 'fiddle', size: [0.6, 1.7, 0.6], color: '#4c6b3c', pot: '#efede8' },
+  { id: 'monstera', name: 'Monstera', shape: 'plant', variant: 'monstera', size: [0.9, 1.0, 0.9], color: '#3f6b45', pot: '#34363a' },
+  { id: 'snake', name: 'Snake plant', shape: 'plant', variant: 'snake', size: [0.35, 0.9, 0.35], color: '#5d7a48', pot: '#b9b3a7' },
+  { id: 'cactus', name: 'Cactus', shape: 'plant', variant: 'cactus', size: [0.4, 1.2, 0.4], color: '#6c8a55', pot: '#b8664a' },
+  { id: 'olive', name: 'Olive tree', shape: 'plant', variant: 'olive', size: [0.8, 1.8, 0.8], color: '#7f8f6a', pot: '#b9b3a7' },
+  { id: 'palm', name: 'Palm', shape: 'plant', variant: 'palm', size: [1.1, 2.0, 1.1], color: '#4f7a46', pot: '#b69a6c' },
+  { id: 'pothos', name: 'Trailing pothos', shape: 'plant', variant: 'trailing', size: [0.5, 0.55, 0.5], color: '#5c8a4a', pot: '#efede8' },
+  { id: 'succulent', name: 'Succulent', shape: 'plant', variant: 'succulent', size: [0.18, 0.16, 0.18], color: '#8aa58a', pot: '#b8664a' },
   { id: 'standdesk', name: 'Standing desk', shape: 'standdesk', size: [1.4, 0.75, 0.7], color: '#c9b79c' },
   { id: 'console', name: 'Low console', shape: 'console', size: [1.6, 0.5, 0.4], color: '#8a6a4f' },
   { id: 'record', name: 'Record player & vinyl', shape: 'record', size: [0.6, 0.62, 0.42], color: '#a07f5f' },
@@ -86,14 +109,25 @@ export const CATALOG: FurnitureType[] = [
   { id: 'vanity', name: 'Bathroom sink', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb' },
   { id: 'bathtub', name: 'Bathtub', shape: 'bathtub', size: [1.7, 0.58, 0.75], color: '#f4f4f2' },
   { id: 'box', name: 'Box', shape: 'box', size: [0.6, 0.6, 0.6], color: '#a0a4ab' },
-].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], builtIn: true }));
+].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: PlantKind }).variant, builtIn: true }));
+
+/** Catalogue entries that put stairs in rather than furniture. */
+export const STAIR_ENTRIES: { id: string; name: string; turn?: 'left' | 'right' }[] = [
+  { id: 'stairs:straight', name: 'Stairs' },
+  { id: 'stairs:right', name: 'Stairs, corner landing (turn right)', turn: 'right' },
+  { id: 'stairs:left', name: 'Stairs, corner landing (turn left)', turn: 'left' },
+];
 
 let seq = 0;
 export const newFurnitureId = () => `f${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle = 0): Furniture {
   const lift = type.lift ?? (MOUNTED.includes(type.shape) ? 1.4 : undefined);
-  return { id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color, ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}) };
+  return {
+    id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
+    ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.pot ? { pot: type.pot } : {}),
+  };
 }
 
 /** Footprint corners (world x/z), for drawing on the plan and hit testing. */
@@ -110,37 +144,63 @@ export function hitsFurniture(f: Furniture, p: Pt): boolean {
 }
 
 /** A part of a piece, in its own frame (front faces +z, floor at y = 0): a box or a cylinder. */
-export interface Part { kind: 'box' | 'cyl' | 'ball'; c: [number, number, number]; s: [number, number, number]; tone: number; /** turn about x (a cylinder facing front) */ rx?: number }
+export interface Part {
+  kind: 'box' | 'cyl' | 'ball';
+  c: [number, number, number];
+  s: [number, number, number];
+  tone: number;
+  /** turn about x (a cylinder facing front) */
+  rx?: number;
+  /** turned about x, y and z (leaves, fronds) */
+  rot?: [number, number, number];
+  /** a box with its edges rounded off this much (cushions, mattresses) */
+  round?: number;
+  /** upholstery or leaves: keeps the piece's colour whatever its finish */
+  soft?: boolean;
+  /** a plant's pot: takes the pot colour */
+  pot?: boolean;
+}
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'>): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: PlantKind }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
+  /** a soft, rounded box */
+  const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true });
   const legs = (top: number, inset = 0.05, t = 0.05, tone = 0.7) =>
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => box(sx * (w / 2 - inset - t / 2), top / 2, sz * (d / 2 - inset - t / 2), t, top, t, tone));
   switch (f.shape) {
     case 'sofa':
     case 'armchair': {
-      const arm = Math.min(0.2, w * 0.15), seat = h * 0.5, back = Math.min(0.25, d * 0.28);
-      return [
-        box(0, seat / 2, 0, w, seat, d, 0.9),
-        box(0, h / 2 + seat / 4, -d / 2 + back / 2, w, h - seat / 2, back),
-        box(-w / 2 + arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
-        box(w / 2 - arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
-        box(0, seat + 0.06, back / 2, w - 2 * arm - 0.02, 0.12, d - back - 0.04, 1.1),
+      const arm = Math.min(0.2, w * 0.15), seat = h * 0.5, back = Math.min(0.25, d * 0.28), leg = 0.08;
+      const n = f.shape === 'armchair' ? 1 : w > 1.9 ? 3 : 2, cw = (w - 2 * arm - 0.02) / n;
+      const parts: Part[] = [
+        ...legs(leg, 0.06, 0.04, 0.5),
+        pad(0, leg + (seat - leg) / 2, 0, w, seat - leg, d, 0.9, 0.04),
+        pad(0, h / 2 + seat / 4, -d / 2 + back / 2, w, h - seat / 2, back, 1, 0.08),
+        pad(-w / 2 + arm / 2, (h * 0.7 + leg) / 2, 0, arm, h * 0.7 - leg, d, 1, 0.07),
+        pad(w / 2 - arm / 2, (h * 0.7 + leg) / 2, 0, arm, h * 0.7 - leg, d, 1, 0.07),
       ];
+      for (let k = 0; k < n; k++) {
+        const x = -w / 2 + arm + 0.01 + cw * (k + 0.5);
+        parts.push(pad(x, seat + 0.065, back / 2, cw - 0.015, 0.13, d - back - 0.04, 1.1, 0.06));
+        parts.push(pad(x, seat + 0.13 + (h - seat - 0.13) / 2, -d / 2 + back + 0.07, cw - 0.03, h - seat - 0.15, 0.14, 1.12, 0.07));
+      }
+      return parts;
     }
     case 'sectional': {
       // a sofa across the back with a chaise running forward on the right
-      const arm = Math.min(0.2, w * 0.08), seat = h * 0.5, back = Math.min(0.25, d * 0.18), mainD = Math.min(1.0, d * 0.6), chaise = Math.min(0.95, w * 0.35);
+      const arm = Math.min(0.2, w * 0.08), seat = h * 0.5, back = Math.min(0.25, d * 0.18), mainD = Math.min(1.0, d * 0.6), chaise = Math.min(0.95, w * 0.35), leg = 0.08;
       const mz = -d / 2 + mainD / 2;
       return [
-        box(-chaise / 2, seat / 2, mz, w - chaise, seat, mainD, 0.9),
-        box(w / 2 - chaise / 2, seat / 2, 0, chaise, seat, d, 0.9),
-        box(0, h / 2 + seat / 4, -d / 2 + back / 2, w, h - seat / 2, back),
-        box(-w / 2 + arm / 2, (h * 0.7) / 2, mz, arm, h * 0.7, mainD),
-        box(w / 2 - arm / 2, (h * 0.7) / 2, 0, arm, h * 0.7, d),
-        box(-chaise / 2, seat + 0.06, mz + back / 2, w - chaise - arm - 0.02, 0.12, mainD - back - 0.04, 1.1),
-        box(w / 2 - chaise / 2 - arm / 2, seat + 0.06, back / 2, chaise - arm - 0.02, 0.12, d - back - 0.04, 1.1),
+        box(-w / 2 + 0.1, leg / 2, -d / 2 + 0.1, 0.04, leg, 0.04, 0.5), box(w / 2 - 0.1, leg / 2, -d / 2 + 0.1, 0.04, leg, 0.04, 0.5),
+        box(-w / 2 + 0.1, leg / 2, mz + mainD / 2 - 0.1, 0.04, leg, 0.04, 0.5), box(w / 2 - 0.1, leg / 2, d / 2 - 0.1, 0.04, leg, 0.04, 0.5),
+        pad(-chaise / 2, leg + (seat - leg) / 2, mz, w - chaise, seat - leg, mainD, 0.9, 0.04),
+        pad(w / 2 - chaise / 2, leg + (seat - leg) / 2, 0, chaise, seat - leg, d, 0.9, 0.04),
+        pad(0, h / 2 + seat / 4, -d / 2 + back / 2, w, h - seat / 2, back, 1, 0.08),
+        pad(-w / 2 + arm / 2, (h * 0.7 + leg) / 2, mz, arm, h * 0.7 - leg, mainD, 1, 0.07),
+        pad(w / 2 - arm / 2, (h * 0.7 + leg) / 2, 0, arm, h * 0.7 - leg, d, 1, 0.07),
+        pad(-chaise / 2, seat + 0.065, mz + back / 2, w - chaise - arm - 0.02, 0.13, mainD - back - 0.04, 1.1, 0.06),
+        pad(w / 2 - chaise / 2 - arm / 2, seat + 0.065, back / 2, chaise - arm - 0.02, 0.13, d - back - 0.04, 1.1, 0.06),
       ];
     }
     case 'stool':
@@ -159,11 +219,11 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'>): Part[] {
       const base = h * 0.55;
       return [
         box(0, base / 2, 0, w, base, d, 0.8),
-        box(0, base + (h - base) / 2, 0.02, w - 0.04, h - base, d - 0.08, 1.15),
+        pad(0, base + (h - base) / 2, 0.02, w - 0.04, h - base, d - 0.08, 1.15, 0.07),
         // headboard: about 40 cm above the mattress
         box(0, (h + 0.4) / 2, -d / 2 + 0.03, w + 0.04, h + 0.4, 0.06, 0.7),
-        box(-w / 4 + 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.12, 0.35, 1.25),
-        box(w / 4 - 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.12, 0.35, 1.25),
+        pad(-w / 4 + 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.13, 0.36, 1.25, 0.06),
+        pad(w / 4 - 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.13, 0.36, 1.25, 0.06),
       ];
     }
     case 'table':
@@ -184,13 +244,8 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'>): Part[] {
       return [box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), box(0, h - 0.02, 0, w, 0.04, d, 1.15)];
     case 'rug':
       return [box(0, Math.max(0.005, h / 2), 0, w, Math.max(0.01, h), d)];
-    case 'plant': {
-      const pot = Math.min(0.35, h * 0.3);
-      return [
-        { kind: 'cyl', c: [0, pot / 2, 0], s: [w * 0.35, pot, w * 0.35], tone: 0.55 },
-        { kind: 'ball', c: [0, pot + (h - pot) / 2, 0], s: [w / 2, (h - pot) / 2, d / 2], tone: 1 },
-      ];
-    }
+    case 'plant':
+      return plantParts(f.variant ?? 'bush', w, h, d);
     case 'toilet': {
       const r = Math.min(w, d) / 2, seat = Math.min(0.42, h * 0.55), bz = d / 2 - r;
       return [
@@ -324,4 +379,98 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'>): Part[] {
     default:
       return [box(0, h / 2, 0, w, h, d)];
   }
+}
+
+/** A plant in its pot: the pot first (tagged, for its own colour), then the plant. */
+function plantParts(kind: PlantKind, w: number, h: number, d: number): Part[] {
+  const leaf = (c: [number, number, number], s: [number, number, number], tone = 1, rot?: [number, number, number]): Part => ({ kind: 'ball', c, s, tone, soft: true, ...(rot ? { rot } : {}) });
+  const stem = (x: number, y0: number, y1: number, z: number, r: number, tone = 0.45): Part => ({ kind: 'cyl', c: [x, (y0 + y1) / 2, z], s: [r, y1 - y0, r], tone, soft: true });
+  const r = Math.min(w, d) / 2;
+  const potH = kind === 'succulent' ? h * 0.45 : kind === 'trailing' ? h * 0.45 : Math.min(0.38, h * (kind === 'palm' || kind === 'olive' || kind === 'fiddle' ? 0.2 : 0.3));
+  const potR = kind === 'succulent' ? r * 0.85 : kind === 'snake' || kind === 'cactus' ? r * 0.8 : kind === 'trailing' ? r * 0.7 : r * 0.55;
+  const pot: Part = { kind: 'cyl', c: [0, potH / 2, 0], s: [potR, potH, potR], tone: 1, pot: true };
+  const soil: Part = { kind: 'cyl', c: [0, potH - 0.01, 0], s: [potR * 0.92, 0.02, potR * 0.92], tone: 0.35, pot: true };
+  const out: Part[] = [pot, soil], top = potH, around = (k: number, n: number, a0 = 0) => a0 + (k / n) * Math.PI * 2;
+  switch (kind) {
+    case 'bush':
+      out.push(leaf([0, top + (h - top) / 2, 0], [w / 2, (h - top) / 2, d / 2]));
+      break;
+    case 'fiddle': {
+      // a bare trunk, then broad leaves up the top half
+      out.push(stem(0, top, h * 0.92, 0, 0.018));
+      const n = 11;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n, k * 0.9), y = top + (h - top) * (0.4 + 0.58 * (k / (n - 1))), o = r * (0.55 - 0.25 * (k / n));
+        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [0.15, 0.025, 0.11], k % 2 ? 0.9 : 1.08, [0, -a, 0.4]));
+      }
+      break;
+    }
+    case 'monstera': {
+      const n = 9;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n, 0.3), lean = 0.5 + 0.35 * (k % 3) / 2, y = top + (h - top) * (0.45 + 0.4 * ((k * 7) % n) / n), o = r * 0.55;
+        out.push(stem(Math.cos(a) * o * 0.5, top, y, Math.sin(a) * o * 0.5, 0.01, 0.6));
+        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [r * 0.42, 0.02, r * 0.32], k % 2 ? 0.92 : 1.05, [0, -a, -lean * 0.6]));
+      }
+      break;
+    }
+    case 'snake': {
+      const n = 7;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n, 0.4), o = potR * 0.45, lh = (h - top) * (0.6 + 0.4 * ((k * 3) % n) / n);
+        out.push({ kind: 'ball', c: [Math.cos(a) * o, top + lh / 2, Math.sin(a) * o], s: [0.035, lh / 2, 0.012], tone: k % 2 ? 0.85 : 1.1, soft: true, rot: [Math.sin(a) * 0.12, -a, Math.cos(a) * 0.12] });
+      }
+      break;
+    }
+    case 'cactus': {
+      const cr = Math.min(r * 0.4, 0.09), ch = h - top;
+      out.push({ kind: 'cyl', c: [0, top + ch / 2, 0], s: [cr, ch, cr], tone: 1, soft: true }, leaf([0, h - 0.005, 0], [cr, cr * 0.6, cr], 1));
+      // two arms, out then up
+      for (const [side, y, len] of [[1, 0.45, 0.3], [-1, 0.6, 0.22]] as const) {
+        const ay = top + ch * y, ax = side * (cr + 0.06);
+        out.push({ kind: 'cyl', c: [side * (cr + 0.03), ay, 0], s: [cr * 0.6, 0.12, cr * 0.6], tone: 0.95, soft: true, rot: [0, 0, Math.PI / 2] });
+        out.push({ kind: 'cyl', c: [ax + side * 0.03, ay + (ch * len) / 2, 0], s: [cr * 0.6, ch * len, cr * 0.6], tone: 0.95, soft: true });
+        out.push(leaf([ax + side * 0.03, ay + ch * len, 0], [cr * 0.6, cr * 0.4, cr * 0.6], 0.95));
+      }
+      break;
+    }
+    case 'olive': {
+      out.push(stem(0, top, h * 0.6, 0, 0.025, 0.4));
+      const n = 7;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n), o = r * 0.45 * (k ? 1 : 0), y = h * 0.74 + (k % 2 ? 0.08 : -0.02) * (h / 1.8);
+        out.push(leaf([Math.cos(a) * o, k ? y : h * 0.82, Math.sin(a) * o], [r * 0.38, (h - top) * 0.14, r * 0.38], k % 2 ? 0.9 : 1.05));
+      }
+      break;
+    }
+    case 'palm': {
+      out.push(stem(0, top, h * 0.45, 0, 0.03, 0.5));
+      const n = 9;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n, 0.2), up = k % 2 ? 0.55 : 0.85, len = r * 0.55, y = h * 0.45 + (h - h * 0.45) * (k % 2 ? 0.55 : 0.75);
+        out.push(stem(Math.cos(a) * len * 0.3, h * 0.45, y - 0.05, Math.sin(a) * len * 0.3, 0.008, 0.6));
+        out.push(leaf([Math.cos(a) * len, y, Math.sin(a) * len], [len, 0.015, 0.09], k % 2 ? 0.9 : 1.05, [0, -a, -(Math.PI / 2 - up) * 0.6]));
+      }
+      break;
+    }
+    case 'trailing': {
+      out.push(leaf([0, top + 0.06, 0], [potR * 1.15, 0.09, potR * 1.15]));
+      const n = 6;
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n, 0.5), o = potR * 1.05, drop = top * (0.6 + 0.6 * ((k * 5) % n) / n);
+        out.push({ kind: 'ball', c: [Math.cos(a) * o, top + 0.04 - drop / 2, Math.sin(a) * o], s: [0.04, drop / 2, 0.04], tone: k % 2 ? 0.9 : 1.1, soft: true });
+      }
+      break;
+    }
+    case 'succulent': {
+      const n = 8;
+      out.push(leaf([0, top + (h - top) * 0.5, 0], [potR * 0.35, (h - top) * 0.5, potR * 0.35], 1.15));
+      for (let k = 0; k < n; k++) {
+        const a = around(k, n), o = potR * 0.55;
+        out.push(leaf([Math.cos(a) * o, top + (h - top) * 0.3, Math.sin(a) * o], [potR * 0.4, (h - top) * 0.25, potR * 0.18], k % 2 ? 0.9 : 1.05, [0, -a, 0.5]));
+      }
+      break;
+    }
+  }
+  return out;
 }

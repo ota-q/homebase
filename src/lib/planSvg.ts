@@ -1,5 +1,6 @@
 import { signedArea, type Floorplan, type Pt } from './floorplan';
 import { itemCentre, stairCorners } from './planEdit';
+import { stairLines } from './stairs';
 
 const WALL = 10; // drawn wall thickness, cm
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -120,13 +121,10 @@ export function planSvg(plan: Floorplan, levelIndex = 0, opts: { title?: string 
   });
 
   for (const st of level.stairs ?? []) {
-    const cs = stairCorners(st), steps = Math.max(3, Math.round(st.rise / 0.18));
+    const cs = stairCorners(st), { treads, path } = stairLines(st);
     out.push(`<polygon points="${cs.map((p) => `${cm(p[0])},${cm(p[1])}`).join(' ')}" fill="#fff" stroke="#3a3530" stroke-width="2"/>`);
-    const L = (t: number, i: number, j: number) => `${cm(cs[i][0] + (cs[j][0] - cs[i][0]) * t)},${cm(cs[i][1] + (cs[j][1] - cs[i][1]) * t)}`;
-    for (let k = 1; k < steps; k++) out.push(`<path d="M${L(k / steps, 0, 1)}L${L(k / steps, 3, 2)}" stroke="#a59d93" stroke-width="1"/>`);
-    const m = (t: number): Pt => [(cs[0][0] + cs[3][0]) / 2 + ((cs[1][0] + cs[2][0]) / 2 - (cs[0][0] + cs[3][0]) / 2) * t, (cs[0][1] + cs[3][1]) / 2 + ((cs[1][1] + cs[2][1]) / 2 - (cs[0][1] + cs[3][1]) / 2) * t];
-    const [a, b] = [m(0.1), m(0.9)];
-    out.push(`<path d="M${cm(a[0])},${cm(a[1])}L${cm(b[0])},${cm(b[1])}" stroke="#222" stroke-width="1.5" marker-end="url(#up)"/>`);
+    for (const [p, q] of treads) out.push(`<path d="M${cm(p[0])},${cm(p[1])}L${cm(q[0])},${cm(q[1])}" stroke="#a59d93" stroke-width="1"/>`);
+    out.push(`<path d="${path.map((p, k) => `${k ? 'L' : 'M'}${cm(p[0])},${cm(p[1])}`).join('')}" stroke="#222" stroke-width="1.5" fill="none" marker-end="url(#up)"/>`);
   }
   if (level.stairs?.length) out.splice(2, 0, '<defs><marker id="up" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10" fill="none" stroke="#222"/></marker></defs>');
 

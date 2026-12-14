@@ -46,6 +46,8 @@ export interface PlanRoom {
   floor?: FloorFinish;
   /** Wall paint for this room, instead of the home's. */
   paint?: string;
+  /** Paint for single walls, instead of the room's: keyed "loop:edge" (loop -1 is the outline, 0.. the holes). */
+  wallPaint?: Record<string, string>;
 }
 
 /** Colours for the whole home (Paint & style); anything unset keeps the default look. */

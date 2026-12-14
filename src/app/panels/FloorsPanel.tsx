@@ -122,7 +122,7 @@ export function FloorsPanel() {
 /** Walls, ceilings, trim, doors and railings: tap to paint in 3D, or set them here. */
 function WallPaint() {
   const plan = usePlan((s) => s.plan)!, change = usePlan((s) => s.change);
-  const paint = useTool((s) => s.paint), setTool = useTool((s) => s.set);
+  const paint = useTool((s) => s.paint), scope = useTool((s) => s.paintScope), setTool = useTool((s) => s.set);
   const style = plan.style ?? {};
   const setStyle = (patch: Partial<HomeStyle>) => {
     const next = { ...style, ...patch };
@@ -133,7 +133,12 @@ function WallPaint() {
     <section>
       <details className="fold">
         <summary><h2>Walls & paint</h2></summary>
-        <p className="note">Pick a paint, then tap a wall in 3D (paints that room), the ceiling, trim, a door or frame, or the stairs.</p>
+        <p className="note">Pick a paint, then tap in 3D: a wall, the ceiling, trim, a door or frame, the stairs, or a piece of furniture.</p>
+        <div className="seglabel">A tap on a wall paints</div>
+        <div className="seg" role="group" aria-label="A tap on a wall paints">
+          <button className={scope === 'wall' ? 'active' : ''} aria-pressed={scope === 'wall'} onClick={() => setTool({ paintScope: 'wall' })}>This wall</button>
+          <button className={scope === 'room' ? 'active' : ''} aria-pressed={scope === 'room'} onClick={() => setTool({ paintScope: 'room' })}>Whole room</button>
+        </div>
         <div className="swatches">
           {PAINTS.map(([name, c]) => (
             <button key={c} className={'sw' + (paint === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => setTool({ paint: c })} />
@@ -158,8 +163,8 @@ function WallPaint() {
             <li key={`${li}:${ri}`}>
               <span>{r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${ri + 1}`)}{plan.levels.length > 1 && <small className="mute"> · {levelName(plan, li).split(' (')[0]}</small>}</span>
               <span className="dot" style={{ background: r.paint ?? style.wall ?? '#e9e9ea' }} />
-              <button className="pill mini" disabled={r.paint === paint} onClick={() => change(setRoom(plan, li, ri, { paint }))}>Paint walls</button>
-              {r.paint && <button className="link" onClick={() => change(setRoom(plan, li, ri, { paint: undefined }))}>Reset</button>}
+              <button className="pill mini" disabled={r.paint === paint && !r.wallPaint} onClick={() => change(setRoom(plan, li, ri, { paint, wallPaint: undefined }))}>Paint walls</button>
+              {(r.paint || (r.wallPaint && Object.keys(r.wallPaint).length > 0)) && <button className="link" onClick={() => change(setRoom(plan, li, ri, { paint: undefined, wallPaint: undefined }))}>Reset</button>}
             </li>
           )))}
         </ul>
