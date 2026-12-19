@@ -5,6 +5,11 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Dev mode** (Settings → Developer, or add `?dev` to the address): press **Tag**, tap any spot in the app (a button, a panel, a place in 3D or on the plan) and write what should change there. Notes show as numbered pins and in a list, where you can edit them, mark them done, send them to GitHub as an issue, copy them to paste into a chat, or download them. Each note records the spot, what the app was showing and which version it was.
+
+## 2026-12-14: Views, elevations, stairs as objects, finishes, plants, panes and paint
+
+### Added
 - **View tab with three modes**: **Plan** (the floor plan from above, where you edit it), **Elevation** and **3D**. Plan and Elevation sit beside the open panel, so the tabs stay in reach.
 - **Elevations**: look at any side of the whole home from outside, or at one wall of a room from inside with its furniture in front of it. Heights are to scale, with floor heights and the overall width marked.
 - **Drag rooms on the plan**: press a room's middle and drag to move it, with its doors, windows, stairs and furniture. Furniture shows on the plan too, and can be dragged, turned and deleted there.

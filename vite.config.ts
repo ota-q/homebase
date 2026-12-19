@@ -1,4 +1,5 @@
 import { cpSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -14,7 +15,13 @@ const copyPrototype = (): Plugin => ({
   },
 });
 
+// the commit a build came from, kept with dev notes
+const build = (() => {
+  try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'unknown'; }
+})();
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(build) },
   // Relative base: the built site works from any folder, e.g. GitHub Pages at /<repo>/.
   base: './',
   plugins: [

@@ -375,3 +375,7 @@ sun.intensity = elevation * 2.5;
 - Which printer? Its build volume becomes the default.
 - How many overlapping scans per room before the iPad slows down? (Decides when on-demand loading and simplification are needed.)
 - Should the main device be the iPad only, or iPad plus desktop? This decides when sync matters.
+
+## Dev mode
+
+Turn on **Settings → Developer → Dev mode** (or open the app with `?dev` at the end of the address). Press **Tag**, tap any spot in the app and write what should change there. Notes stay in this browser as numbered pins and in the **Notes** list. From there, **Send open notes as an issue** opens a new GitHub issue in this repository, filled in and labelled `dev-note` (nothing is sent until you submit it there; issues here are public), and **Copy open notes** copies them to paste into a chat. Claude reads open `dev-note` issues before the next round of changes (see `CLAUDE.md`).

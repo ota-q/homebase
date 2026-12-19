@@ -1,3 +1,4 @@
+import { useDev } from '../../store/useDev';
 import { levelName, planSvg } from '../../lib/planSvg';
 import { ITEM_DEFAULTS, WALL_KINDS } from '../../lib/openings';
 import { usePlan } from '../../store/usePlan';
@@ -17,6 +18,7 @@ export function SettingsPanel() {
       </section>
       <TagSizes />
       <PresetsPanel />
+      <DevToggle />
     </>
   );
 }
@@ -136,6 +138,18 @@ function TagSizes() {
           })}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/** Dev mode: tag spots in the app with notes for the next round of changes. */
+function DevToggle() {
+  const on = useDev((s) => s.on), set = useDev((s) => s.set);
+  return (
+    <section>
+      <h2>Developer</h2>
+      <label className="check"><input type="checkbox" checked={on} onChange={(e) => set({ on: e.target.checked, picking: false })} /> Dev mode</label>
+      <p className="note">Shows a Tag button: tap any spot in the app and write what should change there. Notes stay in this browser until you send them as a GitHub issue or copy them. Adding <code>?dev</code> to the address also turns it on.</p>
     </section>
   );
 }

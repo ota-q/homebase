@@ -14,6 +14,7 @@ import { ViewPanel } from './panels/ViewPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
 import { FloorsPanel } from './panels/FloorsPanel';
 import { SettingsPanel } from './panels/SettingsPanel';
+import { DevMode } from './DevMode';
 
 /** Is the window wide enough for the plan and elevation to sit beside the open panel? */
 function useWide() {
@@ -74,6 +75,7 @@ export function App() {
       {mode === 'plan' && plan && <PlanEditor />}
       {mode === 'elevation' && plan && <ElevationView />}
       <Rail />
+      <DevMode />
       {panel && (
         <aside id="side" aria-label={`${tool} panel`}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
