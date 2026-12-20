@@ -80,14 +80,16 @@ describe('bounding boxes hug the piece', () => {
 });
 
 describe('bathtub', () => {
-  it('has a spout and a showerhead out of the wall, and no deck faucet option', () => {
+  it('has a spout and a showerhead out of the wall at its short end, and no deck faucet option', () => {
     expect(TAPPED).not.toContain('bathtub');
     const f = piece('Bathtub');
     const parts = furnitureParts(f);
-    const back = -f.size[2] / 2;
-    // something sits at the back wall up above the rim: the shower
-    expect(parts.some((p) => p.c[1] > f.size[1] + 0.8 && Math.abs(p.c[2] - back) < 0.25)).toBe(true);
-    // and a spout just above the rim
-    expect(parts.some((p) => p.c[1] > f.size[1] && p.c[1] < f.size[1] + 0.4 && Math.abs(p.c[2] - back) < 0.2)).toBe(true);
+    const end = f.size[0] / 2;
+    // on the end wall, centred across the width: the shower up high, the spout just above the rim
+    const atEnd = (p: { c: number[] }) => Math.abs(p.c[0] - end) < 0.35 && Math.abs(p.c[2]) < 0.05;
+    expect(parts.some((p) => p.metal && p.c[1] > f.size[1] + 0.8 && atEnd(p))).toBe(true);
+    expect(parts.some((p) => p.metal && p.c[1] > f.size[1] && p.c[1] < f.size[1] + 0.4 && atEnd(p))).toBe(true);
+    // nothing on the long back wall any more
+    expect(parts.some((p) => p.metal && p.c[1] > f.size[1] && Math.abs(p.c[2] + f.size[2] / 2) < 0.1)).toBe(false);
   });
 });

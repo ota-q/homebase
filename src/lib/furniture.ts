@@ -704,7 +704,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
     }
     case 'bathtub': {
-      // an apron round the sides, the deck with an oval cut out, the basin curving down inside it, and the tap at one end
+      // an apron round the sides, the deck with an oval cut out, the basin curving down inside it, and the fittings on the wall at one end
       const t = 0.08, deck = 0.03, base = 0.06, rx = (w - 2 * t) / 2, rz = (d - 2 * t) / 2, deep = h - 0.002 - base;
       return [
         { ...box(0, (h - deck) / 2, d / 2 - t / 2, w, h - deck, t), round: 0.03 },
@@ -714,7 +714,8 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         { kind: 'plate', c: [0, h - deck / 2, 0], s: [w, d, deck], tone: 1.03, corner: 0.05, hole: [rx, rz, 3], rot: [-Math.PI / 2, 0, 0] },
         { kind: 'lathe', c: [0, base + deep / 2, 0], s: [rx, deep, rz], tone: 0.98, sq: 3, profile: [[0, 0], [0.72, 0], [0.86, 0.03], [0.94, 0.12], [0.98, 0.35], [0.995, 0.7], [1, 1]] },
         { kind: 'cyl', c: [rx * 0.78, base + 0.003, 0], s: [0.025, 0.006, 0.025], tone: 1, metal: true },
-        ...wallTap(w / 2 - 0.22, -d / 2, h, d),
+        // the spout, mixer and shower on the wall at the drain end
+        ...wallTap(w / 2, h, w),
       ];
     }
     case 'sink': {
@@ -1011,26 +1012,29 @@ function grip(style: HandleStyle, x: number, y: number, z: number, vertical: boo
 }
 
 /**
- * A bath's fittings on the wall behind it, at `x` along it: a plain spout reaching out over the tub, one round mixer
- * dial above, and a shower arm high up with a round head tipped down over the bath.
+ * A bath's fittings on the wall at its end, the short side at `wallX` (they reach in towards the middle), centred
+ * across its width: a plain spout reaching out over the tub, one round mixer dial above, and a shower arm high up
+ * with a round head tipped down over the bath.
  */
-function wallTap(x: number, wallZ: number, rim: number, d: number): Part[] {
+function wallTap(wallX: number, rim: number, w: number): Part[] {
   const chrome = (p: Part): Part => ({ ...p, soft: false, metal: true, tone: 1 });
-  const sy = rim + 0.16, my = rim + 0.38, hy = Math.max(rim + 1.25, 1.95), reach = Math.min(0.32, d * 0.4);
+  const k = -Math.sign(wallX) || -1, out = (n: number) => wallX + k * n; // n metres out from the wall, into the tub
+  const along: [number, number, number] = [0, 0, Math.PI / 2]; // a cylinder's axis turned to run out of the wall
+  const sy = rim + 0.16, my = rim + 0.38, hy = Math.max(rim + 1.25, 1.95), reach = Math.min(0.32, w * 0.2);
   return [
     // the spout: a round plate on the wall, a short straight tube out, its mouth turned down
-    chrome({ kind: 'cyl', c: [x, sy, wallZ + 0.004], s: [0.032, 0.008, 0.032], tone: 1, rx: Math.PI / 2 }),
-    chrome({ kind: 'cyl', c: [x, sy, wallZ + 0.075], s: [0.016, 0.14, 0.016], tone: 1, rx: Math.PI / 2 }),
-    chrome({ kind: 'cyl', c: [x, sy - 0.012, wallZ + 0.14], s: [0.016, 0.026, 0.016], tone: 1 }),
-    // the mixer: a dial on a round plate
-    chrome({ kind: 'cyl', c: [x, my, wallZ + 0.004], s: [0.06, 0.008, 0.06], tone: 1, rx: Math.PI / 2 }),
-    chrome({ kind: 'cyl', c: [x, my, wallZ + 0.025], s: [0.025, 0.035, 0.025], tone: 1, rx: Math.PI / 2 }),
-    chrome({ kind: 'box', c: [x + 0.03, my, wallZ + 0.045], s: [0.07, 0.012, 0.012], tone: 1, round: 0.004 }),
+    chrome({ kind: 'cyl', c: [out(0.004), sy, 0], s: [0.032, 0.008, 0.032], tone: 1, rot: along }),
+    chrome({ kind: 'cyl', c: [out(0.085), sy, 0], s: [0.016, 0.16, 0.016], tone: 1, rot: along }),
+    chrome({ kind: 'cyl', c: [out(0.16), sy - 0.012, 0], s: [0.016, 0.026, 0.016], tone: 1 }),
+    // the mixer: a dial on a round plate, its lever across
+    chrome({ kind: 'cyl', c: [out(0.004), my, 0], s: [0.06, 0.008, 0.06], tone: 1, rot: along }),
+    chrome({ kind: 'cyl', c: [out(0.025), my, 0], s: [0.025, 0.035, 0.025], tone: 1, rot: along }),
+    chrome({ kind: 'box', c: [out(0.045), my, 0.03], s: [0.012, 0.012, 0.07], tone: 1, round: 0.004 }),
     // the shower: an arm out of the wall, dropping a little, and a wide round head facing down
-    chrome({ kind: 'cyl', c: [x, hy, wallZ + 0.004], s: [0.028, 0.008, 0.028], tone: 1, rx: Math.PI / 2 }),
-    { ...seg([x, hy, wallZ], [x, hy - 0.06, wallZ + reach], 0.01, 1), soft: false, metal: true },
-    chrome({ kind: 'cyl', c: [x, hy - 0.075, wallZ + reach], s: [0.1, 0.018, 0.1], tone: 1 }),
-    { kind: 'cyl', c: [x, hy - 0.085, wallZ + reach], s: [0.088, 0.002, 0.088], tone: 0.55, dark: true },
+    chrome({ kind: 'cyl', c: [out(0.004), hy, 0], s: [0.028, 0.008, 0.028], tone: 1, rot: along }),
+    { ...seg([wallX, hy, 0], [out(reach), hy - 0.06, 0], 0.01, 1), soft: false, metal: true },
+    chrome({ kind: 'cyl', c: [out(reach), hy - 0.075, 0], s: [0.1, 0.018, 0.1], tone: 1 }),
+    { kind: 'cyl', c: [out(reach), hy - 0.085, 0], s: [0.088, 0.002, 0.088], tone: 0.55, dark: true },
   ];
 }
 
