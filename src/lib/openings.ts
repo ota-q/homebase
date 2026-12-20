@@ -34,11 +34,20 @@ export interface WallItem {
   rows?: number;
   /** Paint for this door or frame, instead of the home's. */
   color?: string;
+  /** Doors: how far the leaf stands open, degrees (0 = shut). Drawn a little open when unset. */
+  swing?: number;
+  /** Doors: what the leaf is made of; unset = painted. */
+  make?: DoorMake;
   /** Railings: glass panels (default) or bars. */
   rail?: 'glass' | 'bars';
   /** Railings with bars: space between bars, m. */
   barGap?: number;
 }
+
+export type DoorMake = 'painted' | 'wood' | 'glass' | 'metal';
+export const DOOR_MAKES: Record<DoorMake, string> = { painted: 'Painted', wood: 'Wood', glass: 'Glass', metal: 'Metal' };
+/** How far a door stands open when nobody has set it, degrees. */
+export const DOOR_SWING = 24;
 
 export type PaneStyle = 'single' | 'double' | 'triple' | 'grid' | 'transom' | 'custom';
 export const PANE_STYLES: Record<Exclude<PaneStyle, 'custom'>, string> = { single: 'One pane', double: 'Two', triple: 'Three', grid: 'Grid', transom: 'Transom' };

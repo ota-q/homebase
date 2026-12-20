@@ -8,6 +8,7 @@ const I = (d: ReactNode) => (
 const TOOLS: { id: Tool; label: string; icon: ReactNode; hint: string }[] = [
   { id: 'upload', label: 'Upload', hint: 'Upload and stitch scans', icon: I(<><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></>) },
   { id: 'view', label: 'View', hint: 'View: plan, elevation or 3D', icon: I(<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>) },
+  { id: 'walls', label: 'Walls', hint: 'Walls: doors, windows, openings and paint in 3D', icon: I(<><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 10h18M3 15h18M9 4v6M15 10v5M9 15v5" /></>) },
   { id: 'floors', label: 'Floors', hint: 'Floors and walls: finishes and paint', icon: I(<><path d="M3 9l9-5 9 5-9 5z" /><path d="M3 9v6l9 5 9-5V9" /><path d="M7.5 11.5l9-5M12 14v6" /></>) },
   { id: 'furniture', label: 'Furniture', hint: 'Furniture: place, drag and colour pieces', icon: I(<><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3" /><path d="M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" /><path d="M5 17v2M19 17v2" /></>) },
   { id: 'lighting', label: 'Lighting', hint: 'Lighting: sun and lamps', icon: I(<><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></>) },

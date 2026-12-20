@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
-import { BAR_GAP, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts } from '../lib/openings';
+import { ITEM_DEFAULTS, WALL_KINDS } from '../lib/openings';
 import {
   addHole, addItem, addLevel, addMezzanine, gridOrigin, makeMezzanine, moveRoom, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
   edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
@@ -14,8 +14,9 @@ import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
 import { footprint, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
 import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
-import { BarGap, StairOptions } from './StairOptions';
+import { StairOptions } from './StairOptions';
 import { NumberField } from './NumberField';
+import { ItemEditor } from './ItemEditor';
 import { fmtArea, fmtLen } from '../lib/units';
 
 type Sel =
@@ -585,7 +586,6 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
   onChange: (p: House) => void; onDelete: () => void; onDeleteLevel?: () => void; onSelect: (s: Sel | null) => void;
 }) {
   const lvl = plan.levels[level];
-  const setItemSize = useView((v) => v.setItemSize);
   if (!sel) {
     return (
       <div className="esheet">
@@ -620,43 +620,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
       </div>
     );
   }
-  if (sel.kind === 'item') {
-    const f = findItem(plan, level, sel.id);
-    if (!f) return null;
-    const it = f.item, room = lvl!.rooms[f.room], loop = it.loop < 0 ? room.outline : room.holes[it.loop];
-    const L = loop ? edgeLength(loop, it.edge) : 0;
-    const up = (patch: Partial<WallItem>) => onChange(updateItem(plan, level, it.id, { ...patch, auto: false }));
-    const saved = itemSizes[it.kind];
-    return (
-      <div className="esheet">
-        <div className="row">
-          <select value={it.kind} onChange={(e) => {
-            const kind = e.target.value as WallItemKind, def = itemSizes[kind] ?? ITEM_DEFAULTS[kind];
-            up(kind === 'railing' ? { kind, d: L / 2, width: L, height: def.height, sill: 0 } : { kind, width: def.width, height: def.height, sill: def.sill });
-          }} aria-label="Kind">
-            {WALL_KINDS.map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
-          </select>
-          {it.auto && <span className="mute">found in the scans</span>}
-          <span style={{ flex: 1 }} />
-          <button onClick={() => onSelect(null)}>Close</button>
-        </div>
-        <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
-          <NumberField label="Width" value={it.width} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
-          <NumberField label="Height" value={it.height} onCommit={(v) => up({ height: Math.max(0.1, v) })} />
-          {it.kind !== 'railing' && <NumberField label={it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor'} value={it.sill} onCommit={(v) => up({ sill: Math.max(0, v) })} />}
-          <NumberField label="From wall start" value={it.d - it.width / 2} onCommit={(v) => up({ d: v + it.width / 2 })} />
-        </div>
-        <div className="row" style={{ marginTop: 6 }}>
-          <button onClick={() => setItemSize(it.kind, { width: it.width, height: it.height, sill: it.sill })} title="New ones of this kind get this size">
-            {saved && Math.abs(saved.width - it.width) + Math.abs(saved.height - it.height) + Math.abs(saved.sill - it.sill) < 1e-6 ? 'Default size ✓' : 'Use as default size'}
-          </button>
-          <button onClick={onDelete}>Delete</button>
-        </div>
-        <ItemOptions it={it} up={up} />
-        <small className="mute">Drag it along its wall to move it. The wall is {fmtLen(L, useView.getState().units)} long. A window can sit above a door: raise its sill.</small>
-      </div>
-    );
-  }
+  if (sel.kind === 'item') return <ItemEditor plan={plan} level={level} id={sel.id} onChange={onChange} onClose={() => onSelect(null)} onDelete={onDelete} hint="Drag it along its wall to move it." />;
   if (sel.kind === 'stair') {
     const st = lvl?.stairs?.find((x) => x.id === sel.id);
     if (!st) return null;
@@ -809,69 +773,6 @@ function StairShape({ st, at, sel }: { st: NonNullable<Floorplan['levels'][numbe
 }
 
 /** Hinge side and swing for doors, which way a barn door slides, panes for windows, railing style. */
-export function ItemOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallItem>) => void }) {
-  const opts = <ItemShapeOptions it={it} up={up} />;
-  if (it.kind === 'opening' || it.kind === 'mirror') return opts;
-  return (
-    <>
-      {opts}
-      <div className="row" style={{ marginTop: 6 }}>
-        <label className="num">
-          {it.kind === 'window' ? 'Frame colour' : it.kind === 'railing' ? 'Railing colour' : 'Door colour'}
-          <input type="color" value={it.color ?? (it.kind === 'window' || it.kind === 'sliding' ? '#d6d8dc' : it.kind === 'railing' ? '#2c2f34' : '#b9b3aa')} onChange={(e) => up({ color: e.target.value })} />
-        </label>
-        {it.color && <button className="link" onClick={() => up({ color: undefined })}>Reset colour</button>}
-      </div>
-    </>
-  );
-}
-
-function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallItem>) => void }) {
-  if (it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding') {
-    return (
-      <div className="row" style={{ marginTop: 6 }}>
-        <button onClick={() => up({ hingeEnd: !it.hingeEnd })}>{it.kind === 'door' ? 'Hinge other side' : it.kind === 'barn' ? 'Slide other way' : 'Swap moving panel'}</button>
-        {it.kind !== 'sliding' && <button onClick={() => up({ outward: !it.outward })}>{it.kind === 'door' ? (it.outward ? 'Swing into this room' : 'Swing out of this room') : it.outward ? 'Hang on this side' : 'Hang on the other side'}</button>}
-      </div>
-    );
-  }
-  if (it.kind === 'window') {
-    const pc = paneCounts(it);
-    // custom: any number of panes across and down (tall windows split into rows, say)
-    const count = (key: 'cols' | 'rows', by: number) => up({ panes: 'custom', cols: pc.cols, rows: pc.rows, [key]: Math.max(1, Math.min(12, pc[key] + by)) });
-    return (
-      <>
-        <div className="seg seg5" role="group" aria-label="Panes" style={{ marginTop: 6 }}>
-          {(Object.keys(PANE_STYLES) as (keyof typeof PANE_STYLES)[]).map((p) => (
-            <button key={p} className={(it.panes ?? 'single') === p ? 'active' : ''} onClick={() => up({ panes: p })}>{PANE_STYLES[p]}</button>
-          ))}
-        </div>
-        <div className="row panecount" style={{ marginTop: 6 }}>
-          <span>Panes across</span>
-          <button aria-label="Fewer panes across" onClick={() => count('cols', -1)} disabled={pc.cols <= 1}>−</button><b>{pc.cols}</b>
-          <button aria-label="More panes across" onClick={() => count('cols', 1)}>+</button>
-          <span>down</span>
-          <button aria-label="Fewer panes down" onClick={() => count('rows', -1)} disabled={pc.rows <= 1}>−</button><b>{pc.rows}</b>
-          <button aria-label="More panes down" onClick={() => count('rows', 1)}>+</button>
-        </div>
-      </>
-    );
-  }
-  if (it.kind === 'railing') {
-    const gap = it.barGap ?? BAR_GAP;
-    return (
-      <>
-        <div className="seg seg2" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
-          <button className={it.rail !== 'bars' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
-          <button className={it.rail === 'bars' ? 'active' : ''} onClick={() => up({ rail: 'bars' })}>Bars</button>
-        </div>
-        {it.rail === 'bars' && <BarGap gap={gap} onChange={(barGap) => up({ barGap })} />}
-      </>
-    );
-  }
-  return null;
-}
-
 /** A piece of furniture from above: its footprint, with a line along its front. */
 function PieceShape({ f, at, sel }: { f: Furniture; at: (p: Pt) => Pt; sel: boolean }) {
   const cs = footprint(f).map((p) => at(p));

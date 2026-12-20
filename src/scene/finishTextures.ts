@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FINISHES, type Finish } from '../lib/finishes';
 
 const cache = new Map<Finish, THREE.Texture | null>();
@@ -56,5 +57,40 @@ export function finishTexture(f: Finish): THREE.Texture | null {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   cache.set(f, tex);
+  return tex;
+}
+
+let env: THREE.Texture | null = null;
+/** A soft, generic room for mirrors and dark glass to reflect (made once, no download). */
+export function roomEnv(gl: THREE.WebGLRenderer): THREE.Texture {
+  if (env) return env;
+  const pm = new THREE.PMREMGenerator(gl);
+  env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  pm.dispose();
+  return env;
+}
+
+const arts = new Map<string, THREE.Texture>();
+/** The picture in a frame: the uploaded image, or a made-up abstract painting. */
+export function artTexture(url?: string): THREE.Texture {
+  const key = url ?? '';
+  const hit = arts.get(key);
+  if (hit) return hit;
+  let tex: THREE.Texture;
+  if (url) {
+    tex = new THREE.TextureLoader().load(url);
+  } else {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 320;
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#e9e1d3'; g.fillRect(0, 0, 256, 320);
+    const blobs: [string, number, number, number][] = [['#c96f4a', 90, 120, 70], ['#2f5d73', 170, 200, 80], ['#e0b34f', 150, 90, 40], ['#6f8a6a', 70, 240, 55]];
+    for (const [c, x, y, r] of blobs) { g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = '#1f2226'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(30, 280); g.bezierCurveTo(90, 160, 160, 300, 230, 60); g.stroke();
+    tex = new THREE.CanvasTexture(cv);
+  }
+  tex.colorSpace = THREE.SRGBColorSpace;
+  arts.set(key, tex);
   return tex;
 }

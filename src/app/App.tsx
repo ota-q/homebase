@@ -10,6 +10,7 @@ import { ScansPanel } from './ScansPanel';
 import { PlanEditor } from './PlanEditor';
 import { ElevationView } from './ElevationView';
 import { Rail } from './Rail';
+import { WallsPanel } from './panels/WallsPanel';
 import { ViewPanel } from './panels/ViewPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
 import { FloorsPanel } from './panels/FloorsPanel';
@@ -81,6 +82,7 @@ export function App() {
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
           {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
           {tool === 'view' && <ViewPanel />}
+          {tool === 'walls' && <WallsPanel />}
           {tool === 'floors' && <FloorsPanel />}
           {tool === 'furniture' && <FurniturePanel />}
           {tool === 'lighting' && <LightingPanel />}

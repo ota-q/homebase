@@ -7,7 +7,8 @@ import type { Finish } from './finishes';
  */
 export type Shape =
   | 'sofa' | 'sectional' | 'armchair' | 'bed' | 'table' | 'chair' | 'stool' | 'bench' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'lamp' | 'box' | 'tv' | 'counter'
-  | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer';
+  | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
+  | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -18,10 +19,22 @@ export const SHAPES: Record<Shape, string> = {
   toilet: 'Toilet', bathtub: 'Bathtub', sink: 'Kitchen sink unit', vanity: 'Bathroom sink or vanity', standdesk: 'Standing desk (height-adjustable)',
   wallshelf: 'Wall-mounted shelf or shelves', wallcab: 'Wall-mounted cabinet with doors', fridge: 'Fridge or freezer', record: 'Record player and vinyl storage',
   console: 'Low console, credenza or media console', rail: 'Clothes rail', washer: 'Washing machine', dryer: 'Tumble dryer',
+  mirror: 'Mirror (wall or floor)', picture: 'Picture frame, painting or poster', stove: 'Stove, range or cooker with oven', oven: 'Built-in wall oven',
+  bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture'];
+
+/** Mirrors come rectangular, with rounded corners, or round. */
+export type MirrorShape = 'rect' | 'rounded' | 'circle';
+export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
+/** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
+export type Variant = PlantKind | MirrorShape | 'bare';
+/** Frame width a new mirror or picture gets, m. */
+export const FRAME = 0.035;
+/** Pieces with a frame round them (mirrors and pictures). */
+export const FRAMED: Shape[] = ['mirror', 'picture'];
 
 export interface Furniture {
   id: string;
@@ -39,9 +52,13 @@ export interface Furniture {
   lift?: number;
   /** What its hard parts are made of (wood, glass, stone or metal); unset, they take its colour. */
   finish?: Finish;
-  /** Plants: which plant, and the pot's colour. */
-  variant?: PlantKind;
+  /** Plants: which plant, and the pot's colour. Mirrors: their outline. Clothes rails: 'bare' has no clothes. */
+  variant?: Variant;
   pot?: string;
+  /** Mirrors and pictures: how wide the frame is, m (0 = no frame). */
+  frame?: number;
+  /** Pictures: the image in the frame (a small data URL), else a made-up painting. */
+  art?: string;
 }
 
 export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent';
@@ -63,8 +80,10 @@ export interface FurnitureType {
   image?: string;
   lift?: number;
   finish?: Finish;
-  variant?: PlantKind;
+  variant?: Variant;
   pot?: string;
+  frame?: number;
+  art?: string;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -79,7 +98,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'chair', name: 'Chair', shape: 'chair', size: [0.45, 0.85, 0.5], color: '#5b5f66' },
   { id: 'desk', name: 'Desk', shape: 'desk', size: [1.4, 0.75, 0.7], color: '#b9a58a' },
   { id: 'wardrobe', name: 'Wardrobe', shape: 'cabinet', size: [1.2, 2.1, 0.6], color: '#cfcac1' },
-  { id: 'dresser', name: 'Dresser', shape: 'cabinet', size: [1.2, 0.8, 0.5], color: '#cfcac1' },
+  { id: 'dresser', name: 'Dresser', shape: 'drawers', size: [1.2, 0.8, 0.5], color: '#cfcac1' },
+  { id: 'chest', name: 'Chest of drawers', shape: 'drawers', size: [0.8, 1.15, 0.48], color: '#a8916f' },
   { id: 'shelf', name: 'Bookshelf', shape: 'shelf', size: [0.9, 1.9, 0.32], color: '#a8916f' },
   { id: 'tv', name: 'TV unit', shape: 'tv', size: [1.8, 0.5, 0.42], color: '#3c3f45' },
   { id: 'counter', name: 'Kitchen counter', shape: 'counter', size: [2.4, 0.9, 0.62], color: '#e4e1da' },
@@ -101,6 +121,18 @@ export const CATALOG: FurnitureType[] = [
   { id: 'wallshelves', name: 'Wall shelves (3)', shape: 'wallshelf', size: [0.9, 0.74, 0.24], color: '#b39572', lift: 1.0 },
   { id: 'wallcab', name: 'Wall cabinet', shape: 'wallcab', size: [0.8, 0.7, 0.35], color: '#e4e1da', lift: 1.45 },
   { id: 'rail', name: 'Clothes rail', shape: 'rail', size: [1.2, 1.6, 0.5], color: '#2f3237' },
+  { id: 'railbare', name: 'Clothes rail (empty)', shape: 'rail', variant: 'bare', size: [1.2, 1.6, 0.5], color: '#2f3237' },
+  { id: 'mirror', name: 'Mirror', shape: 'mirror', variant: 'rect', size: [0.6, 0.9, 0.03], color: '#2f3237', frame: FRAME, lift: 1.1 },
+  { id: 'mirrorround', name: 'Round mirror', shape: 'mirror', variant: 'circle', size: [0.7, 0.7, 0.03], color: '#b0893f', frame: FRAME, lift: 1.2 },
+  { id: 'mirrorarch', name: 'Rounded mirror', shape: 'mirror', variant: 'rounded', size: [0.5, 0.8, 0.03], color: '#efede8', frame: FRAME, lift: 1.15 },
+  { id: 'mirrorfloor', name: 'Floor mirror', shape: 'mirror', variant: 'rect', size: [0.5, 1.6, 0.03], color: '#2f3237', frame: 0, lift: 0.02 },
+  { id: 'picture', name: 'Picture frame', shape: 'picture', size: [0.5, 0.7, 0.03], color: '#2f3237', frame: FRAME, lift: 1.3 },
+  { id: 'painting', name: 'Large painting', shape: 'picture', size: [1.2, 0.8, 0.04], color: '#b39572', frame: 0.05, lift: 1.2 },
+  { id: 'stove', name: 'Stove with oven', shape: 'stove', size: [0.6, 0.9, 0.62], color: '#c9cbce' },
+  { id: 'oven', name: 'Wall oven', shape: 'oven', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
+  { id: 'microwave', name: 'Microwave', shape: 'microwave', size: [0.5, 0.3, 0.38], color: '#2b2d31', lift: 0.92 },
+  { id: 'ricecooker', name: 'Rice cooker', shape: 'ricecooker', size: [0.28, 0.26, 0.3], color: '#f1f1ef', lift: 0.92 },
+  { id: 'bin', name: 'Trash bin', shape: 'bin', size: [0.3, 0.65, 0.3], color: '#b9bcc0' },
   { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da' },
   { id: 'fridge', name: 'Fridge', shape: 'fridge', size: [0.7, 1.85, 0.7], color: '#cfd1d4' },
   { id: 'washer', name: 'Washing machine', shape: 'washer', size: [0.6, 0.85, 0.6], color: '#f1f1ef' },
@@ -109,7 +141,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'vanity', name: 'Bathroom sink', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb' },
   { id: 'bathtub', name: 'Bathtub', shape: 'bathtub', size: [1.7, 0.58, 0.75], color: '#f4f4f2' },
   { id: 'box', name: 'Box', shape: 'box', size: [0.6, 0.6, 0.6], color: '#a0a4ab' },
-].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: PlantKind }).variant, builtIn: true }));
+].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: Variant }).variant, builtIn: true }));
 
 /** Catalogue entries that put stairs in rather than furniture. */
 export const STAIR_ENTRIES: { id: string; name: string; turn?: 'left' | 'right' }[] = [
@@ -127,6 +159,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
     ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.pot ? { pot: type.pot } : {}),
+    ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
   };
 }
 
@@ -145,7 +178,8 @@ export function hitsFurniture(f: Furniture, p: Pt): boolean {
 
 /** A part of a piece, in its own frame (front faces +z, floor at y = 0): a box or a cylinder. */
 export interface Part {
-  kind: 'box' | 'cyl' | 'ball';
+  /** a plate is a flat slab with rounded corners (`corner`), drawn face-on to the front */
+  kind: 'box' | 'cyl' | 'ball' | 'plate';
   c: [number, number, number];
   s: [number, number, number];
   tone: number;
@@ -159,10 +193,18 @@ export interface Part {
   soft?: boolean;
   /** a plant's pot: takes the pot colour */
   pot?: boolean;
+  /** plates: corner radius, m (half the shorter side makes it round) */
+  corner?: number;
+  /** mirror glass */
+  mirror?: boolean;
+  /** the picture in a frame */
+  art?: boolean;
+  /** glass, a cooktop or a display: dark and glossy whatever the piece's colour */
+  dark?: boolean;
 }
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: PlantKind }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true });
@@ -245,7 +287,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'rug':
       return [box(0, Math.max(0.005, h / 2), 0, w, Math.max(0.01, h), d)];
     case 'plant':
-      return plantParts(f.variant ?? 'bush', w, h, d);
+      return plantParts((f.variant as PlantKind | undefined) ?? 'bush', w, h, d);
     case 'toilet': {
       const r = Math.min(w, d) / 2, seat = Math.min(0.42, h * 0.55), bz = d / 2 - r;
       return [
@@ -356,6 +398,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         box(-w / 2 + 0.02, 0.02, 0, 0.04, 0.04, d, 0.9), box(w / 2 - 0.02, 0.02, 0, 0.04, 0.04, d, 0.9),
         box(0, 0.22, 0, w - 0.06, 0.02, d * 0.8, 1.2),
       ];
+      if (f.variant === 'bare') return parts;
       // some clothes on hangers
       const n = Math.max(3, Math.floor((w - 0.2) / 0.09)), tones = [1.6, 1.25, 1.75, 1.4, 1.55];
       for (let k = 0; k < n; k++) {
@@ -375,6 +418,102 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         { kind: 'cyl', c: [0, cy, d / 2 + 0.02], s: [r, 0.02, r], tone: wash ? 0.3 : 0.95, rx: Math.PI / 2 },
         ...(wash ? [box(-w / 2 + 0.1, h - 0.06, d / 2 + 0.008, 0.1, 0.05, 0.006, 0.7)] : [box(0, 0.06, d / 2 + 0.003, w - 0.06, 0.04, 0.006, 0.8)]),
       ];
+    }
+    case 'mirror':
+    case 'picture': {
+      // a frame (or none) round the glass or the picture, hung with its back to the wall (−z)
+      const fw = Math.max(0, Math.min(f.frame ?? FRAME, Math.min(w, h) / 2 - 0.02));
+      const outline = f.shape === 'mirror' ? (f.variant as MirrorShape | undefined) ?? 'rect' : 'rect';
+      const r = outline === 'circle' ? Math.min(w, h) / 2 : outline === 'rounded' ? Math.min(w, h) * 0.22 : 0;
+      const plate = (pw: number, ph: number, pd: number, z: number, corner: number, extra: Partial<Part>): Part => ({ kind: 'plate', c: [0, h / 2, z], s: [pw, ph, pd], tone: 1, corner: Math.max(0, corner), ...extra });
+      const face = 0.006, iw = w - 2 * fw, ih = h - 2 * fw;
+      if (f.shape === 'picture') {
+        if (fw <= 0) return [plate(w, h, d, 0, 0, {}), plate(w, h, 0.002, d / 2 + 0.001, 0, { art: true })];
+        // a backing board, a white mount with the picture on it, and the frame's four sides standing proud
+        const m = Math.min(iw, ih) * 0.08, back = d / 2 - 0.012;
+        return [
+          plate(w, h, d / 2 + back, (back - d / 2) / 2, 0, {}),
+          plate(iw, ih, 0.002, back + 0.001, 0, { tone: 1.9, soft: true }),
+          plate(iw - 2 * m, ih - 2 * m, 0.002, back + 0.003, 0, { art: true }),
+          box(0, h - fw / 2, 0, w, fw, d), box(0, fw / 2, 0, w, fw, d),
+          box(-w / 2 + fw / 2, h / 2, 0, fw, ih, d), box(w / 2 - fw / 2, h / 2, 0, fw, ih, d),
+        ];
+      }
+      return fw > 0
+        ? [plate(w, h, d - face, -face / 2, r, {}), plate(iw, ih, face, d / 2 - face / 2 - 0.004, r - fw, { mirror: true })]
+        : [plate(w - 0.02, h - 0.02, d - face, -face / 2, r - 0.01, { tone: 0.3 }), plate(w, h, face, d / 2 - face / 2, r, { mirror: true })];
+    }
+    case 'stove': {
+      const top = 0.03, burner = Math.min(w, d) * 0.12;
+      const parts: Part[] = [
+        box(0, (h - top) / 2, 0, w, h - top, d, 0.95),
+        { ...box(0, h - top / 2, 0, w, top, d), dark: true },
+        // the oven door with its window and handle, and knobs along the top
+        box(0, h * 0.42, d / 2 + 0.01, w - 0.04, h * 0.55, 0.02, 1.05),
+        { ...box(0, h * 0.42, d / 2 + 0.021, w - 0.16, h * 0.3, 0.004), dark: true },
+        box(0, h * 0.73, d / 2 + 0.04, w - 0.12, 0.02, 0.02, 0.6),
+        box(0, h * 0.86, d / 2 + 0.003, w - 0.02, h * 0.08, 0.006, 0.8),
+        box(0, 0.05, d / 2 - 0.02, w - 0.02, 0.1, 0.04, 0.45),
+      ];
+      for (let k = 0; k < 4; k++) parts.push({ kind: 'cyl', c: [-w / 2 + 0.07 + ((w - 0.14) * k) / 3, h * 0.86, d / 2 + 0.015], s: [0.018, 0.025, 0.018], tone: 0.5, rx: Math.PI / 2 });
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        parts.push({ kind: 'cyl', c: [(x * w) / 4.4, h + 0.003, (z * d) / 4.4], s: [burner, 0.006, burner], tone: 0.35 });
+        parts.push({ kind: 'cyl', c: [(x * w) / 4.4, h + 0.008, (z * d) / 4.4], s: [burner * 0.45, 0.01, burner * 0.45], tone: 0.25 });
+      }
+      return parts;
+    }
+    case 'oven': {
+      // a tall unit with the oven at about chest height
+      const o0 = Math.min(h - 0.7, 0.85), oh = Math.min(0.6, h - o0 - 0.1);
+      return [
+        box(0, 0.05, -0.02, w - 0.04, 0.1, d - 0.08, 0.6),
+        box(0, (h + 0.1) / 2, 0, w, h - 0.1, d),
+        box(0, (o0 + 0.1) / 2, d / 2 + 0.006, w - 0.01, o0 - 0.12, 0.012, 1.03),
+        box(0, o0 + oh / 2, d / 2 + 0.008, w - 0.03, oh, 0.016, 0.45),
+        { ...box(0, o0 + oh * 0.42, d / 2 + 0.017, w - 0.15, oh * 0.5, 0.004), dark: true },
+        box(0, o0 + oh * 0.82, d / 2 + 0.035, w - 0.14, 0.02, 0.02, 0.8),
+        box(0, (o0 + oh + h) / 2 + 0.01, d / 2 + 0.006, w - 0.01, h - o0 - oh - 0.03, 0.012, 1.03),
+      ];
+    }
+    case 'microwave':
+      return [
+        box(0, h / 2, 0, w, h, d),
+        { ...box(-w * 0.1, h / 2, d / 2 + 0.003, w * 0.62, h * 0.7, 0.006), dark: true },
+        box(w / 2 - w * 0.13, h / 2, d / 2 + 0.003, w * 0.2, h * 0.8, 0.006, 0.7),
+        box(w / 2 - w * 0.25, h / 2, d / 2 + 0.012, 0.015, h * 0.6, 0.015, 0.8),
+        ...legs(0.012, 0.03, 0.03, 0.4).map((p) => ({ ...p, c: [p.c[0], -0.006, p.c[2]] as [number, number, number] })),
+      ];
+    case 'ricecooker': {
+      const r = Math.min(w, d) / 2;
+      return [
+        { kind: 'cyl', c: [0, h * 0.36, 0], s: [r, h * 0.72, r], tone: 1 },
+        { kind: 'ball', c: [0, h * 0.72, 0], s: [r * 0.98, h * 0.26, r * 0.98], tone: 1.05 },
+        box(0, h * 0.98, 0, r * 0.7, 0.025, 0.04, 0.5),
+        { ...box(0, h * 0.4, r * 0.96, r * 0.7, h * 0.25, 0.02), dark: true },
+        { kind: 'cyl', c: [0, 0.01, 0], s: [r * 0.9, 0.02, r * 0.9], tone: 0.4 },
+      ];
+    }
+    case 'bin': {
+      const r = Math.min(w, d) / 2;
+      return [
+        { kind: 'cyl', c: [0, (h - 0.04) / 2, 0], s: [r, h - 0.04, r], tone: 1 },
+        { kind: 'cyl', c: [0, h - 0.02, 0], s: [r * 1.02, 0.04, r * 1.02], tone: 1.1 },
+        box(0, h - 0.035, -r * 0.95, r * 0.6, 0.03, 0.03, 0.5),
+        box(0, 0.03, r * 0.95, r * 0.7, 0.02, 0.08, 0.35),
+      ];
+    }
+    case 'drawers': {
+      // rows of drawers (two across on a wide dresser), each with a knob
+      const leg = 0.08, rows = Math.max(2, Math.round((h - leg) / 0.24)), cols = w > 1 ? 2 : 1, rh = (h - leg - 0.04) / rows, cw = (w - 0.04) / cols;
+      const parts: Part[] = [...legs(leg, 0.03, 0.04, 0.6), box(0, leg + (h - leg) / 2, -0.01, w, h - leg, d - 0.02)];
+      for (let rI = 0; rI < rows; rI++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = -w / 2 + 0.02 + cw * (c + 0.5), cy = leg + 0.02 + rh * (rI + 0.5);
+          parts.push(box(cx, cy, d / 2 - 0.01, cw - 0.012, rh - 0.012, 0.02, 1.06));
+          parts.push({ kind: 'cyl', c: [cx, cy, d / 2 + 0.008], s: [0.013, 0.02, 0.013], tone: 0.45, rx: Math.PI / 2 });
+        }
+      }
+      return parts;
     }
     default:
       return [box(0, h / 2, 0, w, h, d)];

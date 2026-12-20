@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Floorplan, Pt } from '../lib/floorplan';
 import { FLOOR_TYPES } from '../lib/floors';
 import { floorTexture } from './floorTextures';
+import { finishTexture } from './finishTextures';
 import { houseModel, SLAB, type Material, type Surface } from '../lib/houseModel';
 
 const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
@@ -12,6 +13,8 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
   frame: { color: '#d6d8dc', roughness: 0.6 },
   glass: { color: '#cfd8e0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false },
   door: { color: '#b9b3aa', roughness: 0.7 },
+  doorWood: { color: '#9b7653', roughness: 0.6 },
+  doorMetal: { color: '#8a8f96', roughness: 0.32, metalness: 0.75 },
   mirror: { color: '#f2f4f7', roughness: 0.03, metalness: 1 },
   rail: { color: '#2c2f34', roughness: 0.4, metalness: 0.6 },
   stair: { color: '#a58c6f', roughness: 0.8 },
@@ -105,12 +108,14 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
         );
       })}
       {meshes.map(({ mat, m, color, geometry }) => {
-        const look = { ...LOOK[m], ...(color ? { color } : {}) };
+        // a wooden door shows grain; its paint (if any) tints it
+        const grain = m === 'doorWood' ? finishTexture('oak') : null;
+        const look = { ...LOOK[m], ...(grain ? { map: grain, color: color || '#ffffff' } : color ? { color } : {}) };
         // see-through walls: still there for the light, but you can look through them
         const ghost = seeThrough && (m === 'wall' || m === 'trim');
         return (
           <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass'} receiveShadow={!ghost} userData={{ material: m }}>
-            <meshStandardMaterial {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
+            <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
           </mesh>
         );
       })}

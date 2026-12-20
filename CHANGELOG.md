@@ -5,6 +5,24 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Walls tab** (under View): tap a wall, door, window or opening in 3D and change it right there. For a wall: length, height, paint for that side, and a new window, door, sliding or barn door, opening, mirror or railing where you tapped. For a door or window: its kind, size, place, panes, swing and colour. Every door and window is also listed, to pick ones that are hard to tap.
+- **Doors you can pick in 3D**, like furniture: tap one (in View or Furniture too) and it glows, with a card to open or shut it, flip it or delete it. Arrow keys slide it along the wall.
+- **Doors open to any angle** (shut to 110°) and can be **painted, wood, glass or metal**, in any colour.
+- **Selection card**: a picked piece glows, and a card beside it gives its name, size, height off the floor and distance to the nearest wall.
+- **Arrow keys move the picked piece** (or stairs) across the floor, as the view faces: 1 cm (or an inch) a press, ten with Shift.
+- **Units**: metres, centimetres, inches, or feet and inches (Settings → Units), everywhere sizes show. Number boxes step with the arrow keys and scrub when you drag their label; type any unit you like.
+- **Mirrors**: rectangular, rounded or round, framed (any width, colour and finish) or frameless, on the wall or standing on the floor.
+- **Picture frames and paintings**: upload your own picture for one; its frame can be any colour, width and finish (wood, metal, brass…), or none, like a canvas.
+- **Kitchen**: stove with oven, wall oven, microwave, rice cooker and trash bin.
+- **Dressers and chests of drawers** with drawers and knobs; the **clothes rail** comes with clothes or empty.
+- **Dev notes go straight to GitHub**: save a token once and each note is filed as an issue when you save it.
+- Dragging outside the house pans the view, with a hand cursor.
+
+### Fixed
+- Windows stacked one above another, or on a wall shared with the next room or the floor above, were hidden behind that wall with solid walls on.
+- The grid now lies on the ground floor.
+- Furniture can't be placed outside a room, or dragged through a wall.
+- Stairs left from an earlier version could not be picked to delete. Every flight is now listed under Furniture → Stairs, with Delete, and taps in any tab pick stairs and pieces.
 - **Dev mode** (Settings → Developer, or add `?dev` to the address): press **Tag**, tap any spot in the app (a button, a panel, a place in 3D or on the plan) and write what should change there. Notes show as numbered pins and in a list, where you can edit them, mark them done, send them to GitHub as an issue, copy them to paste into a chat, or download them. Each note records the spot, what the app was showing and which version it was.
 
 ## 2026-12-14: Views, elevations, stairs as objects, finishes, plants, panes and paint

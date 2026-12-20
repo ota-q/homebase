@@ -28,3 +28,77 @@ describe('windows through walls on the same line', () => {
     expect(covering(p, 0.9, 2.1)).toHaveLength(0);
   });
 });
+
+import { itemNear } from '../src/lib/planEdit';
+import { placeInRoom, wallGap, moveWithin } from '../src/lib/furnitureMove';
+import { CATALOG, furnitureParts, placeFurniture, type Furniture } from '../src/lib/furniture';
+import { fmtLen, parseLen } from '../src/lib/units';
+
+const room = (items = [] as NonNullable<Floorplan['levels'][number]['rooms'][number]['items']>): Floorplan => ({ angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ ...sq(2.6), items }] }] });
+const door = { id: 'd', kind: 'door' as const, loop: -1, edge: 0, d: 2, width: 0.9, height: 2.05, sill: 0 };
+const leaves = (p: Floorplan) => houseModel(p).solids.filter((s) => s.m === 'door');
+
+describe('doors', () => {
+  it('open to the angle asked for, and lie in the opening when shut', () => {
+    const shut = leaves(room([{ ...door, swing: 0 }]))[0], open = leaves(room([{ ...door, swing: 90 }]))[0];
+    // shut: along the wall (z ≈ 0); wide open: standing out into the room (+z here, the room's side)
+    expect(Math.abs(shut.c[2])).toBeLessThan(0.05);
+    expect(Math.abs(open.c[2])).toBeGreaterThan(0.35);
+  });
+  it('can be wood, metal or glass', () => {
+    const solids = (make: 'wood' | 'metal' | 'glass') => houseModel(room([{ ...door, make }])).solids;
+    expect(solids('wood').some((s) => s.m === 'doorWood')).toBe(true);
+    expect(solids('metal').some((s) => s.m === 'doorMetal')).toBe(true);
+    expect(solids('glass').filter((s) => s.m === 'glass').length).toBeGreaterThan(0);
+  });
+  it('is found from a tap on its leaf, open or shut', () => {
+    const p = room([{ ...door, swing: 90 }]);
+    expect(itemNear(p, 0, [1.6, 0.5], 1)?.item.id).toBe('d');
+    expect(itemNear(p, 0, [3.6, 0.02], 1)).toBeUndefined();
+    expect(itemNear(p, 0, [2, 0.02], 2.4)).toBeUndefined(); // above it
+  });
+});
+
+describe('pieces stay in rooms', () => {
+  const sofa = (at: [number, number]): Furniture => placeFurniture(CATALOG.find((c) => c.id === 'sofa2')!, 0, at);
+  it('are refused outside every room, and nudged in when they overlap a wall', () => {
+    const p = room();
+    expect(placeInRoom(p, sofa([8, 8]))).toBeUndefined();
+    const q = placeInRoom(p, sofa([0.3, 1.5]))!;
+    expect(q[0]).toBeGreaterThan(0.79);
+  });
+  it('measure the gap to the nearest wall', () => {
+    expect(wallGap(room(), sofa([2, 1.5]))).toBeCloseTo(1.05, 2);
+  });
+  it('cannot be dragged out through a wall', () => {
+    const f = sofa([2, 1.5]);
+    expect(moveWithin(room(), f, [6, 1.5], 0)).toEqual(f.at);
+  });
+});
+
+describe('new pieces', () => {
+  it('every built-in piece has parts', () => {
+    for (const c of CATALOG) expect(furnitureParts(c).length).toBeGreaterThan(0);
+  });
+  it('a framed mirror has glass inside its frame; a frameless one is all glass at the front', () => {
+    const framed = furnitureParts({ shape: 'mirror', size: [0.6, 0.9, 0.03], frame: 0.04 }), bare = furnitureParts({ shape: 'mirror', size: [0.6, 0.9, 0.03], frame: 0 });
+    expect(framed.find((p) => p.mirror)!.s[0]).toBeCloseTo(0.52);
+    expect(bare.find((p) => p.mirror)!.s[0]).toBeCloseTo(0.6);
+    expect(furnitureParts({ shape: 'mirror', variant: 'circle', size: [0.7, 0.7, 0.03] }).find((p) => p.mirror)!.corner).toBeGreaterThan(0.3);
+  });
+  it('a clothes rail can be empty', () => {
+    expect(furnitureParts({ shape: 'rail', size: [1.2, 1.6, 0.5], variant: 'bare' }).length).toBeLessThan(furnitureParts({ shape: 'rail', size: [1.2, 1.6, 0.5] }).length);
+  });
+  it('pictures carry their image', () => {
+    expect(furnitureParts({ shape: 'picture', size: [0.5, 0.7, 0.03] }).some((p) => p.art)).toBe(true);
+  });
+});
+
+describe('units', () => {
+  it('formats and reads lengths', () => {
+    expect(fmtLen(1.8288, 'ftin')).toBe('6′ 0″');
+    expect(parseLen('6\'2"', 'm')).toBeCloseTo(1.8796, 3);
+    expect(parseLen('90', 'cm')).toBeCloseTo(0.9);
+    expect(parseLen('35 in', 'm')).toBeCloseTo(0.889);
+  });
+});

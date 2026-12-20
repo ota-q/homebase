@@ -6,8 +6,11 @@ import { DEFAULT_FLOOR, type FloorFinish } from '../lib/floors';
  * The tab picked on the rail. In View, dragging turns the 3D view; with the others, one finger (or the
  * left button) does the tab's job and two fingers (or the right button and wheel) still pan and zoom.
  */
-export type Tool = 'upload' | 'view' | 'floors' | 'furniture' | 'lighting' | 'settings';
-export const TOOLS: Tool[] = ['upload', 'view', 'floors', 'furniture', 'lighting', 'settings'];
+export type Tool = 'upload' | 'view' | 'walls' | 'floors' | 'furniture' | 'lighting' | 'settings';
+export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 'lighting', 'settings'];
+
+/** A wall picked in the Walls tab: one room's wall (edge of its outline, or of a hole), and where on it. */
+export interface WallSel { level: number; room: number; loop: number; edge: number; d: number }
 
 /** Tabs whose drag is theirs, not the camera's. */
 export const ACTION_TOOLS: Tool[] = ['furniture', 'floors', 'lighting'];
@@ -24,6 +27,10 @@ interface ToolState {
   stair?: { level: number; id: string };
   /** Stairs being dragged: where they are now, before letting go. */
   stairDraft?: { level: number; id: string; at: [number, number] };
+  /** Walls tab: the wall picked in the scene. */
+  wall?: WallSel;
+  /** A door, window, opening, mirror or railing picked in the scene (any tab that picks). */
+  item?: { level: number; id: string };
   /** Floors: the finish a tap puts down. */
   floor: FloorFinish;
   /** Floors tab: the paint a tap on a wall puts on. */
@@ -31,7 +38,7 @@ interface ToolState {
   /** Floors tab: a tap on a wall paints just that wall, or all the room's walls. */
   paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item'>>) => void;
 }
 
 export const useTool = create<ToolState>()(
@@ -43,7 +50,11 @@ export const useTool = create<ToolState>()(
       paint: '#d9d2c5',
       paintScope: 'wall',
       pick: (t) => set(get().tool === t ? { panel: !get().panel } : { tool: t, panel: true, armed: undefined }),
-      set: (patch) => set(patch),
+      // one thing is picked at a time: a piece, some stairs, or a door or window
+      set: (patch) => set(
+        patch.selected || patch.stair ? { item: undefined, ...patch }
+          : patch.item ? { selected: undefined, stair: undefined, ...patch }
+            : patch),
     }),
     {
       name: 'rp-tool', version: 2,

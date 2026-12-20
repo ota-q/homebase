@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
-import { addStair, deleteStair, paintWall, gridOrigin, inRoom, levelAt, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { DOOR_SWING, ITEM_DEFAULTS } from '../lib/openings';
+import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
 import { STAIR_ENTRIES } from '../lib/furniture';
 import type { Stair } from '../lib/openings';
@@ -356,6 +358,121 @@ function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
   );
 }
 
+/** Where a wall (or a stretch of it) stands in the scene: its middle, direction and outward side. */
+function wallFrame(plan: Plan, level: number, room: number, loop: number, edge: number) {
+  const r = plan.levels[level]?.rooms[room], pts = r && (loop < 0 ? r.outline : r.holes[loop]);
+  if (!r || !pts || !pts[edge]) return undefined;
+  const a = pts[edge], b = pts[(edge + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const u: [number, number] = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  // the wall is drawn on the side away from the room
+  const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const sgn = inRoom(r, [mid[0] - u[1] * 0.05, mid[1] + u[0] * 0.05]) ? -1 : 1;
+  const o: [number, number] = [-u[1] * sgn, u[0] * sgn];
+  const at = (t: number, off = WALL / 2): [number, number] => [a[0] + u[0] * t + o[0] * off, a[1] + u[1] * t + o[1] * off];
+  return { a, u, o, L, at, ry: Math.atan2(-u[1], u[0]), y: plan.levels[level].y };
+}
+
+const GLOW = { color: '#ffb45c', transparent: true, opacity: 0.22, depthWrite: false } as const;
+
+/**
+ * The door, window or wall picked in the scene: it glows, with a card beside it (doors open and shut
+ * there). Arrow keys slide a door or window along its wall; Delete takes it out.
+ */
+function WallPickLayer({ plan }: { plan: Plan }) {
+  const tool = useTool((s) => s.tool), item = useTool((s) => s.item), wall = useTool((s) => s.wall);
+  const on = tool === 'walls' || picks(tool);
+  const found = on && item ? findItem(plan, item.level, item.id) : undefined;
+  useEffect(() => {
+    if (!found || !item) return;
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      const p = usePlan.getState().plan, f = p && findItem(p, item.level, item.id);
+      if (!p || !f) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        usePlan.getState().change(deleteItem(p, item.level, item.id));
+        useTool.getState().set({ item: undefined });
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const w = wallFrame(p, item.level, f.room, f.item.loop, f.item.edge), l = loopOf(p, { level: item.level, room: f.room, loop: f.item.loop });
+        if (!w || !l) return;
+        // right on screen is along the wall or against it, as the camera looks
+        const cam = cameraRef.current, right = new THREE.Vector3(1, 0, 0);
+        if (cam) right.applyQuaternion(cam.quaternion);
+        const way = Math.sign(right.x * w.u[0] + right.z * w.u[1]) || 1;
+        const step = unitStep(useView.getState().units) * (e.shiftKey ? 10 : 1) * way * (e.key === 'ArrowRight' ? 1 : -1);
+        const L = edgeLength(l.pts, f.item.edge), half = f.item.kind === 'railing' ? 0 : f.item.width / 2;
+        const d = Math.max(half, Math.min(L - half, f.item.d + step));
+        usePlan.getState().change(updateItem(p, item.level, item.id, { d: Math.round(d * 1000) / 1000, auto: false }));
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [found, item]);
+  if (found && item) {
+    const it = found.item, w = wallFrame(plan, item.level, found.room, it.loop, it.edge);
+    if (!w) return null;
+    const lo = it.kind === 'railing' ? 0 : it.sill, hi = it.kind === 'railing' ? it.height : it.sill + it.height;
+    const c = w.at(it.d);
+    return (
+      <group>
+        <mesh position={[c[0], w.y + (lo + hi) / 2, c[1]]} rotation={[0, w.ry, 0]} raycast={() => null}>
+          <boxGeometry args={[it.width + 0.04, hi - lo + 0.04, WALL + 0.08]} />
+          <meshBasicMaterial {...GLOW} />
+        </mesh>
+        <ItemCard plan={plan} level={item.level} at={[c[0], w.y + hi * 0.8, c[1]]} id={it.id} />
+      </group>
+    );
+  }
+  if (tool === 'walls' && wall) {
+    const w = wallFrame(plan, wall.level, wall.room, wall.loop, wall.edge), l = loopOf(plan, wall);
+    if (!w || !l) return null;
+    const H = l.heights[wall.edge] ?? 0, c = w.at(w.L / 2);
+    return (
+      <mesh position={[c[0], w.y + H / 2, c[1]]} rotation={[0, w.ry, 0]} raycast={() => null}>
+        <boxGeometry args={[w.L + 0.02, H + 0.02, WALL + 0.06]} />
+        <meshBasicMaterial {...GLOW} opacity={0.14} />
+      </mesh>
+    );
+  }
+  return null;
+}
+
+function ItemCard({ plan, level, id, at }: { plan: Plan; level: number; id: string; at: [number, number, number] }) {
+  const units = useView((s) => s.units), change = usePlan((s) => s.change), tool = useTool((s) => s.tool);
+  const f = findItem(plan, level, id);
+  if (!f) return null;
+  const it = f.item, L = (m: number) => fmtLen(m, units);
+  const up = (patch: Parameters<typeof updateItem>[3]) => change(updateItem(plan, level, id, { ...patch, auto: false }));
+  const swing = it.swing ?? DOOR_SWING;
+  return (
+    <Html position={at} zIndexRange={[20, 0]}>
+      <div className="card3d" style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="row"><b>{ITEM_DEFAULTS[it.kind].label}</b><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
+        <dl>
+          <dt>Size</dt><dd>{L(it.width)} × {L(it.height)}</dd>
+          {it.kind !== 'railing' && <><dt>{it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor'}</dt><dd>{L(it.sill)}</dd></>}
+        </dl>
+        {it.kind === 'door' && (
+          <div className="row">
+            <label htmlFor={`cswing-${id}`}>Open</label>
+            <input id={`cswing-${id}`} type="range" min={0} max={110} step={1} value={swing} onChange={(e) => up({ swing: +e.target.value })} />
+            <span className="mute">{Math.round(swing)}°</span>
+          </div>
+        )}
+        <div className="row">
+          {(it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding') && <button onClick={() => up({ hingeEnd: !it.hingeEnd })}>Flip</button>}
+          {(it.kind === 'door' || it.kind === 'barn') && <button onClick={() => up({ outward: !it.outward })}>Other side</button>}
+          {tool !== 'walls' && <button onClick={() => useTool.getState().pick('walls')}>More…</button>}
+          <button aria-label={`Delete ${ITEM_DEFAULTS[it.kind].label}`} onClick={() => { change(deleteItem(plan, level, id)); useTool.getState().set({ item: undefined }); }}>Delete</button>
+        </div>
+        <small className="mute">← → slide it along the wall</small>
+      </div>
+    </Html>
+  );
+}
+
 /** Room names (and "Balcony") floating just above each floor. */
 function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
   const names = useMemo(
@@ -408,12 +525,40 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     e.stopPropagation();
     if (e.delta > 6) return;
     const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object));
+    // the door, window, mirror or railing a tap landed on, if any
+    const itemHit = () => {
+      if (!hit || !plan || !ITEM_LOOKS.includes(hit.object.userData.material)) return undefined;
+      const wl = levelAt(plan, hit.point.y - 0.31);
+      const f = itemNear(plan, wl, [hit.point.x, hit.point.z], hit.point.y - (plan.levels[wl]?.y ?? 0));
+      return f && { level: wl, id: f.item.id };
+    };
+    if (tool === 'walls') {
+      // a door, window and so on picks it; a wall picks that wall (the side you're looking from)
+      const t = useTool.getState();
+      const item = itemHit();
+      if (item) return t.set({ item, wall: undefined });
+      const m = hit?.object.userData.material as string | undefined;
+      if (!hit || !plan || (m !== 'wall' && m !== 'trim')) return t.set({ item: undefined, wall: undefined });
+      const wl = levelAt(plan, hit.point.y - 0.31), p: [number, number] = [hit.point.x, hit.point.z];
+      const near = hit.point.clone().addScaledVector(e.ray.direction, -0.2);
+      let room = plan.levels[wl].rooms.findIndex((r) => inRoom(r, [near.x, near.z]));
+      if (room < 0) room = nearestWall(plan, wl, p, 0.4)?.ref.room ?? -1;
+      const r = plan.levels[wl]?.rooms[room], e2 = r && nearestEdge(r, p);
+      if (!r || !e2) return t.set({ item: undefined, wall: undefined });
+      const pts = e2.loop < 0 ? r.outline : r.holes[e2.loop], a = pts[e2.edge], b = pts[(e2.edge + 1) % pts.length];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const d = Math.max(0, Math.min(L, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L));
+      return t.set({ wall: { level: wl, room, loop: e2.loop, edge: e2.edge, d: Math.round(d * 100) / 100 }, item: undefined, selected: undefined, stair: undefined });
+    }
     if (picks(tool) && tool !== 'furniture') {
-      // tapping a piece picks it (to turn or delete it); tapping anything else lets it go
+      // tapping a piece picks it (to turn or delete it), and so does tapping a door or window;
+      // tapping anything else lets it go
       let o: THREE.Object3D | null = hit?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
       const st = !o && hit && plan && isStairPart(hit.object) ? stairAt(plan, hit.point) : undefined;
-      useTool.getState().set({ selected: o?.userData.furnitureId, stair: st && { level: st.level, id: st.st.id } });
+      const item = !o && !st ? itemHit() : undefined;
+      if (item) return useTool.getState().set({ item });
+      useTool.getState().set({ selected: o?.userData.furnitureId, stair: st && { level: st.level, id: st.st.id }, item: undefined });
       return;
     }
     if (tool === 'furniture') {
@@ -434,8 +579,12 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         const st = stairAt(plan, hit.point);
         if (st) return t.set({ stair: { level: st.level, id: st.st.id }, selected: undefined });
       }
+      if (!t.armed) {
+        const item = itemHit();
+        if (item) return t.set({ item });
+      }
       const type = usePresets.getState().catalog.find((c) => c.id === t.armed);
-      if (!type) return t.set({ selected: undefined, stair: undefined });
+      if (!type) return t.set({ selected: undefined, stair: undefined, item: undefined });
       // tapped a wall rather than a floor: back the piece onto it, facing the room you're looking from
       const at = hit.point.clone();
       let facing: number | undefined;
@@ -550,6 +699,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {showPlan && <CleanModel plan={shownPlan!} seeThrough={walls === 'see'} />}
         {plan && <FurnitureLayer plan={plan} />}
         {plan && <StairLayer plan={plan} />}
+        {plan && <WallPickLayer plan={plan} />}
         {plan && <RoomNames plan={plan} cutaway={cutaway} />}
         {plan && grid && <PlanGrid plan={plan} cutaway={cutaway} />}
         {/* scans stay mounted when hidden, so they don't reload when switching views */}
@@ -606,7 +756,9 @@ function isStairPart(o: THREE.Object3D): boolean {
 }
 
 /** Tabs where a tap or drag in 3D picks and moves things (the others' taps lay floors, paint or light). */
-const picks = (t: string) => !ACTION_TOOLS.includes(t as never) || t === 'furniture';
+const picks = (t: string) => t !== 'walls' && (!ACTION_TOOLS.includes(t as never) || t === 'furniture');
+/** Looks that belong to doors, windows, mirrors and railings. */
+const ITEM_LOOKS = ['door', 'doorWood', 'doorMetal', 'frame', 'glass', 'mirror', 'rail'];
 
 /** Visible all the way up (three's raycaster also hits objects inside hidden groups). */
 function isShown(o: THREE.Object3D | null): boolean {

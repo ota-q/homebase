@@ -1,0 +1,113 @@
+import { ITEM_DEFAULTS, WALL_KINDS, type WallItemKind } from '../../lib/openings';
+import { addItem, deleteItem, edgeLength, findItem, loopOf, paintWall, setEdgeHeight, setEdgeLength } from '../../lib/planEdit';
+import { levelName } from '../../lib/planSvg';
+import { fmtLen } from '../../lib/units';
+import { usePlan } from '../../store/usePlan';
+import { useTool, type WallSel } from '../../store/useTool';
+import { useView } from '../../store/useView';
+import { ItemEditor } from '../ItemEditor';
+import { NumberField } from '../NumberField';
+
+const roomName = (r: { name?: string; kind?: string }, i: number) => r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${i + 1}`);
+
+/**
+ * Walls: tap a wall, door, window or opening in the 3D view to change it here: size and place, panes,
+ * which way a door swings and how far it's open, what it's made of, colours; or put a new one in the
+ * tapped wall.
+ */
+export function WallsPanel() {
+  const plan = usePlan((s) => s.plan), change = usePlan((s) => s.change);
+  const wall = useTool((s) => s.wall), item = useTool((s) => s.item), set = useTool((s) => s.set);
+  const units = useView((s) => s.units), mode = useView((s) => s.mode), setView = useView((s) => s.set);
+  if (!plan) return <section><h2>Walls</h2><p className="note">Upload scans (or start a plan) first: walls come from the plan.</p></section>;
+  const found = item && findItem(plan, item.level, item.id);
+  return (
+    <>
+      <section>
+        <h2>Walls</h2>
+        <p className="note">
+          Tap a wall, door, window or opening in the 3D view to change it. Drag to turn the view as usual.
+          {mode !== '3d' && <> <button className="link" onClick={() => setView({ mode: '3d' })}>Show 3D</button></>}
+        </p>
+      </section>
+      {found && item && (
+        <section>
+          <h3>{ITEM_DEFAULTS[found.item.kind].label} · {roomName(plan.levels[item.level].rooms[found.room], found.room)}</h3>
+          <ItemEditor
+            plan={plan} level={item.level} id={item.id} onChange={change}
+            onClose={() => set({ item: undefined })}
+            onDelete={() => { change(deleteItem(plan, item.level, item.id)); set({ item: undefined }); }}
+            hint="Arrow keys move it along its wall."
+          />
+        </section>
+      )}
+      {!found && wall && <WallEditor wall={wall} />}
+      {!found && !wall && <p className="note">Nothing picked yet.</p>}
+      <details className="fold" style={{ marginTop: 12 }}>
+        <summary>Every door and window ({plan.levels.reduce((n, l) => n + l.rooms.reduce((m, r) => m + (r.items?.length ?? 0), 0), 0)})</summary>
+        {plan.levels.map((l, li) => l.rooms.map((r, ri) => (r.items ?? []).length > 0 && (
+          <div key={`${li}-${ri}`} style={{ marginTop: 6 }}>
+            <small className="mute">{levelName(plan, li)} · {roomName(r, ri)}</small>
+            {(r.items ?? []).map((it) => (
+              <div className="row" key={it.id}>
+                <span style={{ flex: 1 }}>{ITEM_DEFAULTS[it.kind].label} {fmtLen(it.width, units)} × {fmtLen(it.height, units)}</span>
+                <button className={item?.id === it.id ? 'active' : ''} onClick={() => set({ item: { level: li, id: it.id }, wall: undefined })}>Select</button>
+              </div>
+            ))}
+          </div>
+        )))}
+      </details>
+      <small className="mute" style={{ display: "block", marginTop: 8 }}>New ones start at the sizes in Settings → New doors and windows.</small>
+    </>
+  );
+}
+
+function WallEditor({ wall }: { wall: WallSel }) {
+  const plan = usePlan((s) => s.plan)!, change = usePlan((s) => s.change), set = useTool((s) => s.set);
+  const units = useView((s) => s.units), itemSizes = useView((s) => s.itemSizes);
+  const room = plan.levels[wall.level]?.rooms[wall.room];
+  const ref = { level: wall.level, room: wall.room, loop: wall.loop };
+  const l = loopOf(plan, ref);
+  if (!room || !l || wall.edge >= l.pts.length) return null;
+  const L = edgeLength(l.pts, wall.edge), H = l.heights[wall.edge] ?? 0;
+  const key = `${wall.loop}:${wall.edge}`, paint = room.wallPaint?.[key];
+  const items = (room.items ?? []).filter((it) => it.loop === wall.loop && it.edge === wall.edge).sort((a, b) => a.d - b.d);
+  const add = (kind: WallItemKind) => {
+    const r = addItem(plan, ref, wall.edge, Math.max(0.3, Math.min(L - 0.3, wall.d)), kind, itemSizes);
+    if (!r.id) return;
+    change(r.plan);
+    set({ item: { level: wall.level, id: r.id } });
+  };
+  return (
+    <section>
+      <h3>{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}</h3>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <NumberField label="Length" value={L} onCommit={(v) => v > 0.1 && change(setEdgeLength(plan, ref, wall.edge, v))} />
+        <NumberField label="Height" value={H} onCommit={(v) => change(setEdgeHeight(plan, ref, wall.edge, Math.max(0, v)))} />
+      </div>
+      <div className="row" style={{ marginTop: 6 }}>
+        <label className="num">
+          Paint (this side)
+          <input type="color" value={paint ?? room.paint ?? plan.style?.wall ?? '#e9e9ea'} onChange={(e) => change(paintWall(plan, wall.level, wall.room, wall.loop, wall.edge, e.target.value))} />
+        </label>
+        {paint && <button className="link" onClick={() => change(paintWall(plan, wall.level, wall.room, wall.loop, wall.edge, undefined))}>Use the room's paint</button>}
+      </div>
+      <h3 style={{ marginTop: 10 }}>Put in where you tapped</h3>
+      <div className="seg seg4" role="group" aria-label="Add to this wall">
+        {WALL_KINDS.map((k) => <button key={k} onClick={() => add(k)}>{ITEM_DEFAULTS[k].label}</button>)}
+      </div>
+      {items.length > 0 && (
+        <>
+          <h3 style={{ marginTop: 10 }}>On this wall</h3>
+          {items.map((it) => (
+            <div className="row" key={it.id}>
+              <span style={{ flex: 1 }}>{ITEM_DEFAULTS[it.kind].label} · {fmtLen(it.d - it.width / 2, units)} from the start</span>
+              <button onClick={() => set({ item: { level: wall.level, id: it.id } })}>Edit</button>
+            </div>
+          ))}
+        </>
+      )}
+      <small className="mute">The wall is {fmtLen(L, units)} long; you tapped {fmtLen(wall.d, units)} along it.</small>
+    </section>
+  );
+}

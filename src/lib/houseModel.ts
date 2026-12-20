@@ -1,7 +1,7 @@
 import type { FloorFinish } from './floors';
 import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
 import { stairShape } from './stairs';
-import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish, type WallItem } from './openings';
+import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
 
 /**
  * The clean house as simple solids, from the plan alone (no scan needed): walls with their doors,
@@ -9,7 +9,7 @@ import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish
  * be tested; the 3D view turns it into meshes.
  */
 
-export type Material = 'wall' | 'trim' | 'glass' | 'frame' | 'door' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
+export type Material = 'wall' | 'trim' | 'glass' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
 export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string }
@@ -160,7 +160,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     // outward = right of the direction for a counter-clockwise loop
     const ox = ccw ? uz : -uz, oz = ccw ? -ux : ux;
     const ry = Math.atan2(-dz, dx);
-    const colorOf = (m: Material, own?: string) => own ?? (m === 'wall' ? paints.edge?.(i) ?? paints.paint : m === 'trim' ? paints.trim : m === 'frame' ? paints.frame : m === 'door' ? paints.door : m === 'rail' ? paints.rail : undefined);
+    const colorOf = (m: Material, own?: string) => own ?? (m === 'wall' ? paints.edge?.(i) ?? paints.paint : m === 'trim' ? paints.trim : m === 'frame' ? paints.frame : m === 'door' ? paints.door : m === 'doorWood' ? undefined : m === 'doorMetal' ? undefined : m === 'rail' ? paints.rail : undefined);
     /** a box on this wall: along t0..t1, heights y0..y1, from `off` to `off + depth` outward (negative = into the room) */
     const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color) => {
       if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
@@ -168,12 +168,13 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}) });
     };
     // a leaf turned about a vertical hinge on this wall (an open door)
-    const leaf: LeafFn = (th, dir, side, ang, w, y0, y1, depth, m, color) => {
-      const hx = a[0] + ux * th + ox * side, hz = a[1] + uz * th + oz * side;
+    const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color) => {
       const sgn = side > WALL / 2 ? 1 : -1; // swings to the outside or into the room
+      // the hinge line sits just inside the wall's face, so a shut leaf fills the opening
+      const hx = a[0] + ux * th + ox * (side - (sgn * 0.04) / 2), hz = a[1] + uz * th + oz * (side - (sgn * 0.04) / 2);
       const lx = Math.cos(ang) * ux * dir + Math.sin(ang) * ox * sgn, lz = Math.cos(ang) * uz * dir + Math.sin(ang) * oz * sgn;
-      const c = colorOf(m, color);
-      out.push({ c: [hx + (lx * w) / 2, yL + (y0 + y1) / 2, hz + (lz * w) / 2], s: [w, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}) });
+      const c = colorOf(m, color), mid = (w0 + w1) / 2;
+      out.push({ c: [hx + lx * mid, yL + (y0 + y1) / 2, hz + lz * mid], s: [w1 - w0, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}) });
     };
     // runs a hair past both ends so neighbouring walls overlap: no seam at the corners
     const start = convex[i] ? -WALL : -0.004, end = L + (convex[(i + 1) % n] ? WALL : 0.004);
@@ -200,7 +201,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
 
 type BoxFn = (t0: number, t1: number, y0: number, y1: number, m: Material, off?: number, depth?: number, color?: string) => void;
 /** hinge at `th` along the wall, leaf running `dir` (±1) along it, at `side` (0 = room face, WALL = outside face), opened `ang` */
-type LeafFn = (th: number, dir: number, side: number, ang: number, w: number, y0: number, y1: number, depth: number, m: Material, color?: string) => void;
+type LeafFn = (th: number, dir: number, side: number, ang: number, w0: number, w1: number, y0: number, y1: number, depth: number, m: Material, color?: string) => void;
 
 function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
   const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2, y0 = it.sill, y1 = it.sill + it.height, f = 0.05, col = it.color;
@@ -240,8 +241,19 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       if (it.kind !== 'barn') casing(true, false);
       if (it.kind === 'door') {
         // drawn a little open, so which way it swings shows
-        const end = !!it.hingeEnd, side = it.outward ? WALL : 0;
-        leaf(end ? t1 - 0.005 : t0 + 0.005, end ? -1 : 1, side, 0.42, it.width - 0.01, y0 + 0.01, y1 - 0.005, 0.04, 'door', col);
+        const end = !!it.hingeEnd, side = it.outward ? WALL : 0, ang = (Math.max(0, Math.min(110, it.swing ?? DOOR_SWING)) * Math.PI) / 180;
+        const part = (w0: number, w1: number, b: number, t: number, m: Material, depth: number, c: string | undefined) => leaf(end ? t1 - 0.005 : t0 + 0.005, end ? -1 : 1, side, ang, w0, w1, b, t, depth, m, c);
+        const W = it.width - 0.01, B = y0 + 0.01, T = y1 - 0.005;
+        const leafM: Material = it.make === 'wood' ? 'doorWood' : it.make === 'metal' ? 'doorMetal' : 'door';
+        if (it.make === 'glass') {
+          // a glass leaf: a slim frame round one big pane
+          const s = 0.06;
+          part(0, s, B, T, 'frame', 0.04, col); part(W - s, W, B, T, 'frame', 0.04, col);
+          part(s, W - s, B, B + 0.1, 'frame', 0.04, col); part(s, W - s, T - s, T, 'frame', 0.04, col);
+          part(s, W - s, B + 0.1, T - s, 'glass', 0.012, undefined);
+        } else part(0, W, B, T, leafM, 0.04, col);
+        // a handle on the far edge, on both faces
+        part(W - 0.1, W - 0.06, y0 + 0.98, y0 + 1.02, 'rail', 0.1, undefined);
       }
       if (it.kind === 'sliding') {
         // two panels in two tracks; flipping swaps which one runs in the outer (moving) track

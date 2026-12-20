@@ -8,7 +8,7 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { PAINTS } from '../../lib/paints';
-import { PLANTS, SHAPES, STAIR_ENTRIES, type PlantKind } from '../../lib/furniture';
+import { FRAME, MIRROR_SHAPES, PLANTS, SHAPES, STAIR_ENTRIES, type MirrorShape, type PlantKind } from '../../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
@@ -43,6 +43,68 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
         <button className="pill" onClick={() => to(Math.round(deg / 90) * 90)}>Square to walls</button>
       </div>
       <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. Drag a piece to move it, in 3D or on the plan.</p>
+    </>
+  );
+}
+
+/** Shrink a picture to at most `max` pixels across, as a JPEG data URL small enough to keep with the plan. */
+async function smallImage(file: File, max = 1024): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close();
+  return cv.toDataURL('image/jpeg', 0.85);
+}
+
+/** Mirrors and pictures: outline, frame width (or none), and the picture itself. */
+function FrameOptions({ piece, edit }: { piece: Furniture; edit: (patch: Partial<Furniture>) => void }) {
+  const [busy, setBusy] = useState('');
+  const fw = piece.frame ?? FRAME;
+  return (
+    <>
+      {piece.shape === 'mirror' && (
+        <div className="seg seg3" role="group" aria-label="Mirror shape" style={{ marginTop: 8 }}>
+          {(Object.keys(MIRROR_SHAPES) as MirrorShape[]).map((k) => (
+            <button key={k} className={(piece.variant ?? 'rect') === k ? 'active' : ''} onClick={() => edit(k === 'circle' ? { variant: k, size: [Math.min(piece.size[0], piece.size[1]), Math.min(piece.size[0], piece.size[1]), piece.size[2]] } : { variant: k })}>{MIRROR_SHAPES[k]}</button>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
+        <NumberField label="Frame" value={fw} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.2, v)) })} />
+        <label className="row" style={{ gap: 4 }}>
+          <input type="checkbox" checked={fw === 0} onChange={(e) => edit({ frame: e.target.checked ? 0 : FRAME })} /> {piece.shape === 'mirror' ? 'Frameless' : 'No frame (canvas)'}
+        </label>
+      </div>
+      {piece.shape === 'picture' && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <label className="pill filepick">
+            {piece.art ? 'Change picture' : 'Upload a picture'}
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setBusy('Reading…');
+              try {
+                const art = await smallImage(file);
+                const img = await createImageBitmap(file);
+                // keep the frame's width; its height follows the picture's shape
+                const fwm = piece.frame ?? FRAME, inner = piece.size[0] - 2 * fwm;
+                const h = Math.round((inner * (img.height / img.width) + 2 * fwm) * 100) / 100;
+                img.close();
+                edit({ art, size: [piece.size[0], Math.max(0.1, h), piece.size[2]] });
+                setBusy('');
+              } catch {
+                setBusy('Could not read that picture.');
+              }
+            }} />
+          </label>
+          {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Use the sample painting</button>}
+        </div>
+      )}
+      {busy && <p className="note">{busy}</p>}
+      <p className="note">The colour and finish above are the frame's{piece.shape === 'mirror' ? ' (wood, metal, brass…)' : ''}. Width and height are in Size.</p>
     </>
   );
 }
@@ -131,6 +193,13 @@ export function FurniturePanel() {
               </div>
             </>
           )}
+          {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
+          {piece.shape === 'rail' && (
+            <div className="seg seg2" role="group" aria-label="Clothes" style={{ marginTop: 8 }}>
+              <button className={piece.variant !== 'bare' ? 'active' : ''} onClick={() => edit({ variant: undefined })}>With clothes</button>
+              <button className={piece.variant === 'bare' ? 'active' : ''} onClick={() => edit({ variant: 'bare' })}>Empty</button>
+            </div>
+          )}
           <Turn piece={piece} planAngle={plan.angle} onTurn={(angle) => edit({ angle })} />
           <div className="btnrow">
             <button className="pill" onClick={() => {
@@ -146,6 +215,7 @@ export function FurniturePanel() {
               await addToCatalog({
                 name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}),
                 ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
+                ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
               });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>

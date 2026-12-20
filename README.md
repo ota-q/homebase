@@ -145,12 +145,15 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 The rail on the left picks a tab, and with it what a one-finger drag (or left-drag) does, so the view doesn't always move:
 - **Upload**: add scans (GLB/OBJ), and stitch them;
 - **View**: **Plan** (the floor plan from above: drag rooms, furniture, corners and walls; add rooms, columns, floors, doors, windows, mirrors, railings and stairs), **Elevation** (any side of the home from outside, or a room's wall from inside with its furniture), or **3D** (drag to orbit; Scans / Clean / Both, the cutaway height, solid or see-through walls and the grid). Drag a piece of furniture to move it;
+- **Walls**: tap a wall, door, window or opening in 3D to change it there: a wall's length, height and paint, or a new door, window, opening, mirror or railing where you tapped; a door or window's size, place, panes, swing, how far a door stands open, what it's made of (painted, wood, glass or metal) and its colour. Arrow keys slide a picked door or window along its wall;
 - **Floors**: concrete, wood, carpet, tile (square, long, hexagon or penny round) or vinyl, at any angle, room by room. Under **Walls & paint**: paint walls one at a time or room by room, furniture, ceilings, trim, frames, doors, railings and stairs;
-- **Furniture**: place, drag, turn (all the way round, with snapping), colour, finish and size pieces, hang wall-mounted ones, add stairs, or add one from a product link;
+- **Furniture**: place, drag, turn (all the way round, with snapping), colour, finish and size pieces, hang wall-mounted ones (shelves, cabinets, mirrors, pictures with your own image), add stairs, or add one from a product link. Pieces only go inside rooms and can't pass through walls. A picked piece glows, with a card beside it (size, height off the floor, distance to the nearest wall); arrow keys move it (Shift for 10× steps);
 - **Lighting**: lamps of many kinds (table, floor, hanging, paper lantern, light strip, LED puck, wall sconce, pot light) in white or colour, the time of day, and the sun for your home's location;
 - **Settings**: house or condo, make the floor plan from the scans or start blank, download SVGs, sizes new doors and windows start at, and saved houses (presets).
 
-With every tool, two fingers or the right mouse button still move the view.
+With every tool, two fingers or the right mouse button still move the view, and dragging outside the house pans it. In View, Upload and Settings a tap picks a piece, stairs, or a door or window, and shows its card.
+
+Lengths show in metres, centimetres, inches or feet and inches (Settings → Units). In any number box, the up and down arrow keys step the value (Shift for 10×), and dragging the box's label sideways scrubs it. You can type any unit: `90cm`, `35in`, `6'2"`.
 
 Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.
 
@@ -160,7 +163,7 @@ In Furniture, paste a product page's link and press **Get size**. Claude reads t
 
 ### Doors, windows and walls
 
-On the plan, a door can be hinged on the other side and can swing in or out. A barn door can slide either way or hang on either face of the wall, and a sliding door can swap its moving panel. Windows can have one, two or three panes, a grid, or a transom. Railings can be glass or bars. A window put on a door goes above it, as wide as the door, like a transom. Walls have skirting, casings and sills. They overlap at the corners and the floors and ceilings run in under them, so no light leaks through the seams.
+On the plan or in the Walls tab, a door can be hinged on the other side, swing in or out, stand open at any angle from shut to 110°, and be painted, wood, glass or metal. A barn door can slide either way or hang on either face of the wall, and a sliding door can swap its moving panel. Windows can have one, two or three panes, a grid, or a transom. Railings can be glass or bars. A window put on a door goes above it, as wide as the door, like a transom. Walls have skirting, casings and sills. They overlap at the corners and the floors and ceilings run in under them, so no light leaks through the seams.
 
 ### Mezzanines
 
@@ -378,4 +381,4 @@ sun.intensity = elevation * 2.5;
 
 ## Dev mode
 
-Turn on **Settings → Developer → Dev mode** (or open the app with `?dev` at the end of the address). Press **Tag**, tap any spot in the app and write what should change there. Notes stay in this browser as numbered pins and in the **Notes** list. From there, **Send open notes as an issue** opens a new GitHub issue in this repository, filled in and labelled `dev-note` (nothing is sent until you submit it there; issues here are public), and **Copy open notes** copies them to paste into a chat. Claude reads open `dev-note` issues before the next round of changes (see `CLAUDE.md`).
+Turn on **Settings → Developer → Dev mode** (or open the app with `?dev` at the end of the address). Press **Tag**, tap any spot in the app and write what should change there. Notes stay in this browser as numbered pins and in the **Notes** list. To send notes without copying anything, save a GitHub token once in the Notes list: a fine-grained personal access token for this repository only, with **Issues: Read and write** (github.com → Settings → Developer settings → Fine-grained tokens). It stays in this browser and is sent only to api.github.com. Each note is then filed as its own `dev-note` issue as soon as you save it (issues here are public), and is marked done when its issue is closed. Without a token, **Send open notes as an issue** opens a filled-in issue for you to submit, and **Copy open notes** copies them to paste into a chat. Claude reads open `dev-note` issues before the next round of changes (see `CLAUDE.md`).

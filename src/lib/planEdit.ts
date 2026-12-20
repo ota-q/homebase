@@ -463,3 +463,30 @@ export function gridOrigin(plan: Floorplan): Pt {
   if (!pts.length) return [0, 0];
   return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))];
 }
+
+/**
+ * The door, window, opening, mirror or railing at a point in the scene (plan x/z, height y above the
+ * level's floor): in or on a wall, or an open door's leaf standing out from it.
+ */
+export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { room: number; item: WallItem } | undefined {
+  let best: { room: number; item: WallItem; score: number } | undefined;
+  plan.levels[level]?.rooms.forEach((room, ri) => {
+    for (const it of room.items ?? []) {
+      const pts = it.loop < 0 ? room.outline : room.holes[it.loop];
+      if (!pts) continue;
+      const a = pts[it.edge], b = pts[(it.edge + 1) % pts.length], L = len(sub(b, a));
+      if (!a || !b || L < 1e-6) continue;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      const t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, across = Math.abs((p[0] - a[0]) * -uz + (p[1] - a[1]) * ux);
+      const lo = it.kind === 'railing' ? 0 : it.sill, hi = it.kind === 'railing' ? it.height : it.sill + it.height;
+      if (y < lo - 0.12 || y > hi + 0.12) continue;
+      const along = Math.abs(t - it.d) - it.width / 2;
+      // a door's leaf can stand a whole width out from the wall
+      const reach = it.kind === 'door' || it.kind === 'barn' ? it.width + 0.1 : 0.3;
+      if (along > 0.08 || across > reach) continue;
+      const score = Math.max(0, along) + across * 0.5;
+      if (!best || score < best.score) best = { room: ri, item: it, score };
+    }
+  });
+  return best && { room: best.room, item: best.item };
+}
