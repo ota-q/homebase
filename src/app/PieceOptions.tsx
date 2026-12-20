@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, FABRIC_PARTS, FABRICS, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, FABRIC_PARTS, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -236,6 +236,21 @@ function GlassOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
 }
 
 /** Buttons for one choice among a few, with the chosen one lit. */
+/** A count to step up or down, with Auto (unset) to go back to what the piece's size gives. */
+function Stepper({ label, value, min, max, auto, onSet }: { label: string; value: number; min: number; max: number; auto: boolean; onSet: (n: number | undefined) => void }) {
+  return (
+    <>
+      <div className="seglabel">{label}</div>
+      <div className="row stepper" role="group" aria-label={label}>
+        <button className="pill" aria-label={`Fewer: ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onSet(value - 1)}>−</button>
+        <output aria-live="polite" style={{ minWidth: '2.2em', textAlign: 'center' }}>{value}</output>
+        <button className="pill" aria-label={`More: ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onSet(value + 1)}>+</button>
+        <button className={'pill' + (auto ? ' active' : '')} aria-pressed={auto} onClick={() => onSet(undefined)} title="As many as its width gives">Auto</button>
+      </div>
+    </>
+  );
+}
+
 function Seg<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: Record<K, string>; onPick: (k: K) => void }) {
   const keys = Object.keys(options) as K[];
   return (
@@ -321,6 +336,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       )}
       {(FABRIC_PARTS[piece.shape] ?? []).map((k) => <FabricOptions key={k} part={k} piece={piece} edit={edit} compact={compact} />)}
       {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
+      {DOORED[piece.shape] && (
+        <>
+          <Stepper label={piece.shape === 'drawers' ? 'Drawers across' : 'Doors'} value={doorsOf(piece)} min={1} max={maxDoors(piece.size[0])} auto={piece.doors === undefined}
+            onSet={(n) => edit({ doors: n })} />
+          {piece.shape === 'drawers' && <Stepper label="Rows of drawers" value={drawerRows(piece)} min={1} max={Math.max(1, Math.floor((piece.size[1] - 0.08) / 0.1))} auto={piece.rows === undefined} onSet={(n) => edit({ rows: n })} />}
+        </>
+      )}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
   );

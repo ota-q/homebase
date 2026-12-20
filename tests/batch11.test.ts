@@ -54,3 +54,30 @@ describe('sculpted pillow', () => {
     expect(parts.filter((p) => p.seam).every((p) => !p.model)).toBe(true);
   });
 });
+
+import { DOORED, doorsOf, drawerRows, maxDoors } from '../src/lib/furniture';
+
+describe('door counts', () => {
+  const fronts = (f: Parameters<typeof furnitureParts>[0]) => furnitureParts(f).filter((p) => p.kind === 'box' && p.tone >= 1.03 && p.s[2] <= 0.02 && p.s[0] > 0.05).length;
+  it('every piece with doors keeps what it had, unless set', () => {
+    expect(doorsOf(piece('Kitchen counter'))).toBe(4);
+    expect(doorsOf(piece('TV unit'))).toBe(2);
+    for (const shape of Object.keys(DOORED)) {
+      const c = CATALOG.find((x) => x.shape === shape);
+      if (c) expect(doorsOf(placeFurniture(c, 0, [0, 0]))).toBeGreaterThanOrEqual(1);
+    }
+  });
+  it('draws as many doors as asked, within what fits', () => {
+    for (const name of ['Kitchen counter', 'TV unit']) {
+      const f = piece(name);
+      for (const n of [1, 3, 5]) expect(fronts({ ...f, doors: n })).toBe(n);
+    }
+    const narrow = { ...piece('TV unit'), size: [0.3, 0.5, 0.4] as [number, number, number], doors: 9 };
+    expect(doorsOf(narrow)).toBe(maxDoors(0.3));
+  });
+  it('a dresser takes drawers across and rows', () => {
+    const f = { ...piece('Dresser'), doors: 3, rows: 4 };
+    expect(doorsOf(f)).toBe(3);
+    expect(drawerRows(f)).toBe(4);
+  });
+});

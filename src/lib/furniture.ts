@@ -98,6 +98,10 @@ export interface Furniture {
   pile?: Pile;
   /** Projectors: how far the lens is tipped up, degrees (unset: PROJECTOR_TILT). */
   tilt?: number;
+  /** Cabinets, consoles, counters, sinks and TV units: doors across (dressers: drawers across). Unset: by width. */
+  doors?: number;
+  /** Dressers: rows of drawers. Unset: by height. */
+  rows?: number;
 }
 
 /** A common screen size: its diagonal (inches) and shape (width over height). */
@@ -188,6 +192,8 @@ export interface FurnitureType {
   fabrics?: Fabrics;
   mask?: string;
   pile?: Pile;
+  doors?: number;
+  rows?: number;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -291,7 +297,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -315,7 +321,7 @@ const extents = new Map<string, { min: [number, number, number]; max: [number, n
  * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
  */
 export function extent(f: Parameters<typeof furnitureParts>[0]): { min: [number, number, number]; max: [number, number, number] } {
-  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, (f as { tilt?: number }).tilt]);
+  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -433,7 +439,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true, cloth: 'weave' });
@@ -521,10 +527,10 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return [box(0, h * 0.53, 0, w, 0.04, d), ...legs(h * 0.51, 0.02, 0.035), box(0, h * 0.78, -d / 2 + 0.03, w, h * 0.45, 0.04)];
     case 'cabinet': {
       // a plinth, the carcass, and one or two doors with their handles where they meet
-      const doors = w > 0.7 ? 2 : 1, dw = w / doors, base = 0.08, gy = Math.min(base + (h - base) * 0.5, 1.05);
+      const doors = doorsOf(f), dw = w / doors, base = 0.08, gy = Math.min(base + (h - base) * 0.5, 1.05);
       const parts: Part[] = [box(0, base / 2, 0, w - 0.04, base, d - 0.04, 0.6), { ...box(0, base + (h - base) / 2, -0.01, w, h - base, d - 0.02), round: 0.008 }];
       for (let k = 0; k < doors; k++) {
-        const cx = -w / 2 + dw * (k + 0.5), hx = doors === 1 ? dw / 2 - 0.05 : k === 0 ? dw / 2 - 0.04 : -dw / 2 + 0.04;
+        const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
         parts.push(box(cx, base + (h - base) / 2, d / 2 - 0.007, dw - 0.006, h - base - 0.006, 0.014, 1.04), ...grip(hs, cx + hx, gy, d / 2, true, Math.min(0.3, h * 0.2)));
       }
       return parts;
@@ -540,7 +546,12 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       const zs = SCREEN_SIZES.tv!.find((x) => x.key === f.inches), area = zs && screenArea(zs);
       const tw = area ? area[0] + 0.02 : Math.min(w * 0.85, 1.45), th = area ? area[1] + 0.02 : 0.84, z = -d / 2 + 0.1;
       return [
-        box(0, h / 2, 0, w, h, d), box(0, h / 2, d / 2 + 0.003, 0.006, h - 0.06, 0.004, 0.6), ...grip(hs, -0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)), ...grip(hs, 0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)),
+        box(0, h / 2, 0, w, h, d),
+        // its doors, each a little proud with its handle near where it meets its neighbour
+        ...Array.from({ length: doorsOf(f) }, (_, k) => {
+          const n = doorsOf(f), dw = w / n, cx = -w / 2 + dw * (k + 0.5), hx = handleSide(n, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
+          return [box(cx, h / 2, d / 2 + 0.003, dw - 0.006, h - 0.04, 0.006, 1.03), ...grip(hs, cx + hx, h / 2, d / 2 + 0.006, true, Math.min(0.2, h * 0.4))];
+        }).flat(),
         // two feet near the ends: a short post into the TV's bottom edge, splitting into a V of legs that
         // splay out sideways, one forward and one back
         ...[-1, 1].flatMap((sx) => {
@@ -594,7 +605,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
     case 'counter': {
       // cupboards under the worktop, about 60 cm a door, each with its handle near the top
-      const n = Math.max(1, Math.round(w / 0.6)), dw = (w - 0.04) / n;
+      const n = doorsOf(f), dw = (w - 0.04) / n;
       const parts: Part[] = [box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), { ...box(0, h - 0.02, 0, w, 0.04, d, 1.15), round: 0.006 }];
       for (let k = 0; k < n; k++) {
         const cx = -w / 2 + 0.02 + dw * (k + 0.5);
@@ -698,7 +709,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'sink': {
       // a base cabinet open at the top, the counter with the basin's opening, a steel basin with rounded corners, and the tap behind it
       const top = 0.04, base = 0.1, deep = 0.2, bw = Math.min(w - 0.16, 0.6), bd = Math.min(d * 0.6, 0.42), bz = 0.03;
-      const low = Math.max(base + 0.1, h - top - deep - 0.03), doors = w > 0.6 ? 2 : 1, dw = (w - 0.04) / doors;
+      const low = Math.max(base + 0.1, h - top - deep - 0.03), doors = doorsOf(f), dw = (w - 0.04) / doors;
       const parts: Part[] = [
         box(0, base / 2, -0.03, w - 0.08, base, d - 0.1, 0.45),
         box(0, base + (low - base) / 2, 0, w - 0.04, low - base, d - 0.04, 0.85),
@@ -711,7 +722,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         ...tap(f.faucet ?? 'straight', 0, h, bz - bd / 2 - 0.045, 0, f.faucet === 'curved' ? 0.13 : 0.2, 0.06 + bd * 0.4),
       ];
       for (let k = 0; k < doors; k++) {
-        const cx = -w / 2 + 0.02 + dw * (k + 0.5), hx = doors === 1 ? dw / 2 - 0.05 : k === 0 ? dw / 2 - 0.04 : -dw / 2 + 0.04;
+        const cx = -w / 2 + 0.02 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
         parts.push(box(cx, base + (h - top - base) / 2, d / 2 - 0.012, dw - 0.006, h - top - base - 0.01, 0.016, 1.04), ...grip(hs, cx + hx, h - top - 0.12, d / 2 - 0.004, true, 0.14));
       }
       return parts;
@@ -728,7 +739,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'projector': return projectorParts(f);
     case 'vanity': {
       // a cabinet with doors, the counter, a basin bowl standing on it (hollow, curving down to the drain) and a low tap
-      const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = w > 0.5 ? 2 : 1, dw = w / doors;
+      const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = doorsOf(f), dw = w / doors;
       const parts: Part[] = [
         { ...box(0, (h - top) / 2, -0.01, w, h - top, d - 0.02, 0.9), round: 0.01 },
         { ...box(0, h - top / 2, 0, w, top, d, 1.15), round: 0.008 },
@@ -737,7 +748,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         ...tap(f.faucet ?? 'straight', 0, h, bz - rz - 0.035, 0, f.faucet === 'curved' ? 0.1 : 0.17, rz + 0.02),
       ];
       for (let k = 0; k < doors; k++) {
-        const cx = -w / 2 + dw * (k + 0.5), hx = doors === 1 ? dw / 2 - 0.05 : k === 0 ? dw / 2 - 0.04 : -dw / 2 + 0.04;
+        const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
         parts.push(box(cx, (h - top) / 2 + 0.02, d / 2 - 0.007, dw - 0.006, h - top - 0.05, 0.014, 1.04), ...grip(hs, cx + hx, h - top - 0.1, d / 2, true, 0.12));
       }
       return parts;
@@ -763,9 +774,9 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'wallcab': {
-      const doors = w < 0.5 ? 1 : 2, dw = w / doors, parts: Part[] = [{ ...box(0, h / 2, 0, w, h, d, 0.95), round: 0.006 }];
+      const doors = doorsOf(f), dw = w / doors, parts: Part[] = [{ ...box(0, h / 2, 0, w, h, d, 0.95), round: 0.006 }];
       for (let k = 0; k < doors; k++) {
-        const cx = -w / 2 + dw * (k + 0.5), hx = doors === 1 ? dw / 2 - 0.05 : k === 0 ? dw / 2 - 0.04 : -dw / 2 + 0.04;
+        const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
         parts.push(box(cx, h / 2, d / 2 + 0.006, dw - 0.008, h - 0.01, 0.012, 1.05), ...grip(hs, cx + hx, Math.min(0.12, h / 2), d / 2 + 0.012, true, 0.12));
       }
       return parts;
@@ -800,9 +811,11 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     }
     case 'console': {
       const parts: Part[] = [...legs(0.12, 0.04, 0.035, 0.5), { ...box(0, (h + 0.12) / 2, 0, w, h - 0.12, d), round: 0.006 }];
-      for (const k of [-1, 0, 1]) {
-        parts.push(box((k * w) / 3, (h + 0.12) / 2, d / 2 + 0.003, w / 3 - 0.008, h - 0.15, 0.006, 1.03));
-        parts.push(...grip(hs, (k * w) / 3, h - 0.08, d / 2 + 0.006, false, Math.min(0.16, w / 6)));
+      const n = doorsOf(f), dw = w / n;
+      for (let k = 0; k < n; k++) {
+        const cx = -w / 2 + dw * (k + 0.5);
+        parts.push(box(cx, (h + 0.12) / 2, d / 2 + 0.003, dw - 0.008, h - 0.15, 0.006, 1.03));
+        parts.push(...grip(hs, cx, h - 0.08, d / 2 + 0.006, false, Math.min(0.16, dw / 2)));
       }
       return parts;
     }
@@ -924,7 +937,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     }
     case 'drawers': {
       // rows of drawers (two across on a wide dresser), each with a knob
-      const leg = 0.08, rows = Math.max(2, Math.round((h - leg) / 0.24)), cols = w > 1 ? 2 : 1, rh = (h - leg - 0.04) / rows, cw = (w - 0.04) / cols;
+      const leg = 0.08, rows = drawerRows(f), cols = doorsOf(f), rh = (h - leg - 0.04) / rows, cw = (w - 0.04) / cols;
       const parts: Part[] = [...legs(leg, 0.03, 0.04, 0.6), box(0, leg + (h - leg) / 2, -0.01, w, h - leg, d - 0.02)];
       for (let rI = 0; rI < rows; rI++) {
         for (let c = 0; c < cols; c++) {
@@ -1087,6 +1100,26 @@ function seatsOf(f: { seats?: number; name?: string }): number | undefined {
 }
 
 /** A cylinder from a to b (stems, branches, cactus arms). */
+/** Pieces whose doors (or drawers) can be counted, and how many they get from their width when not set. */
+export const DOORED: Partial<Record<Shape, (w: number) => number>> = {
+  cabinet: (w) => (w > 0.7 ? 2 : 1), wallcab: (w) => (w < 0.5 ? 1 : 2), sink: (w) => (w > 0.6 ? 2 : 1), vanity: (w) => (w > 0.5 ? 2 : 1),
+  counter: (w) => Math.max(1, Math.round(w / 0.6)), console: () => 3, tv: () => 2, drawers: (w) => (w > 1 ? 2 : 1),
+};
+/** The most doors a piece can take: none narrower than 12 cm. */
+export const maxDoors = (w: number) => Math.max(1, Math.min(12, Math.floor(w / 0.12)));
+/** How many doors (dressers: drawers) across a piece has. */
+export function doorsOf(f: { shape: Shape; size: [number, number, number]; doors?: number }): number {
+  const auto = DOORED[f.shape]?.(f.size[0]) ?? 1;
+  return Math.max(1, Math.min(maxDoors(f.size[0]), Math.round(f.doors ?? auto)));
+}
+/** A dresser's rows of drawers. */
+export function drawerRows(f: { size: [number, number, number]; rows?: number }): number {
+  const h = f.size[1], most = Math.max(1, Math.floor((h - 0.08) / 0.1));
+  return Math.max(1, Math.min(most, Math.round(f.rows ?? Math.max(2, Math.round((h - 0.08) / 0.24)))));
+}
+/** Which edge of door `k` of `n` its handle goes near: doors pair up and meet in the middle; an odd one out at the end is hinged on the outside, its handle on its inner edge. */
+const handleSide = (n: number, k: number) => (n === 1 ? 1 : k === n - 1 && n % 2 ? -1 : k % 2 ? -1 : 1);
+
 /** How far a projector's lens points up unless set, degrees. */
 export const PROJECTOR_TILT = 10;
 /** Projector tilts to pick from, degrees. */

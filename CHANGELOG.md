@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Number of doors**: cabinets and wardrobes, wall cabinets, kitchen counters, kitchen and bathroom sink units, consoles and TV units can have as many doors across as you like (− and +; Auto goes back to what the width gives). Doors pair up with their handles where they meet. Dressers take **drawers across** and **rows of drawers**.
 - **Projector**: a small round projector tipped up on a stand (frosted foot, orange pivot knob). Switch it on and it throws its picture onto the wall it faces, as wide as the distance allows (83 cm per metre), with a faint cone of light from the lens. Show a picture or a GIF on it like any screen. **Tilt** tips the lens up 0–45°; turn it to aim it. Set it on a table by tapping the table.
 - **Countertop sink**: a boxy basin with straight sides and a flat rim, and a tall tap behind it (straight or curved). Tap a counter to stand it on top; elsewhere it stands at counter height.
 - **Sculpted pillows**: throw pillows, lumbar pillows and bed pillows now use a real modelled pillow, plump with pinched, drawn-in corners and creases where the cover gathers. Patterns and pictures lie across its face as before.
