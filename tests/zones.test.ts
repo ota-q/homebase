@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Floorplan } from '../src/lib/floorplan';
 import type { Lamp } from '../src/db/schema';
 import { addZone, deleteZone, inZone, moveZone, moveZoneCorner, setZone, zoneArea, zoneAt } from '../src/lib/zones';
-import { addItem, moveRoom } from '../src/lib/planEdit';
+import { addItem, moveRoom, updateItem } from '../src/lib/planEdit';
 import { houseModel } from '../src/lib/houseModel';
 import { facePuck, onWallLamp, puckFacing } from '../src/lib/lamps';
 import { CATALOG, furnitureParts, sizedScreen } from '../src/lib/furniture';
 import { DEFAULT_FLOOR } from '../src/lib/floors';
-import { stackItems } from '../src/lib/openings';
+import { slideOf, stackItems } from '../src/lib/openings';
 
 const plan = (): Floorplan => ({ angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [6, 0], [6, 4], [0, 4]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 24, perimeter: 20 }] }] });
 
@@ -125,5 +125,21 @@ describe('a puck outside the room', () => {
     const w = facePuck(p, l, 'wall')!;
     expect(w.position![2]).toBeCloseTo(-0.108);
     expect(Math.cos(w.yaw!)).toBeCloseTo(-1); // facing −z, away from the house
+  });
+});
+
+describe('sliding and barn doors open and shut', () => {
+  it('starts a sliding door shut and a barn door half open', () => {
+    expect(slideOf({ kind: 'sliding' })).toBe(0);
+    expect(slideOf({ kind: 'barn' })).toBe(0.45);
+    expect(slideOf({ kind: 'sliding', slide: 3 })).toBe(1);
+  });
+  it('draws the door slid as far as it is set', () => {
+    for (const kind of ['sliding', 'barn'] as const) {
+      const d = addItem(plan(), { level: 0, room: 0, loop: -1 }, 0, 3, kind);
+      const at = (slide: number) => JSON.stringify(houseModel(updateItem(d.plan, 0, d.id, { slide })).solids);
+      expect(at(0)).not.toEqual(at(1));
+      expect(at(0.5)).not.toEqual(at(1));
+    }
   });
 });

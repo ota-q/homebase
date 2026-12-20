@@ -5,7 +5,7 @@ import { Html, OrbitControls } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { setZone, zoneAt } from '../lib/zones';
 import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
-import { DOOR_SWING, ITEM_DEFAULTS, type WallItemKind } from '../lib/openings';
+import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItemKind } from '../lib/openings';
 import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
@@ -647,6 +647,14 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
             <label htmlFor={`cswing-${id}`}>Open</label>
             <input id={`cswing-${id}`} type="range" min={0} max={110} step={1} value={swing} onChange={(e) => up({ swing: +e.target.value })} />
             <span className="mute">{Math.round(swing)}°</span>
+          </div>
+        )}
+        {(it.kind === 'sliding' || it.kind === 'barn') && (
+          <div className="row">
+            <label htmlFor={`cslide-${id}`}>Open</label>
+            <input id={`cslide-${id}`} type="range" min={0} max={100} step={1} value={Math.round(slideOf(it) * 100)} onChange={(e) => up({ slide: +e.target.value / 100 })} />
+            <span className="mute">{Math.round(slideOf(it) * 100)}%</span>
+            <button onClick={() => up({ slide: slideOf(it) > 0.5 ? 0 : 1 })}>{slideOf(it) > 0.5 ? 'Shut' : 'Open'}</button>
           </div>
         )}
         <div className="row">

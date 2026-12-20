@@ -40,6 +40,8 @@ export interface WallItem {
   color?: string;
   /** Doors: how far the leaf stands open, degrees (0 = shut). Drawn a little open when unset. */
   swing?: number;
+  /** Sliding and barn doors: how far open they're slid, 0 (shut) to 1 (all the way). Unset: a sliding door shut, a barn door half open. */
+  slide?: number;
   /** Doors: what the leaf is made of; unset = painted. */
   make?: DoorMake;
   /** Railings: glass panels (default) or bars. */
@@ -54,6 +56,8 @@ export type DoorMake = 'painted' | 'wood' | 'glass' | 'metal';
 export const DOOR_MAKES: Record<DoorMake, string> = { painted: 'Painted', wood: 'Wood', glass: 'Glass', metal: 'Metal' };
 /** How far a door stands open when nobody has set it, degrees. */
 export const DOOR_SWING = 24;
+/** How far a sliding or barn door is slid open, 0–1 (a barn door is drawn half open when nobody has set it). */
+export const slideOf = (it: Pick<WallItem, 'kind' | 'slide'>): number => Math.max(0, Math.min(1, it.slide ?? (it.kind === 'barn' ? 0.45 : 0)));
 
 export type PaneStyle = 'single' | 'double' | 'triple' | 'grid' | 'transom' | 'custom';
 export const PANE_STYLES: Record<Exclude<PaneStyle, 'custom'>, string> = { single: 'One pane', double: 'Two', triple: 'Three', grid: 'Grid', transom: 'Transom' };

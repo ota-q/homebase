@@ -1,7 +1,7 @@
 import type { FloorFinish } from './floors';
 import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
-import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
+import { BAR_GAP, cutsWall, paneCounts, slideOf, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
 
 /**
  * The clean house as simple solids, from the plan alone (no scan needed): walls with their doors,
@@ -286,8 +286,9 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       }
       if (it.kind === 'sliding') {
         // two panels in two tracks; flipping swaps which one runs in the outer (moving) track
-        const mid = (t0 + t1) / 2, swap = !!it.hingeEnd;
-        const panels: [number, number, number][] = [[t0, mid + 0.03, swap ? 0.06 : 0.02], [mid - 0.03, t1, swap ? 0.02 : 0.06]];
+        // the one in the outer track slides open over the other, as far as `slide` says
+        const mid = (t0 + t1) / 2, swap = !!it.hingeEnd, by = slideOf(it) * (mid - t0 - 0.02) * (swap ? 1 : -1);
+        const panels: [number, number, number][] = [[t0 + (swap ? by : 0), mid + 0.03 + (swap ? by : 0), swap ? 0.06 : 0.02], [mid - 0.03 + (swap ? 0 : by), t1 + (swap ? 0 : by), swap ? 0.02 : 0.06]];
         for (const [A, B, off] of panels) {
           box(A, B, y0, y0 + 0.06, 'frame', off, 0.03, col);
           box(A, B, y1 - 0.06, y1, 'frame', off, 0.03, col);
@@ -297,11 +298,12 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
         }
       }
       if (it.kind === 'barn') {
-        // the leaf hangs on one face of the wall, slid half open, under its rail
+        // the leaf hangs on one face of the wall, slid as far open as it's set, under a rail that runs past the
+        // opening far enough to take it all the way open
         const dir = it.hingeEnd ? -1 : 1, side = it.outward ? WALL + 0.015 : -0.05;
-        const s0 = t0 + dir * it.width * 0.45;
+        const s0 = t0 + dir * it.width * slideOf(it);
         box(s0, s0 + it.width + 0.05, y0 + 0.02, y1 + 0.04, 'door', side, 0.035, col);
-        box(Math.min(t0, s0) - 0.05, Math.max(t1, s0 + it.width) + 0.05, y1 + 0.06, y1 + 0.1, 'rail', it.outward ? WALL + 0.01 : -0.04, 0.03);
+        box(Math.min(t0, t0 + dir * it.width) - 0.05, Math.max(t1, t1 + dir * it.width) + 0.05, y1 + 0.06, y1 + 0.1, 'rail', it.outward ? WALL + 0.01 : -0.04, 0.03);
       }
       break;
     }

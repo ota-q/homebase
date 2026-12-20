@@ -1,5 +1,5 @@
 import type { Floorplan, WallItem, WallItemKind } from '../lib/floorplan';
-import { BAR_GAP, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, type DoorMake } from '../lib/openings';
+import { BAR_GAP, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
 import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
 import { useView } from '../store/useView';
@@ -66,6 +66,7 @@ export function ItemOptions({ it, up }: { it: WallItem; up: (patch: Partial<Wall
     <>
       {opts}
       {it.kind === 'door' && <DoorOptions it={it} up={up} />}
+      {(it.kind === 'sliding' || it.kind === 'barn') && <SlideOptions it={it} up={up} />}
       <div className="row" style={{ marginTop: 6 }}>
         <label className="num">
           {it.kind === 'window' ? 'Frame colour' : it.kind === 'railing' ? 'Railing colour' : 'Door colour'}
@@ -145,4 +146,24 @@ function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallIt
     );
   }
   return null;
+}
+
+/** A sliding or barn door: how far it's slid open. */
+export function SlideOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallItem>) => void }) {
+  const open = Math.round(slideOf(it) * 100);
+  return (
+    <>
+      <div className="row" style={{ marginTop: 6 }}>
+        <label htmlFor={`slide-${it.id}`}>Open</label>
+        <input id={`slide-${it.id}`} type="range" min={0} max={100} step={1} value={open} onChange={(e) => up({ slide: +e.target.value / 100 })} />
+        <input type="number" className="deg" aria-label="Door open, per cent" min={0} max={100} value={open} onChange={(e) => up({ slide: Math.max(0, Math.min(100, +e.target.value)) / 100 })} />
+      </div>
+      <div className="row">
+        <button onClick={() => up({ slide: 0 })}>Shut</button>
+        <button onClick={() => up({ slide: 0.5 })}>Half open</button>
+        <button onClick={() => up({ slide: 1 })}>All the way</button>
+      </div>
+      <small className="mute">{it.kind === 'sliding' ? 'The panel in the outer track slides over the other; Flip swaps which one moves.' : 'Flip slides it the other way; Other side hangs it on the other face of the wall.'}</small>
+    </>
+  );
 }
