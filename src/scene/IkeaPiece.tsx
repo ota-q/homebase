@@ -9,7 +9,8 @@ import { roomEnv } from './finishTextures';
  * An IKEA product, drawn with IKEA's own model stretched to the piece's size (its own size to start). Until the
  * model has loaded (or if it can't be), a plain box of that size stands in.
  */
-export function IkeaPiece({ f }: { f: Furniture }) {
+/** `glow`: it's a lamp, and on: its own materials glow a little, as a lit lamp does. */
+export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean }) {
   const m = useIkeaModel(f.ikea);
   const gl = useThree((t) => t.gl);
   // each piece has its own copy of the materials, so one can fade against a see-through wall without the rest
@@ -29,6 +30,20 @@ export function IkeaPiece({ f }: { f: Furniture }) {
     });
     return c;
   }, [m, gl]);
+  useEffect(() => {
+    root?.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const y = x as THREE.MeshStandardMaterial;
+        if (!y.isMeshStandardMaterial) continue;
+        const map = glow ? y.map : null;
+        if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
+        y.emissive.set(glow ? '#ffe2b8' : '#000000');
+        y.emissiveIntensity = glow ? 0.35 : 1;
+      }
+    });
+  }, [root, glow]);
   useEffect(() => () => root?.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((x) => x.dispose());

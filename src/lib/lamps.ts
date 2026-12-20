@@ -229,3 +229,11 @@ export function liftLamp(plan: Floorplan | undefined, l: Lamp, h: number): Pick<
     ...(l.target ? { target: [l.target[0], r(l.target[1] + dy), l.target[2]] as [number, number, number] } : {}),
   };
 }
+
+// ---- lamps placed as furniture
+
+/** How high (off its floor) a ceiling fitting goes: up against the ceiling, a long pendant's shade no lower than 1 m below it. */
+export function ceilingLift(plan: Floorplan, level: number, at: [number, number], h: number): number {
+  const floor = plan.levels[level]?.y ?? 0, ceil = ceilingOver(plan, level, at) - floor;
+  return Math.max(0, Math.round((ceil - Math.min(h, 1)) * 100) / 100);
+}

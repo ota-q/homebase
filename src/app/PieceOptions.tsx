@@ -8,6 +8,7 @@ import { byName } from '../lib/catalogSearch';
 import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
+import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
 
@@ -269,6 +270,26 @@ function Seg<K extends string>({ label, value, options, onPick }: { label: strin
  * mirror's shape and frame, a screen or a humidifier switched on, seats, the tap, the handles, what hangs on a rail).
  * `compact` leaves out the longer notes.
  */
+/** A lamp's switch, and (IKEA's lamps) what kind of light it throws, in case its product name misleads. */
+function LightOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const kind = pieceLight(piece);
+  if (!kind) return null;
+  return (
+    <>
+      <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
+      {piece.ikea && (
+        <>
+          <div className="seglabel">Throws light as</div>
+          <select aria-label="Throws light as" value={kind} onChange={(e) => edit({ light: e.target.value as PieceLight })}>
+            {(Object.keys(PIECE_LIGHTS) as PieceLight[]).map((k) => <option key={k} value={k}>{PIECE_LIGHTS[k].label.split(':')[0]}</option>)}
+          </select>
+        </>
+      )}
+      {!compact && <p className="note">{PIECE_LIGHTS[kind].label}. Pick the lamp to see its beams.</p>}
+    </>
+  );
+}
+
 export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const screen = furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
   // an IKEA product is IKEA's own model in its own colours and materials: only its size and place change
@@ -280,6 +301,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>
+      <LightOptions piece={piece} edit={edit} compact={compact} />
       {piece.shape !== 'rug' && (
         <>
           <div className="seglabel">Stands</div>
@@ -364,6 +386,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'fridge' && piece.variant === 'beverage' && (
         <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
+      {piece.shape === 'lamp' && <LightOptions piece={piece} edit={edit} compact={compact} />}
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}

@@ -1,5 +1,6 @@
 import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
+import { pieceLight, type PieceLight } from './pieceLight';
 
 /**
  * Furniture: simple, recognisable pieces placed on a floor level. Sizes are metres:
@@ -10,7 +11,7 @@ export type Shape =
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
-  | 'bathmat' | 'breaker' | 'glasspanel';
+  | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -27,6 +28,7 @@ export const SHAPES: Record<Shape, string> = {
   wallrail: 'Wall-mounted rail or towel bar', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
   basin: 'Countertop sink or vessel basin (stands on a counter)', projector: 'Projector (throws a picture on the wall it faces)',
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
+  printer: 'Printer or all-in-one printer and scanner', espresso: 'Espresso machine', coffeemaker: 'Filter (drip) coffee maker',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
@@ -78,8 +80,10 @@ export interface Furniture {
   frame?: number;
   /** Pictures: the image in the frame (a small data URL), else a made-up painting. */
   art?: string;
-  /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). */
+  /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). Lamps: lit. */
   screenOn?: boolean;
+  /** A lamp's kind of light (IKEA's lamps): how it throws its light. */
+  light?: PieceLight;
   media?: string;
   /** Sofas: how many seat cushions across, whatever the length (unset: by length). */
   seats?: number;
@@ -241,6 +245,7 @@ export interface FurnitureType {
   frame?: number;
   art?: string;
   screenOn?: boolean;
+  light?: PieceLight;
   media?: string;
   seats?: number;
   faucet?: FaucetStyle;
@@ -320,6 +325,12 @@ export const CATALOG: FurnitureType[] = [
   { id: 'oven', name: 'Wall oven', shape: 'oven', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
   { id: 'microwave', name: 'Microwave', shape: 'microwave', size: [0.5, 0.3, 0.38], color: '#2b2d31', lift: 0.92 },
   { id: 'ricecooker', name: 'Rice cooker', shape: 'ricecooker', size: [0.28, 0.26, 0.3], color: '#f1f1ef', lift: 0.92 },
+  // an all-in-one photo printer: scanner lid on top, a tilting touch screen, ink tanks you can see, a print coming out
+  { id: 'printer', name: 'Photo printer', shape: 'printer', size: [0.52, 0.17, 0.38], color: '#eceeef', lift: 0.75 },
+  // a single-boiler espresso machine: a squared-off head over a narrower body, gauge, portafilter and steam wand
+  { id: 'espresso', name: 'Espresso machine', shape: 'espresso', size: [0.26, 0.37, 0.4], color: '#1e1f22', lift: 0.92 },
+  // a filter coffee maker: water tank on a column, the filter cone on its arm, a glass jug on the hotplate
+  { id: 'coffeemaker', name: 'Filter coffee maker', shape: 'coffeemaker', size: [0.32, 0.36, 0.17], color: '#a9d3b0', lift: 0.92 },
   { id: 'dishwasher', name: 'Dishwasher', shape: 'dishwasher', size: [0.6, 0.85, 0.58], color: '#cfd1d4' },
   { id: 'monitor', name: 'Computer monitor', shape: 'monitor', size: [0.62, 0.46, 0.2], color: '#26282c', lift: 0.75 },
   // Apple Studio Display (27-inch) on its tilt-adjustable stand: 62.3 × 47.8 cm, stand 16.8 cm deep
@@ -364,7 +375,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
     ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
-    ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
+    ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
 }
@@ -490,6 +501,8 @@ export interface Part {
   lens?: boolean;
   /** an LED strip (a drinks fridge's light): glows, and lights round it, when the piece is on */
   led?: boolean;
+  /** a lamp's shade: glows when the lamp is on */
+  shade?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -507,8 +520,8 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   cabinet: 'pull', wallcab: 'pull', drawers: 'knob', console: 'knob', sink: 'pull', vanity: 'pull', counter: 'pull',
   fridge: 'pull', dishwasher: 'pull', oven: 'pull', stove: 'pull', microwave: 'pull', tv: 'pull', glasspanel: 'none',
 };
-/** Pieces that switch on: screens light up, a humidifier mists. */
-export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen || p.led);
+/** Pieces that switch on: screens and lamps light up, a humidifier mists. */
+export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
 export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[] }): Part[] {
@@ -567,7 +580,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return [
         { kind: 'cyl', c: [0, 0.015, 0], s: [r * 0.6, 0.03, r * 0.6], tone: 0.5 },
         { kind: 'cyl', c: [0, (h - shade) / 2, 0], s: [0.012, h - shade, 0.012], tone: 0.5 },
-        { kind: 'cyl', c: [0, h - shade / 2, 0], s: [r, shade, r], tone: 1.3 },
+        { kind: 'cyl', c: [0, h - shade / 2, 0], s: [r, shade, r], tone: 1.3, shade: true },
       ];
     }
     case 'bed': {
@@ -1049,6 +1062,100 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     }
     case 'wallrail':
       return wallRail(f.hang ?? 'clothes', w, h, d);
+    case 'printer': {
+      // the body set back, with the paper tray and a fresh print sliding out of the front
+      const bd = d * 0.72, zc = -d / 2 + bd / 2, zf = zc + bd / 2, top = h - 0.024;
+      const tray = d / 2 - (zf - 0.03), tz = zf - 0.03 + tray / 2;
+      const parts: Part[] = [
+        ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ kind: 'cyl', c: [sx * (w / 2 - 0.04), 0.004, zc + sz * (bd / 2 - 0.04)], s: [0.012, 0.008, 0.012], tone: 0.3 } as Part))),
+        { ...box(0, 0.008 + (top - 0.008) / 2, zc, w, top - 0.008, bd), round: 0.012 },
+        // the scanner lid, a hair lighter, with its seam
+        { ...box(0, top + 0.012, zc, w - 0.004, 0.024, bd - 0.006, 1.04), round: 0.006 },
+        box(0, top - 0.001, zc, w + 0.002, 0.003, bd + 0.002, 0.78),
+        // the paper slot, the output tray and the print on it (a warm sky over a purple dusk)
+        { ...box(-w * 0.08, 0.05, zf + 0.001, w * 0.62, 0.02, 0.004), dark: true },
+        box(-w * 0.08, 0.036, tz, w * 0.6, 0.005, tray, 0.92),
+        { ...box(-w * 0.08, 0.04, tz + tray * 0.03 - tray * 0.22, w * 0.52, 0.002, tray * 0.5), color: '#ffab4a' },
+        { ...box(-w * 0.08, 0.04, tz + tray * 0.03 + tray * 0.23, w * 0.52, 0.002, tray * 0.44), color: '#7a3fc4' },
+        // the touch screen on its tilting panel, front right
+        { ...box(w * 0.3, h * 0.62, zf + 0.012, w * 0.26, h * 0.42, 0.014, 0.85), rot: [-0.45, 0, 0], round: 0.004 },
+        { ...box(w * 0.3, h * 0.62 + 0.0035, zf + 0.0195, w * 0.21, h * 0.32, 0.003), rot: [-0.45, 0, 0], screen: true },
+        // the ink tanks seen through a window under it
+        { ...box(w * 0.3, 0.045, zf + 0.001, w * 0.3, 0.04, 0.004), dark: true },
+      ];
+      ['#1b1b1d', '#2f3034', '#22b5e8', '#e2338f', '#f3d23b', '#8a8d91'].forEach((col, k) => {
+        parts.push({ ...box(w * 0.3 - w * 0.125 + (k * w * 0.25) / 5, 0.042, zf + 0.004, w * 0.03, 0.026, 0.003), color: col });
+      });
+      return parts;
+    }
+    case 'espresso': {
+      // a squared-off head (buttons, steam knob) over a narrower body (gauge, display), the group head between them
+      const split = h * 0.6, zU = d / 2 - 0.08, zL = zU - 0.035, dU = zU + d / 2, dL = zL + d / 2, black = '#151517';
+      const chrome = (q: Part): Part => ({ ...q, metal: true });
+      const parts: Part[] = [
+        ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ kind: 'cyl', c: [sx * (w / 2 - 0.03), 0.006, sz * (d / 2 - 0.04)], s: [0.012, 0.012, 0.012], tone: 1, color: black } as Part))),
+        // the drip tray: a brushed front, a dark grate on top
+        chrome(box(0, 0.037, d / 2 - 0.065, w * 0.98, 0.05, 0.13)),
+        { ...box(0, 0.064, d / 2 - 0.068, w * 0.9, 0.004, 0.115), dark: true },
+        box(0, 0.012 + (split - 0.012) / 2, -d / 2 + dL / 2, w * 0.96, split - 0.012, dL),
+        { ...box(0, split + (h - split) / 2, -d / 2 + dU / 2, w, h - split, dU), round: 0.006 },
+        // three push buttons down the left with their lights, the steam knob on the right, the name plate
+        ...[0.9, 0.79, 0.68].map((t) => chrome({ kind: 'cyl', c: [-w * 0.3, h * t, zU + 0.006], s: [0.014, 0.012, 0.014], tone: 1, rx: Math.PI / 2 })),
+        ...[0.9, 0.79, 0.68].map((t, k) => ({ kind: 'ball', c: [-w * 0.17, h * t, zU + 0.002], s: [0.005, 0.005, 0.003], tone: 1, color: k < 2 ? '#c2521d' : '#1e9a62' } as Part)),
+        { kind: 'cyl', c: [w * 0.3, h * 0.86, zU + 0.012], s: [0.016, 0.024, 0.016], tone: 1, rx: Math.PI / 2, color: black },
+        { kind: 'ball', c: [w * 0.3, h * 0.86, zU + 0.028], s: [0.018, 0.018, 0.012], tone: 1, color: black },
+        chrome(box(w * 0.2, split + (h - split) * 0.16, zU + 0.002, w * 0.36, 0.022, 0.004)),
+        // the group head and the portafilter locked in under it, its handle pointing out
+        chrome({ kind: 'cyl', c: [0, split - 0.018, zL - 0.02 + 0.045], s: [0.034, 0.036, 0.034], tone: 1 }),
+        chrome({ kind: 'cyl', c: [0, split - 0.052, zL + 0.025], s: [0.036, 0.03, 0.036], tone: 1 }),
+        chrome({ kind: 'cyl', c: [0, split - 0.074, zL + 0.025], s: [0.012, 0.016, 0.012], tone: 1 }),
+        { kind: 'cyl', c: [0, split - 0.05, zL + 0.025 + 0.095], s: [0.012, 0.12, 0.012], tone: 1, rx: Math.PI / 2, color: black },
+        { kind: 'ball', c: [0, split - 0.05, zL + 0.025 + 0.16], s: [0.017, 0.017, 0.017], tone: 1, color: black },
+        // the steam wand: out of the head on the right, then straight down, with a rubber grip
+        chrome({ kind: 'cyl', c: [w / 2 - 0.03, split + 0.008, zU + 0.02], s: [0.005, 0.04, 0.005], tone: 1, rx: Math.PI / 2 }),
+        chrome({ kind: 'cyl', c: [w / 2 - 0.03, (split + 0.008 + 0.12) / 2, zU + 0.04], s: [0.005, split + 0.008 - 0.12, 0.005], tone: 1 }),
+        { kind: 'cyl', c: [w / 2 - 0.03, split - 0.03, zU + 0.04], s: [0.008, 0.045, 0.008], tone: 1, color: black },
+        chrome({ kind: 'cyl', c: [w / 2 - 0.03, 0.11, zU + 0.04], s: [0.007, 0.03, 0.007], tone: 1 }),
+        // the pressure gauge (pale blue face in a chrome bezel) and the temperature display
+        { kind: 'cyl', c: [-w * 0.22, h * 0.32, zL + 0.007], s: [0.036, 0.012, 0.036], tone: 1, rx: Math.PI / 2, color: '#a9cbe4' },
+        chrome({ kind: 'torus', c: [-w * 0.22, h * 0.32, zL + 0.013], s: [0.037, 0.005, Math.PI * 2], tone: 1 }),
+        { ...box(w * 0.2, h * 0.3, zL + 0.004, 0.06, 0.03, 0.006), dark: true },
+        { ...box(w * 0.2, h * 0.3, zL + 0.0075, 0.03, 0.012, 0.002), screen: true },
+      ];
+      return parts;
+    }
+    case 'coffeemaker': {
+      // a long base with dark end caps, the column on the left with the water tank on top, an arm across holding the
+      // filter cone over the glass jug on its hotplate
+      const black = '#18181a', cx = -w * 0.26, jx = w * 0.17, r = Math.min(0.07, d * 0.42), top = h * 0.58;
+      return [
+        box(0, 0.024, 0, w - 0.024, 0.038, d),
+        ...[-1, 1].map((sx) => ({ ...box(sx * (w / 2 - 0.007), 0.024, 0, 0.014, 0.046, d + 0.004), color: black })),
+        // power switch (a red light in it) and the jug switch
+        { ...box(-w * 0.33, 0.024, d / 2 + 0.002, 0.04, 0.024, 0.004), color: black },
+        { ...box(-w * 0.34, 0.024, d / 2 + 0.005, 0.006, 0.01, 0.003), color: '#e0301e' },
+        { ...box(-w * 0.17, 0.024, d / 2 + 0.002, 0.04, 0.024, 0.004), color: black },
+        { ...box(cx, 0.043 + (top - 0.043) / 2, -d * 0.08, 0.1, top - 0.043, d * 0.62), round: 0.006 },
+        // the water tank: clear, with a scale, and its black lid
+        { ...box(cx, top + (h * 0.95 - top) / 2, -d * 0.04, 0.14, h * 0.95 - top, d * 0.86), glass: 'clear' },
+        { ...box(cx, top + 0.004, -d * 0.04, 0.138, 0.008, d * 0.84), color: '#eef1f2' },
+        { ...box(cx, h * 0.975, -d * 0.04, 0.15, h * 0.05, d * 0.9), color: black, round: 0.006 },
+        // the arm and the filter cone with its lid and handle
+        { ...box((cx + jx) / 2 + 0.03, top + 0.01, 0, jx - cx, 0.014, 0.05), color: black },
+        { kind: 'lathe', c: [jx, top + 0.02 + (h * 0.92 - top - 0.02) / 2, 0], s: [r * 1.15, h * 0.92 - top - 0.02, r * 1.15], tone: 1, color: black, profile: [[0, 0], [0.3, 0], [0.36, 0.12], [0.95, 0.88], [1, 1], [0, 1]] },
+        { kind: 'cyl', c: [jx, h * 0.935, 0], s: [r * 1.05, 0.012, r * 1.05], tone: 1, color: black },
+        { ...box(jx + r * 1.15 + 0.012, h * 0.8, 0, 0.012, 0.08, 0.025), color: black },
+        { ...box(jx + r * 1.05 + 0.006, h * 0.835, 0, 0.03, 0.012, 0.025), color: black },
+        // the hotplate and the jug: glass, coffee in it, a black lid and handle
+        { kind: 'cyl', c: [jx, 0.046, 0], s: [r * 1.05, 0.008, r * 1.05], tone: 1, color: black },
+        { kind: 'lathe', c: [jx, 0.05 + (h * 0.5 - 0.05) / 2, 0], s: [r, h * 0.5 - 0.05, r], tone: 1, glass: 'clear', profile: [[0, 0], [0.9, 0], [0.99, 0.06], [1, 0.55], [0.86, 0.82], [0.8, 1], [0, 1]] },
+        { kind: 'lathe', c: [jx, 0.055 + (h * 0.3 - 0.055) / 2, 0], s: [r * 0.94, h * 0.3 - 0.055, r * 0.94], tone: 1, color: '#2a1609', profile: [[0, 0], [0.92, 0], [1, 0.1], [1, 1], [0, 1]] },
+        { kind: 'cyl', c: [jx, h * 0.5 + 0.008, 0], s: [r * 0.82, 0.02, r * 0.82], tone: 1, color: black },
+        { ...box(jx + r + 0.02, h * 0.3, 0, 0.012, h * 0.3, 0.025), color: black },
+        { ...box(jx + r + 0.008, h * 0.44, 0, 0.03, 0.012, 0.025), color: black },
+        { ...box(jx + r + 0.008, h * 0.16, 0, 0.03, 0.012, 0.025), color: black },
+      ];
+    }
     case 'humidifier':
       // a rounded body, a darker base ring, and the nozzle the mist comes out of
       return [

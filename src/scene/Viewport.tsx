@@ -13,9 +13,10 @@ import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
 import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
+import { PIECE_LIGHTS, pieceLight } from '../lib/pieceLight';
 import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
 import { PieceOptions } from '../app/PieceOptions';
-import { ceilingFixed, FIXTURES, lampTurn, placeLamp, slideLamp, turnLamp } from '../lib/lamps';
+import { ceilingFixed, ceilingLift, FIXTURES, lampTurn, placeLamp, slideLamp, turnLamp } from '../lib/lamps';
 import { LampControls, LampLift } from '../app/LightingPanel';
 import { lampBounds } from './LampFixture';
 import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
@@ -361,6 +362,10 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
 }
 
 /** The stairs at a point in the scene: on its footprint, between the floor it starts on and a little above its top. */
+
+/** A pendant, chandelier or ceiling lamp: it hangs from the ceiling. */
+const hangsFromCeiling = (f: Furniture) => { const k = pieceLight(f); return !!k && PIECE_LIGHTS[k].hang === 'ceiling'; };
+
 export function stairAt(plan: Plan, p: THREE.Vector3): { level: number; st: Stair } | undefined {
   for (let li = plan.levels.length - 1; li >= 0; li--) {
     const l = plan.levels[li];
@@ -505,7 +510,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
             const open = (f.opened ?? []).includes(d);
             return <button key={d} aria-pressed={open} onClick={() => set({ opened: toggleDoor(f.opened, d, !open) })}>{(open ? 'Shut ' : 'Open ') + d}</button>;
           })}
-          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'fridge' ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
+          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'fridge' || pieceLight(f) ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>
@@ -761,6 +766,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
           f = { ...f, lift: Math.round(((under.lift ?? 0) + laidSize(under)[1]) * 1000) / 1000 };
           const inside = placeInRoom(plan, f);
           if (!inside) return onMessage('Place it inside a room.');
+          if (hangsFromCeiling(f)) f = { ...f, lift: ceilingLift(plan, f.level, inside, f.size[1]) };
           usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), { ...f, at: inside }] });
           t.set({ selected: f.id, armed: undefined });
           return onMessage(`${ready.name} placed on the ${under.name.toLowerCase()}.`);
@@ -807,6 +813,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const inside = placeInRoom(plan, f);
       if (!inside) return onMessage('Place it inside a room.');
       f = { ...f, at: inside };
+      // a ceiling lamp hangs from the ceiling over where it was tapped
+      if (hangsFromCeiling(f)) f = { ...f, lift: ceilingLift(plan, level, inside, f.size[1]) };
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
       onMessage(`${type.name} placed. Hold it a moment, then drag to move it; turn it in the Furniture panel.`);

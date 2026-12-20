@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import type { Floorplan } from '../src/lib/floorplan';
+import { CATALOG, extent, furnitureParts, placeFurniture, powered } from '../src/lib/furniture';
+import { ikeaShape, ikeaType, type IkeaItem } from '../src/lib/ikea';
+import { ceilingLift } from '../src/lib/lamps';
+import { ikeaLight, lightRig, pieceLight, spotHeads } from '../src/lib/pieceLight';
+
+const plan: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
+const L = ['li001'];
+const item = (type: string, cats = L): IkeaItem => ({ id: '10311488', name: 'TEST', type, cats, variant: 'white', bytes: 1, hash: 'h', dims: {}, colors: [] });
+
+describe('IKEA lighting', () => {
+  it('knows what kind of light each product is', () => {
+    expect(ikeaLight({ type: 'Pendant lamp', cats: L })).toBe('pendant');
+    expect(ikeaLight({ type: 'Pendant lamp shade', cats: L })).toBe('pendant');
+    expect(ikeaLight({ type: 'Pendant lamp with 3 lamps', cats: L })).toBe('chandelier');
+    expect(ikeaLight({ type: 'LED chandelier, 8-armed', cats: L })).toBe('chandelier');
+    expect(ikeaLight({ type: 'Ceiling lamp', cats: L })).toBe('ceiling');
+    expect(ikeaLight({ type: 'Ceiling spotlight with 3 spots', cats: L })).toBe('track');
+    expect(ikeaLight({ type: 'Floor lamp with 3-spot', cats: L })).toBe('spots');
+    expect(ikeaLight({ type: 'Ceiling track, 5-spots', cats: L })).toBe('track');
+    expect(ikeaLight({ type: 'LED clamp spotlight', cats: L })).toBe('spot');
+    expect(ikeaLight({ type: 'Table lamp', cats: L })).toBe('table');
+    expect(ikeaLight({ type: 'Floor lamp, arched', cats: L })).toBe('floor');
+    expect(ikeaLight({ type: 'Floor uplighter/reading lamp', cats: L })).toBe('uplight');
+    expect(ikeaLight({ type: 'Work lamp', cats: L })).toBe('work');
+    expect(ikeaLight({ type: 'Wall lamp, wired-in installation', cats: L })).toBe('wall');
+    expect(ikeaLight({ type: 'Wall up/downlighter, wired-in', cats: L })).toBe('updown');
+    expect(ikeaLight({ type: 'LED kitchen worktop lighting strip', cats: L })).toBe('strip');
+    expect(ikeaLight({ type: 'LED bulb E27 806 lumen', cats: L })).toBe('bulb');
+    expect(ikeaLight({ type: 'Lámpara de pie', cats: L })).toBe('floor');
+    expect(ikeaLight({ type: 'Mirror cabinet w built-in lighting', cats: ['ba001'] })).toBe('builtin');
+  });
+  it('leaves out what gives no light, and things that only say "light"', () => {
+    for (const t of ['Cord set', 'Lamp shade', 'Floor lamp base', 'Power supply cord', 'Extension downrod for ceiling fan']) expect(ikeaLight({ type: t, cats: L })).toBeUndefined();
+    for (const t of ['Duvet, light warm', 'Wall cabinet with door', 'Countertop', 'Floor mirror', 'Ceiling-mounted range hood']) expect(ikeaLight({ type: t, cats: ['st001'] })).toBeUndefined();
+    expect(ikeaShape({ type: 'Duvet, light warm', cats: ['tl001'] })).not.toBe('lamp');
+    expect(ikeaShape({ type: 'Mirror with built-in lighting', cats: ['de001'] })).not.toBe('lamp');
+  });
+  it('places lamps lit, wall lamps on the wall and strips under a cabinet', () => {
+    const pend = ikeaType(item('Pendant lamp'), [0.35, 2.07, 0.35]);
+    expect(pend.light).toBe('pendant'); expect(pend.lift).toBeUndefined();
+    expect(placeFurniture(pend, 0, [1, 1]).screenOn).toBe(true);
+    expect(ikeaType(item('Wall lamp'), [0.2, 0.3, 0.15]).lift).toBe(1.7);
+    expect(ikeaType(item('LED kitchen worktop lighting strip'), [0.4, 0.014, 0.02]).lift).toBe(1.4);
+    expect(powered(placeFurniture(pend, 0, [1, 1]))).toBe(true);
+  });
+  it('hangs a ceiling lamp from the ceiling, a long pendant 1 m down at most', () => {
+    expect(ceilingLift(plan, 0, [2, 1.5], 0.25)).toBeCloseTo(2.35);
+    expect(ceilingLift(plan, 0, [2, 1.5], 2.07)).toBeCloseTo(1.6);
+  });
+  it('reads older IKEA lamps (placed before they lit up) from their name', () => {
+    expect(pieceLight({ shape: 'lamp', size: [0.1, 0.2, 0.1], ikea: '1', name: 'NYMÅNE wall up/downlighter, white' })).toBe('updown');
+    expect(pieceLight({ shape: 'lamp', size: [0.4, 1.6, 0.4] })).toBe('floor');
+    expect(pieceLight({ shape: 'sofa', size: [2, 0.8, 0.9] })).toBeUndefined();
+  });
+});
+
+describe('light rigs', () => {
+  it('throws a pendant light down from the bottom of its fitting, cone and all', () => {
+    const r = lightRig('pendant', [0.35, 2.07, 0.35]);
+    const beam = r.find((e) => e.dir)!;
+    expect(beam.dir).toEqual([0, -1, 0]); expect(beam.at[1]).toBeLessThan(0.2); expect(beam.angle).toBeGreaterThan(0.8);
+  });
+  it('aims an uplighter up and spreads spot heads along the fitting', () => {
+    expect(lightRig('uplight', [0.3, 1.8, 0.3])[0].dir).toEqual([0, 1, 0]);
+    const spots = lightRig('track', [1.3, 0.2, 0.57], spotHeads({ name: 'RÖKFRI ceiling spotlight with 3 spots', size: [1.3, 0.2, 0.57] }));
+    expect(spots).toHaveLength(3);
+    expect(spots[0].at[0]).toBeLessThan(0); expect(spots[2].at[0]).toBeGreaterThan(0);
+    expect(spots.every((e) => e.angle! < 0.5)).toBe(true);
+  });
+  it('keeps every source inside (or just in front of) the piece', () => {
+    for (const k of ['pendant', 'chandelier', 'ceiling', 'table', 'floor', 'work', 'wall', 'updown', 'spot', 'strip', 'bulb'] as const) {
+      for (const e of lightRig(k, [0.4, 0.5, 0.3])) { expect(Math.abs(e.at[0])).toBeLessThanOrEqual(0.2); expect(e.at[1]).toBeGreaterThanOrEqual(0); expect(e.at[1]).toBeLessThanOrEqual(0.5); }
+    }
+  });
+});
+
+describe('machines', () => {
+  for (const id of ['printer', 'espresso', 'coffeemaker']) {
+    it(`draws the ${id} within its size`, () => {
+      const t = CATALOG.find((c) => c.id === id)!;
+      const f = placeFurniture(t, 0, [0, 0]);
+      expect(furnitureParts(f).length).toBeGreaterThan(15);
+      const e = extent(f);
+      expect(e.max[0] - e.min[0]).toBeLessThanOrEqual(t.size[0] + 0.02);
+      expect(e.max[1]).toBeLessThanOrEqual(t.size[1] + 0.02);
+      expect(e.max[2] - e.min[2]).toBeLessThanOrEqual(t.size[2] + 0.06);
+    });
+  }
+  it('lights the printer and espresso machine screens', () => {
+    expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'printer')!, 0, [0, 0]))).toBe(true);
+    expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'espresso')!, 0, [0, 0]))).toBe(true);
+  });
+});

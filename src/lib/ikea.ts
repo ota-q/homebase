@@ -1,6 +1,7 @@
 import { matches } from './catalogSearch';
 import type { FurnitureType, Shape } from './furniture';
 import { guessShape } from './productImport';
+import { ikeaLight, PIECE_LIGHTS } from './pieceLight';
 
 /**
  * The IKEA catalogue: a public dataset on Hugging Face of IKEA's own product models (GLB, metres, Y up), photos and
@@ -84,11 +85,12 @@ export function searchIkea(items: IkeaItem[], query: string, category = '', limi
 const IKEA_WORDS: [Shape, RegExp][] = [
   ['wallshelf', /\bwall shel(f|ves)\b|\bwall-mounted shelf/i],
   ['wallcab', /\bwall cabinet|wall-mounted cabinet|wall cupboard/i],
-  ['lamp', /\blamp\b|\blight\b|lighting/i],
 ];
 
 /** What kind of piece an IKEA product is, so it hangs on a wall or stands on the floor as it should. */
-export function ikeaShape(it: Pick<IkeaItem, 'type'>): Shape {
+export function ikeaShape(it: Pick<IkeaItem, 'type'> & { cats?: string[] }): Shape {
+  const light = ikeaLight(it);
+  if (light && light !== 'builtin') return 'lamp';
   for (const [s, re] of IKEA_WORDS) if (re.test(it.type)) return s;
   return guessShape(it.type);
 }
@@ -107,11 +109,13 @@ export function ikeaSize(it: Pick<IkeaItem, 'dims'>): [number, number, number] |
 
 /** A catalogue entry for the product, its size the model's own (measured once it has loaded). */
 export function ikeaType(it: IkeaItem, size: [number, number, number]): FurnitureType {
-  const shape = ikeaShape(it);
+  const shape = ikeaShape(it), light = ikeaLight(it), hang = light && PIECE_LIGHTS[light].hang;
   const r = (v: number) => Math.max(0.01, Math.round(v * 1000) / 1000);
   return {
     id: `ikea:${it.id}`, name: ikeaName(it), shape, size: [r(size[0]), r(size[1]), r(size[2])], color: '#d9d4cc',
     ikea: it.id, ...(it.productUrl ? { url: it.productUrl } : {}), ...(it.image ? { image: ikeaUrl(it.image) } : {}),
     ...(shape === 'wallshelf' || shape === 'wallcab' ? { lift: 1.2 } : {}),
+    // lamps light up; one for a wall goes on the wall (a light strip under a wall cabinet); a ceiling one is hung when placed
+    ...(light ? { light } : {}), ...(hang === 'wall' ? { lift: light === 'strip' ? 1.4 : 1.7 } : {}),
   };
 }

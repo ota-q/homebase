@@ -15,6 +15,7 @@ import { usePillow } from './pillowModel';
 import { ProjectedPicture } from './ProjectedPicture';
 import { useGhost } from './ghost';
 import { IkeaPiece } from './IkeaPiece';
+import { PieceLightRig } from './PieceLightRig';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -97,7 +98,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
         const lo = Math.min(...leds.map((p) => p.c[1] - p.s[1] / 2)), hi = Math.max(...leds.map((p) => p.c[1] + p.s[1] / 2)), z = leds[0].c[2] - 0.04;
         return <pointLight position={[0, (lo + hi) / 2, z]} color="#eef6ff" intensity={1.6} distance={0.45} decay={1} />;
       })()}
-      {f.ikea && <IkeaPiece f={f} />}
+      <PieceLightRig f={f} selected={selected} />
+      {f.ikea && <IkeaPiece f={f} glow={!!f.screenOn && !!f.light} />}
       {f.shape === 'rug' && !f.ikea && <RugModel f={f} selected={selected} />}
       {projecting && <ProjectedPicture f={f} />}
       {f.shape !== 'rug' && parts.map((p, i) => {
@@ -122,6 +124,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
             : p.led ? (ledOn
               ? <meshStandardMaterial color="#ffffff" emissive="#eaf4ff" emissiveIntensity={2.4} toneMapped={false} />
               : <meshStandardMaterial color="#cfd3d6" roughness={0.4} {...lit} />)
+            : p.shade && f.screenOn ? <meshStandardMaterial color={tint(f.color, p.tone)} roughness={0.9} side={lit.side} emissive="#ffd8a0" emissiveIntensity={0.85} />
             : p.lens && projecting ? <meshStandardMaterial color="#2a2620" emissive="#fff1d6" emissiveIntensity={2.2} roughness={0.2} toneMapped={false} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
