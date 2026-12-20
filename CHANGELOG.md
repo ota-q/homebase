@@ -81,6 +81,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Tap a lamp to pick it again**: in the Lighting tab, with see-through walls, tapping a lamp did nothing once it had been let go (the faded wall in front took the tap). Now any part of a lamp picks it, wherever the walls are.
 - **Undo in the Lighting tab**: Cmd+Z (Ctrl+Z) in the Lighting tab now undoes lamp changes (adding, moving, turning, resizing, colours, removing, applying a look), and Shift+Cmd+Z (or Ctrl+Y) redoes. Before, it undid furniture you couldn't see. A whole drag, or a slider swept in one go, is one step; it remembers the last 30.
 - With its card open, a lamp or piece can be pressed again: an invisible box the card left over it used to catch the press.
 - **Steel no longer turns black**: a piece switched to Steel (or any metal) could show black shelves and tops until the page was reloaded. The reflection the metal shows was sometimes made for the catalogue thumbnails and was empty in the 3D view; each view now gets its own.

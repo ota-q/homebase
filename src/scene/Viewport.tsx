@@ -703,6 +703,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     e.stopPropagation();
     if (e.delta > 6) return;
     const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
+    // In the Lighting tab a tap on a lamp picks it. Its own handler can't do this when a see-through wall is in
+    // front: the wall is hit first, the tap comes here, and this handler stops it.
+    const lampId = tool === 'lighting' && !useTool.getState().lampPlacing && hit ? lampUnder(hit.object) : undefined;
+    if (lampId) { useView.getState().set({ selectedLamp: lampId }); return; }
     // the door, window, mirror or railing a tap landed on, if any
     const itemHit = () => {
       if (!hit || !plan || !ITEM_LOOKS.includes(hit.object.userData.material)) return undefined;
