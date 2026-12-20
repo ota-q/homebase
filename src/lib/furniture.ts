@@ -36,7 +36,7 @@ export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'w
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel';
+export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -278,6 +278,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'towelrail', name: 'Towel rail', shape: 'wallrail', size: [0.6, 0.55, 0.14], color: '#c9cbce', lift: 0.75, hang: 'towels' },
   { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da', faucet: 'curved' },
   { id: 'fridge', name: 'Fridge', shape: 'fridge', size: [0.7, 1.85, 0.7], color: '#cfd1d4' },
+  { id: 'minifridge', name: 'Mini fridge, glass door, stocked', shape: 'fridge', variant: 'beverage', size: [0.48, 0.84, 0.5], color: '#202124', screenOn: true },
   { id: 'washer', name: 'Washing machine', shape: 'washer', size: [0.6, 0.85, 0.6], color: '#f1f1ef' },
   { id: 'dryer', name: 'Dryer', shape: 'dryer', size: [0.6, 0.85, 0.6], color: '#f1f1ef' },
   { id: 'toilet', name: 'Toilet', shape: 'toilet', size: [0.38, 0.78, 0.68], color: '#f4f4f2' },
@@ -425,6 +426,8 @@ export interface Part {
   seam?: boolean;
   /** a projector's lens: glows when it's on */
   lens?: boolean;
+  /** an LED strip (a drinks fridge's light): glows, and lights round it, when the piece is on */
+  led?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -443,7 +446,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   fridge: 'pull', dishwasher: 'pull', oven: 'pull', stove: 'pull', microwave: 'pull', tv: 'pull', glasspanel: 'none',
 };
 /** Pieces that switch on: screens light up, a humidifier mists. */
-export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen);
+export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen || p.led);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
 export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number }): Part[] {
@@ -809,6 +812,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'fridge': {
+      if (f.variant === 'beverage') return miniFridge(w, h, d);
       const split = h * 0.62;
       return [
         { ...box(0, h / 2, -0.02, w, h, d - 0.04, 0.9), round: 0.02 },
@@ -1130,6 +1134,85 @@ function seatsOf(f: { seats?: number; name?: string }): number | undefined {
 }
 
 /** A cylinder from a to b (stems, branches, cactus arms). */
+/**
+ * A stocked drinks fridge: a dark cabinet on a vented plinth, a pale liner, wire shelves of cans with bottles
+ * standing on the floor below, an LED strip across the top inside, and a framed glass door with a bar handle.
+ */
+function miniFridge(w: number, h: number, d: number): Part[] {
+  const t = 0.03, base = 0.05, door = 0.04, fw = 0.04;
+  const y0 = base + t, y1 = h - t, iw = w - 2 * t, zb = -d / 2 + t, zf = d / 2 - door - 0.005, id = zf - zb;
+  const liner = '#d9dcdf', wire = '#e4e6e8';
+  const parts: Part[] = [
+    // the cabinet and its plinth, with a dark vent along the front
+    { kind: 'box', c: [0, base / 2, -0.01], s: [w - 0.02, base, d - 0.04], tone: 0.8 },
+    { kind: 'box', c: [0, base / 2, d / 2 - 0.03], s: [w - 0.1, base * 0.5, 0.01], tone: 1, dark: true },
+    { kind: 'box', c: [-w / 2 + t / 2, (base + h) / 2, -door / 2], s: [t, h - base, d - door], tone: 1, round: 0.006 },
+    { kind: 'box', c: [w / 2 - t / 2, (base + h) / 2, -door / 2], s: [t, h - base, d - door], tone: 1, round: 0.006 },
+    { kind: 'box', c: [0, h - t / 2, -door / 2], s: [w, t, d - door], tone: 1.05, round: 0.006 },
+    { kind: 'box', c: [0, base + t / 2, -door / 2], s: [w, t, d - door], tone: 1 },
+    { kind: 'box', c: [0, (base + h) / 2, -d / 2 + t / 2], s: [w, h - base, t], tone: 1 },
+    // the liner: back and sides inside, pale so the light shows
+    { kind: 'box', c: [0, (y0 + y1) / 2, zb + 0.003], s: [iw, y1 - y0, 0.006], tone: 1, color: liner },
+    { kind: 'box', c: [-iw / 2 + 0.003, (y0 + y1) / 2, (zb + zf) / 2], s: [0.006, y1 - y0, id], tone: 0.96, color: liner },
+    { kind: 'box', c: [iw / 2 - 0.003, (y0 + y1) / 2, (zb + zf) / 2], s: [0.006, y1 - y0, id], tone: 0.96, color: liner },
+    // LED strips: across the top and down both sides, just behind the door, where they show through the glass
+    { kind: 'box', c: [0, y1 - 0.006, zf - 0.03], s: [iw - 0.03, 0.008, 0.014], tone: 1, led: true },
+    { kind: 'box', c: [-iw / 2 + 0.008, (y0 + y1) / 2, zf - 0.012], s: [0.008, y1 - y0 - 0.04, 0.01], tone: 1, led: true },
+    { kind: 'box', c: [iw / 2 - 0.008, (y0 + y1) / 2, zf - 0.012], s: [0.008, y1 - y0 - 0.04, 0.01], tone: 1, led: true },
+  ];
+  // bottles stand on the floor (the tallest gap); the shelves above carry cans
+  const ih = y1 - y0, low = Math.min(0.27, ih * 0.4), above = ih - low - 0.03, n = Math.max(1, Math.floor(above / 0.16));
+  const gap = above / n;
+  const levels = [y0 + 0.004, ...Array.from({ length: n }, (_, k) => y0 + low + k * gap)];
+  const CANS = ['#c8102e', '#f2f2f2', '#1f5fae', '#e8b425', '#2f8f46', '#111111', '#f08a24'];
+  const GLASS = ['#3d6b2f', '#8a5a2b', '#e9eef0', '#2b4c7e'];
+  levels.forEach((y, li) => {
+    if (li > 0) {
+      // a wire shelf: a thin pale slab with a raised front bar
+      parts.push({ kind: 'box', c: [0, y - 0.004, (zb + zf) / 2], s: [iw - 0.012, 0.006, id - 0.01], tone: 1, color: wire });
+      parts.push({ kind: 'box', c: [0, y + 0.008, zf - 0.008], s: [iw - 0.012, 0.012, 0.006], tone: 1, color: wire });
+    }
+    const bottles = li === 0, r = bottles ? 0.032 : 0.033, pitch = 2 * r + 0.008;
+    const across = Math.max(1, Math.floor((iw - 0.02) / pitch)), rows = Math.max(1, Math.min(3, Math.floor((id - 0.02) / pitch)));
+    for (let row = 0; row < rows; row++) {
+      const z = zf - 0.02 - r - row * pitch;
+      for (let k = 0; k < across; k++) {
+        const x = -((across - 1) * pitch) / 2 + k * pitch, seed = li * 7 + row * 3 + k;
+        if (bottles) {
+          const color = GLASS[seed % GLASS.length], body = 0.16, neck = 0.07;
+          parts.push(
+            { kind: 'cyl', c: [x, y + body / 2, z], s: [r, body, r], tone: 1, color },
+            { kind: 'lathe', c: [x, y + body + 0.015, z], s: [r, 0.03, r], tone: 1, color, profile: [[1, 0], [0.8, 0.5], [0.4, 1]] },
+            { kind: 'cyl', c: [x, y + body + 0.03 + neck / 2, z], s: [0.012, neck, 0.012], tone: 1, color },
+            { kind: 'cyl', c: [x, y + body + 0.03 + neck + 0.006, z], s: [0.014, 0.012, 0.014], tone: 1, color: '#c9a646', metal: seed % 2 === 0 },
+            // a label round its middle
+            { kind: 'cyl', c: [x, y + body * 0.5, z], s: [r + 0.001, 0.07, r + 0.001], tone: 1, color: seed % 3 ? '#efe6d2' : '#d8c27a' },
+          );
+        } else {
+          const ch = Math.min(0.122, gap - 0.03), color = CANS[seed % CANS.length];
+          parts.push(
+            { kind: 'cyl', c: [x, y + ch / 2, z], s: [r, ch, r], tone: 1, color },
+            { kind: 'cyl', c: [x, y + ch + 0.003, z], s: [r * 0.85, 0.006, r * 0.85], tone: 1, metal: true },
+          );
+        }
+      }
+    }
+  });
+  // the door: a black frame round a clear pane, and a bar handle down the opening side
+  const dz = d / 2 - door / 2, dh = h - base - 0.004, dy = base + 0.002 + dh / 2;
+  parts.push(
+    { kind: 'box', c: [-w / 2 + fw / 2, dy, dz], s: [fw, dh, door], tone: 0.9, round: 0.004 },
+    { kind: 'box', c: [w / 2 - fw / 2, dy, dz], s: [fw, dh, door], tone: 0.9, round: 0.004 },
+    { kind: 'box', c: [0, h - 0.002 - fw / 2, dz], s: [w - 2 * fw, fw, door], tone: 0.9 },
+    { kind: 'box', c: [0, base + 0.002 + fw * 0.75, dz], s: [w - 2 * fw, fw * 1.5, door], tone: 0.9 },
+    { kind: 'box', c: [0, dy + fw * 0.25, dz], s: [w - 2 * fw + 0.01, dh - fw * 2.5 + 0.01, 0.006], tone: 1, glass: 'clear', color: '#5d676e' },
+    { kind: 'box', c: [w / 2 - fw / 2, dy, d / 2 + 0.022], s: [0.014, Math.min(0.5, dh * 0.6), 0.014], tone: 1, metal: true, round: 0.005 },
+    { kind: 'box', c: [w / 2 - fw / 2, dy + Math.min(0.25, dh * 0.3) - 0.01, d / 2 + 0.01], s: [0.012, 0.012, 0.024], tone: 1, metal: true },
+    { kind: 'box', c: [w / 2 - fw / 2, dy - Math.min(0.25, dh * 0.3) + 0.01, d / 2 + 0.01], s: [0.012, 0.012, 0.024], tone: 1, metal: true },
+  );
+  return parts;
+}
+
 /**
  * A mid-century platform bed: a thin wooden deck with rounded front corners, wider and longer than the mattress,
  * on four square legs that splay out; behind the mattress two wooden arms lean back and hold an upholstered

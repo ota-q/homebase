@@ -62,6 +62,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   const env = useMemo(() => (shiny || parts.some((p) => p.mirror || p.dark || p.screen || p.metal || p.glass) ? roomEnv(gl) : null), [parts, gl, shiny]);
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
+  // a drinks fridge's LED strip: lit while the piece is on
+  const leds = parts.filter((p) => p.led), ledOn = !!f.screenOn && leds.length > 0;
   const shown = useScreen(f.media, on);
   // pillows take the sculpted pillow once it has loaded (and drop their lathe's piped seam, which it has its own of)
   const pillow = usePillow(parts.some((p) => p.model === 'pillow'));
@@ -86,6 +88,11 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
         return <pointLight key={'l' + i} position={[p.c[0], p.c[1] - Math.sin(r) * 0.25, p.c[2] + Math.cos(r) * 0.25]} color="#cfdcff" intensity={Math.min(2.2, 0.6 + area * 2) * SCREEN_GLOW} distance={Math.max(1.5, Math.sqrt(area) * 4)} decay={2} />;
       })}
       {mist.map((p, i) => <Mist key={'m' + i} at={p.c} />)}
+      {ledOn && (() => {
+        // one cool white light in the middle of the cabinet, short-reaching so it fills the inside, not the room
+        const lo = Math.min(...leds.map((p) => p.c[1] - p.s[1] / 2)), hi = Math.max(...leds.map((p) => p.c[1] + p.s[1] / 2)), z = leds[0].c[2] - 0.04;
+        return <pointLight position={[0, (lo + hi) / 2, z]} color="#eef6ff" intensity={1.6} distance={0.45} decay={1} />;
+      })()}
       {f.shape === 'rug' && <RugModel f={f} selected={selected} />}
       {projecting && <ProjectedPicture f={f} />}
       {f.shape !== 'rug' && parts.map((p, i) => {
@@ -103,7 +110,10 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           : p.metal ? <meshStandardMaterial color="#d4d8dd" metalness={1} roughness={0.18} envMap={env} envMapIntensity={1} {...lit} />
           : p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
           : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
-            : p.glass ? <meshPhysicalMaterial color={p.glass === 'frosted' ? '#eef2f4' : '#d6e4ea'} roughness={p.glass === 'frosted' ? 0.85 : 0.04} metalness={0} transparent opacity={p.glass === 'frosted' ? 0.6 : 0.22} depthWrite={false} envMap={env} envMapIntensity={0.8} {...lit} side={THREE.DoubleSide} />
+            : p.glass ? <meshPhysicalMaterial color={p.color ?? (p.glass === 'frosted' ? '#eef2f4' : '#d6e4ea')} roughness={p.glass === 'frosted' ? 0.85 : 0.04} metalness={0} transparent opacity={p.glass === 'frosted' ? 0.6 : 0.22} depthWrite={false} envMap={env} envMapIntensity={0.8} {...lit} side={THREE.DoubleSide} />
+            : p.led ? (ledOn
+              ? <meshStandardMaterial color="#ffffff" emissive="#eaf4ff" emissiveIntensity={2.4} toneMapped={false} />
+              : <meshStandardMaterial color="#cfd3d6" roughness={0.4} {...lit} />)
             : p.lens && projecting ? <meshStandardMaterial color="#2a2620" emissive="#fff1d6" emissiveIntensity={2.2} roughness={0.2} toneMapped={false} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;

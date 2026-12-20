@@ -423,7 +423,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         <div className="row">
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
           <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
-          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
+          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'fridge' ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>

@@ -68,3 +68,26 @@ describe('bed pillows', () => {
     }
   });
 });
+
+describe('stocked mini fridge', () => {
+  it('has a glass door, LED strips, and drinks inside the cabinet; it starts lit and can be switched', async () => {
+    const { CATALOG, furnitureParts, placeFurniture, powered } = await import('../src/lib/furniture');
+    const f = placeFurniture(CATALOG.find((c) => c.id === 'minifridge')!, 0, [0, 0], 0);
+    expect(f.screenOn).toBe(true);
+    expect(powered(f)).toBe(true);
+    const parts = furnitureParts(f), [w, h, d] = f.size;
+    expect(parts.filter((p) => p.led).length).toBeGreaterThan(0);
+    expect(parts.some((p) => p.glass === 'clear')).toBe(true);
+    // the drinks: coloured cans and bottles, all inside the cabinet behind the glass
+    const glass = parts.find((p) => p.glass)!, drinks = parts.filter((p) => p.kind === 'cyl' && p.color && !p.metal);
+    expect(drinks.length).toBeGreaterThan(20);
+    for (const p of drinks) {
+      expect(Math.abs(p.c[0]) + p.s[0]).toBeLessThan(w / 2);
+      expect(p.c[2] + p.s[0]).toBeLessThan(glass.c[2]);
+      expect(p.c[1] + p.s[1] / 2).toBeLessThan(h);
+    }
+    expect(d).toBeGreaterThan(0);
+    // a plain fridge has no light to switch
+    expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'fridge')!, 0, [0, 0], 0))).toBe(false);
+  });
+});

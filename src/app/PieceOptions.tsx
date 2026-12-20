@@ -270,7 +270,7 @@ function Seg<K extends string>({ label, value, options, onPick }: { label: strin
  * `compact` leaves out the longer notes.
  */
 export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
-  const screen = furnitureParts(piece).some((p) => p.screen), handles = HANDLED[piece.shape];
+  const screen = furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
   return (
     <div className="pieceopts">
       <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
@@ -319,6 +319,9 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <Seg label="Tilt" value={String(piece.tilt ?? PROJECTOR_TILT)} options={Object.fromEntries(PROJECTOR_TILTS.map((t) => [String(t), `${t}°`]))} onPick={(k) => edit({ tilt: +k })} />
           {!compact && <p className="note">On, it throws its picture onto the wall it faces, 83 cm wide for every metre away. Turn it (R) to aim it.</p>}
         </>
+      )}
+      {piece.shape === 'fridge' && piece.variant === 'beverage' && (
+        <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />

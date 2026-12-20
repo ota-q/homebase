@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Mini fridge, glass door, stocked**: a black drinks fridge with a framed, tinted glass door and a bar handle. Inside are wire shelves of cans, with bottles on the floor below. LED strips across the top and down both sides light the inside, a little of the light spills out through the glass, and it starts switched on. Switch the light with **Light on/off** on its card, or **Light** under Edit.
 - **Turn lamps**: any lamp can be turned to any angle. Use the **Turn** slider (1° steps) in its card or the Lighting tab, the ⟲ ⟳ buttons on its card, or R (Shift+R turns the other way), like furniture. A desk lamp swings its arm round, and an aimed light turns with its lamp.
 - **See past what's against the walls**: with **See-through** walls, furniture standing against a wall or hanging on one (wardrobes, shelves, TVs, pictures) fades with the wall, so you can look into the room past it. So do lamps on or beside a wall. The piece or lamp you've picked stays solid, and faded ones can still be tapped.
 - **Floating wall shelf**: a plain board on the wall, no brackets.
