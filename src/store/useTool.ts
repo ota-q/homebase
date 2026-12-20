@@ -31,6 +31,8 @@ interface ToolState {
   wall?: WallSel;
   /** A door, window, opening, mirror or railing picked in the scene (any tab that picks). */
   item?: { level: number; id: string };
+  /** Lighting: the next tap on a surface puts the selected lamp there (after + Add lamp, or Move on its card). */
+  lampPlacing?: boolean;
   /** Floors: the finish a tap puts down. */
   floor: FloorFinish;
   /** Floors tab: the paint a tap on a wall puts on. */
@@ -38,7 +40,7 @@ interface ToolState {
   /** Floors tab: a tap on a wall paints just that wall, or all the room's walls. */
   paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing'>>) => void;
 }
 
 export const useTool = create<ToolState>()(

@@ -337,3 +337,13 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .numfield em { font-style: normal; color: var(--mute); font-size: 12px; }
 .numfield.bare .scrub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .numfield.bare em { display: none; }
+/* the piece's card, opened up to edit: scrolls rather than running off screen */
+.card3d .cardopts { width: 260px; max-height: 50vh; overflow: auto; margin-top: 6px; padding: 0 4px 4px 0; border-top: 1px solid var(--line-2); }
+.card3d .cardopts .pieceopts > .row:first-child { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.card3d .cardopts .numfield input { width: 100%; min-width: 0; padding: 4px 6px; }
+.card3d .cardopts .seglabel { margin-top: 8px; }
+.card3d .cardopts .swatches { gap: 5px; }
+.card3d .cardopts .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+.card3d .cardopts .seg button { border-radius: 8px; padding: 3px 4px; }
+.card3d .cardopts select { width: 100%; }
+.card3d .cardopts input[type=range] { width: 110px; }

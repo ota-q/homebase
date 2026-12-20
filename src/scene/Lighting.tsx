@@ -7,6 +7,7 @@ import { sunAt, today } from '../lib/site';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
 import { LampFixture } from './LampFixture';
+import { useTool } from '../store/useTool';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
 // a neutral, cool dark backdrop that lifts a little by day
@@ -14,6 +15,7 @@ const NIGHT = new THREE.Color(0x07080a), DAY = new THREE.Color(0x1b1e23);
 
 export function Lighting({ target }: { target: [number, number, number] }) {
   const { timeOfDay, sunAzimuth, lamps, selectedLamp, site, date } = useView();
+  const tab = useTool((s) => s.tool);
   const planAngle = usePlan((s) => s.plan?.angle ?? 0);
   const sun = site ? sunAt(site, date ?? today(), timeOfDay, planAngle) : sunFor(timeOfDay, sunAzimuth);
   const scene = useThree((s) => s.scene); 
@@ -41,7 +43,17 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         shadow-camera-bottom={-15}
         shadow-camera-far={60}
       />
-      {lamps.map((l) => <LampFixture key={l.id} l={l} selected={l.id === selectedLamp} />)}
+      {/* in the Lighting tab a tap on a lamp picks it (and stops there, so the surface behind it isn't tapped too) */}
+      <group onClick={(e) => {
+        if (tab !== 'lighting' || useTool.getState().lampPlacing) return;
+        let o: THREE.Object3D | null = e.object;
+        while (o && !o.userData.lampId) o = o.parent;
+        if (!o) return;
+        e.stopPropagation();
+        useView.getState().set({ selectedLamp: o.userData.lampId as string });
+      }}>
+        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'lighting' && l.id === selectedLamp} />)}
+      </group>
     </>
   );
 }

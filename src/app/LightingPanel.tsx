@@ -5,9 +5,10 @@ import type { Lamp, LampFixture } from '../db/schema';
 import { FIXTURES, LIGHT_COLORS, placeLamp } from '../lib/lamps';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
+import { useTool } from '../store/useTool';
 
 /** The selected lamp: its kind, brightness and colour. */
-function LampControls({ lamp }: { lamp: Lamp }) {
+export function LampControls({ lamp }: { lamp: Lamp }) {
   const v = useView(), plan = usePlan((s) => s.plan);
   const up = (patch: Partial<Lamp>) => v.updateLamp(lamp.id, patch);
   const fixture = lamp.fixture ?? 'bulb';
@@ -75,7 +76,7 @@ export function LightingPanel() {
   return (
     <section>
       <h2>Lighting</h2>
-      <p className="note">Pick a lamp, then tap where it goes. Time is clock time at the home.</p>
+      <p className="note">Tap a lamp to pick it; arrow keys slide it, Move puts it where you tap next. + Add lamp waits for a tap. Time is clock time at the home.</p>
       <div className="row">
         <label htmlFor="time">Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
@@ -92,7 +93,7 @@ export function LightingPanel() {
 
       <div className="seglabel">Lamps</div>
       <div className="pillrow">
-        <button className="pill mini" onClick={() => v.addLamp([0.6, 1.6, 0])}>+ Add lamp</button>
+        <button className="pill mini" onClick={() => { v.addLamp([0.6, 1.6, 0]); useTool.getState().set({ lampPlacing: true }); }}>+ Add lamp</button>
         <button className="pill mini" disabled={!lamp} onClick={() => lamp && v.removeLamp(lamp.id)}>Remove</button>
         <select aria-label="Selected lamp" value={lamp?.id ?? ''} onChange={(e) => v.set({ selectedLamp: e.target.value })}>
           {v.lamps.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}

@@ -12,10 +12,13 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { furnitureParts, MOUNTED, placeFurniture, type Furniture } from '../lib/furniture';
-import { placeLamp } from '../lib/lamps';
+import { MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
+import { PieceOptions } from '../app/PieceOptions';
+import { FIXTURES, placeLamp } from '../lib/lamps';
+import { LampControls } from '../app/LightingPanel';
+import { lampBounds } from './LampFixture';
 import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
-import type { Plan } from '../db/schema';
+import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
 import { usePlan } from '../store/usePlan';
@@ -330,6 +333,56 @@ function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st
   );
 }
 
+/** The lamp picked in the Lighting tab: arrow keys slide it across the room, Delete takes it out, and a card sits beside it. */
+function LampLayer() {
+  const lamps = useView((s) => s.lamps), selected = useView((s) => s.selectedLamp);
+  const lamp = lamps.find((l) => l.id === selected);
+  useEffect(() => {
+    if (!lamp) return;
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      const v = useView.getState(), p = usePlan.getState().plan;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        v.removeLamp(lamp.id);
+      } else if (e.key.startsWith('Arrow') && p) {
+        e.preventDefault();
+        const [x, y, z] = lamp.position, to = nudge(e, [x, z], p), dx = to[0] - x, dz = to[1] - z;
+        const r = (n: number) => Math.round(n * 1000) / 1000;
+        v.updateLamp(lamp.id, { position: [r(to[0]), y, r(to[1])], ...(lamp.target ? { target: [r(lamp.target[0] + dx), lamp.target[1], r(lamp.target[2] + dz)] as [number, number, number] } : {}) });
+      } else if (e.key === 'Escape') {
+        v.set({ selectedLamp: undefined });
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [lamp]);
+  const [chip, leaving] = useLinger(lamp);
+  if (!chip) return null;
+  return <LampCard l={chip} leaving={leaving} />;
+}
+
+function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
+  const [more, setMore] = useState(false);
+  const placing = useTool((s) => s.lampPlacing);
+  const [c, size] = lampBounds(l);
+  return (
+    <Html position={[l.position[0], l.position[1] + c[1] + size[1] / 2, l.position[2]]} zIndexRange={[20, 0]}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="row"><b>{l.name}</b><span className="mute">{FIXTURES[l.fixture ?? 'bulb'].label}</span></div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
+          <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
+          <button aria-label={`Delete ${l.name}`} onClick={() => useView.getState().removeLamp(l.id)}>Delete</button>
+        </div>
+        {more && <div className="cardopts"><LampControls lamp={l} /></div>}
+        <small className="mute">Arrow keys slide it; Move puts it on a surface you tap</small>
+      </div>
+    </Html>
+  );
+}
+
 /** By the selected piece: what it is, its size, how high it hangs, how far it is from the nearest wall; turn or delete it. */
 function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: boolean }) {
   const snap = useView((s) => s.snap) || 15, units = useView((s) => s.units);
@@ -337,6 +390,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   const set = (patch: Partial<Furniture>) => change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
   const turn = (by: number) => set({ angle: angleFor(turnOf(f, plan.angle) + by, plan.angle, snap) });
   const gap = wallGap(plan, f), L = (m: number) => fmtLen(m, units);
+  const [more, setMore] = useState(false);
   // beside the piece, a little above its middle, so the card doesn't hide it
   const r = Math.hypot(f.size[0], f.size[2]) / 2;
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] * 0.75;
@@ -352,9 +406,11 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         <div className="row">
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
           <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
-          {furnitureParts(f).some((p) => p.screen) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{f.screenOn ? 'Screen off' : 'Screen on'}</button>}
+          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
+          <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>
+        {more && <div className="cardopts"><PieceOptions piece={f} edit={set} compact /></div>}
         <small className="mute">Drag or use the arrow keys to move it</small>
       </div>
     </Html>
@@ -707,9 +763,12 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       return onMessage(`${r.name ?? 'Room'}: one wall painted.`);
     }
     if (tool === 'lighting') {
+      // like furniture: a tap on a surface lets go of the lamp, unless one is waiting to be put down
+      const { selectedLamp, lamps, updateLamp, set: setView } = useView.getState();
+      if (!useTool.getState().lampPlacing) { setView({ selectedLamp: undefined }); return; }
       if (!hit?.face) return;
-      const { selectedLamp, lamps, updateLamp } = useView.getState();
-      const id = lamps.find((l) => l.id === selectedLamp)?.id ?? lamps[0]?.id;
+      const id = lamps.find((l) => l.id === selectedLamp)?.id;
+      useTool.getState().set({ lampPlacing: false });
       if (!id) return;
       const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       if (n.dot(e.ray.direction) > 0) n.negate();
@@ -733,7 +792,11 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, logarithmicDepthBuffer: true }}
       style={{ cursor: action ? (tool === 'furniture' && useTool.getState().armed ? 'copy' : 'crosshair') : 'default' }}
       // a tap on empty space (not a drag) lets go of whatever was picked
-      onPointerMissed={(e) => { if (e.type === 'click') useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined }); }}
+      onPointerMissed={(e) => {
+        if (e.type !== 'click') return;
+        useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined, lampPlacing: false });
+        if (useTool.getState().tool === 'lighting') useView.getState().set({ selectedLamp: undefined });
+      }}
     >
       <Cutaway height={cutaway} />
       <Lighting target={target} />
@@ -742,6 +805,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <group onClick={onClick} ref={content}>
         {showPlan && <CleanModel plan={shownPlan!} seeThrough={walls === 'see'} />}
         {plan && <FurnitureLayer plan={plan} />}
+        {tool === 'lighting' && <LampLayer />}
         {plan && <StairLayer plan={plan} />}
         {plan && <WallPickLayer plan={plan} />}
         {plan && <RoomNames plan={plan} cutaway={cutaway} />}
