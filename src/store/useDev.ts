@@ -65,12 +65,16 @@ export const useDev = create<DevState>()(
       remove: (id) => set({ notes: get().notes.filter((x) => x.id !== id) }),
       clearDone: () => set({ notes: get().notes.filter((x) => x.status !== 'done') }),
     }),
-    { name: 'rp-dev', partialize: (s) => ({ on: s.on, notes: s.notes, autoSend: s.autoSend }) },
+    // dev mode itself isn't kept: it's on only while the address has ?dev
+    { name: 'rp-dev', partialize: (s) => ({ notes: s.notes, autoSend: s.autoSend }), merge: (kept, cur) => ({ ...cur, ...(kept as object), on: cur.on }) },
   ),
 );
 
-// ?dev in the address turns dev mode on (and ?dev=0 off)
-if (typeof location !== 'undefined') {
-  const v = new URLSearchParams(location.search).get('dev');
-  if (v !== null) useDev.setState({ on: v !== '0' && v !== 'off' });
+/** Is dev mode asked for in the address (?dev, but not ?dev=0)? */
+export function devInAddress(search = typeof location !== 'undefined' ? location.search : ''): boolean {
+  const v = new URLSearchParams(search).get('dev');
+  return v !== null && v !== '0' && v !== 'off';
 }
+
+// dev mode is on exactly when the address asks for it
+useDev.setState({ on: devInAddress() });

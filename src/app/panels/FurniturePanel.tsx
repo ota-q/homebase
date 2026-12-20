@@ -8,7 +8,8 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { PAINTS } from '../../lib/paints';
-import { FRAME, MIRROR_SHAPES, PLANTS, SHAPES, STAIR_ENTRIES, type MirrorShape, type PlantKind } from '../../lib/furniture';
+import { FRAME, MIRROR_SHAPES, PLANTS, SHAPES, STAIR_ENTRIES, type FurnitureType, type MirrorShape, type PlantKind } from '../../lib/furniture';
+import { useThumbnail } from '../../scene/thumbnails';
 import { FINISHES, POTS, type Finish } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
@@ -47,15 +48,41 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
   );
 }
 
+/** A picture of the piece as it'll look in 3D (drawn the first time the catalogue shows it). */
+function Thumb({ type }: { type: FurnitureType }) {
+  const url = useThumbnail(type);
+  return url ? <img className="thumb" src={url} alt="" draggable={false} /> : <span className="thumb" style={{ background: type.finish ? FINISHES[type.finish].base : type.color, opacity: 0.35 }} />;
+}
+
+/** A little flight of stairs, turning at a landing if it does. */
+function StairIcon({ turn }: { turn?: 'left' | 'right' }) {
+  const steps = [0, 1, 2, 3, 4].map((k) => `M${12 + k * 12} ${84 - k * 12}h12v${12 + k * 12}`).join('');
+  return (
+    <svg className="thumb" viewBox="0 0 96 96" aria-hidden="true">
+      <path d={`M12 84${steps}V96H12z`} fill="#a58c6f" stroke="#6b5843" strokeWidth="1.5" transform={turn === 'left' ? 'translate(96 0) scale(-1 1)' : undefined} />
+      {turn && <path d="M70 18h18v18" fill="none" stroke="#c9b597" strokeWidth="4" transform={turn === 'left' ? 'translate(96 0) scale(-1 1)' : undefined} />}
+    </svg>
+  );
+}
+
 /** Shrink a picture to at most `max` pixels across, as a JPEG data URL small enough to keep with the plan. */
-async function smallImage(file: File, max = 1024): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const cv = document.createElement('canvas');
-  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
-  cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  bmp.close();
-  return cv.toDataURL('image/jpeg', 0.85);
+async function smallImage(file: File, max = 1024): Promise<{ url: string; aspect: number }> {
+  // decode with an <img> (it reads whatever the browser can show), then shrink on a canvas
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); // transparent parts show white, not black
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    return { url: cv.toDataURL('image/jpeg', 0.85), aspect: img.naturalHeight / img.naturalWidth };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
 }
 
 /** Mirrors and pictures: outline, frame width (or none), and the picture itself. */
@@ -87,16 +114,14 @@ function FrameOptions({ piece, edit }: { piece: Furniture; edit: (patch: Partial
               if (!file) return;
               setBusy('Reading…');
               try {
-                const art = await smallImage(file);
-                const img = await createImageBitmap(file);
+                const { url: art, aspect } = await smallImage(file);
                 // keep the frame's width; its height follows the picture's shape
                 const fwm = piece.frame ?? FRAME, inner = piece.size[0] - 2 * fwm;
-                const h = Math.round((inner * (img.height / img.width) + 2 * fwm) * 100) / 100;
-                img.close();
+                const h = Math.round((inner * aspect + 2 * fwm) * 100) / 100;
                 edit({ art, size: [piece.size[0], Math.max(0.1, h), piece.size[2]] });
                 setBusy('');
               } catch {
-                setBusy('Could not read that picture.');
+                setBusy('Could not read that picture. Try a JPEG or PNG.');
               }
             }} />
           </label>
@@ -135,14 +160,14 @@ export function FurniturePanel() {
       <div className="catalog" role="listbox" aria-label="Furniture to place">
         {STAIR_ENTRIES.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined, stair: undefined })}>
-            <span className="swatch stairsw" />
+            <StairIcon turn={c.turn} />
             <span>{c.name}</span>
             <small>to the floor above</small>
           </button>
         ))}
         {catalog.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
-            <span className="swatch" style={{ background: c.finish ? FINISHES[c.finish].base : c.color }} />
+            <Thumb type={c} />
             <span>{c.name}</span>
             <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? ` · on the wall` : ''}</small>
             {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}

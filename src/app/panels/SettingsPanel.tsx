@@ -142,14 +142,21 @@ function TagSizes() {
   );
 }
 
-/** Dev mode: tag spots in the app with notes for the next round of changes. */
+/** Dev mode (only while the address has ?dev): tag spots in the app with notes for the next round of changes. */
 function DevToggle() {
   const on = useDev((s) => s.on), set = useDev((s) => s.set);
+  if (!on) return null;
+  const off = () => {
+    const u = new URL(location.href);
+    u.searchParams.delete('dev');
+    history.replaceState(null, '', u.toString());
+    set({ on: false, picking: false, list: false });
+  };
   return (
     <section>
       <h2>Developer</h2>
-      <label className="check"><input type="checkbox" checked={on} onChange={(e) => set({ on: e.target.checked, picking: false })} /> Dev mode</label>
-      <p className="note">Shows a Tag button: tap any spot in the app and write what should change there. Notes stay in this browser until you send them as a GitHub issue or copy them. Adding <code>?dev</code> to the address also turns it on.</p>
+      <p className="note">Dev mode is on because the address has <code>?dev</code>. Without it, the app opens as usual. Your notes are kept either way.</p>
+      <button className="pill" onClick={off}>Turn off dev mode</button>
     </section>
   );
 }

@@ -12,7 +12,7 @@ export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 
 /** A wall picked in the Walls tab: one room's wall (edge of its outline, or of a hole), and where on it. */
 export interface WallSel { level: number; room: number; loop: number; edge: number; d: number }
 
-/** Tabs whose drag is theirs, not the camera's. */
+/** Tabs whose tap does a job (place, lay a floor, light); a drag still moves the view. */
 export const ACTION_TOOLS: Tool[] = ['furniture', 'floors', 'lighting'];
 
 interface ToolState {

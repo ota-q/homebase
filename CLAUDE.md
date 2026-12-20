@@ -5,7 +5,7 @@ Check with `npx tsc -b`, `npx vitest run` and `npm run build`.
 
 ## Dev notes (feedback tagged in the app)
 
-The app has a dev mode (Settings → Developer, or `?dev` in the address). The owner taps a spot in the app and
+The app has a dev mode (open the app with `?dev` in the address). The owner taps a spot in the app and
 writes what should change there. Each note records the element (a readable path and a CSS selector), where on
 screen it was, the tab, view and 3D camera, and the build (commit) it was made on.
 

@@ -90,7 +90,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     const under = (ev: PointerEvent) => {
       ray.setFromCamera(toNdc(ev), camera);
       const cut = useView.getState().cutaway;
-      return ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit));
+      return ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit) && !throughGhost(h.object, live.current.tool));
     };
     type Orbit = { enabled: boolean; mouseButtons: { LEFT: THREE.MOUSE | -1 }; touches: { ONE: THREE.TOUCH | -1 } } | null;
     let panning = false;
@@ -259,13 +259,14 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [sel]);
+  const [chip, leaving] = useLinger(sel && !draft ? sel : undefined);
   return (
     <group>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
         return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} />;
       })}
-      {sel && !draft && <PieceChip plan={plan} f={sel} />}
+      {chip && <PieceChip plan={plan} f={chip} leaving={leaving} />}
     </group>
   );
 }
@@ -307,17 +308,18 @@ function StairLayer({ plan }: { plan: Plan }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [st, sel]);
-  if (!st || !sel || draft) return null;
-  return <StairChip plan={plan} level={sel.level} st={st} />;
+  const [chip, leaving] = useLinger(st && sel && !draft ? { st, level: sel.level } : undefined);
+  if (!chip) return null;
+  return <StairChip plan={plan} level={chip.level} st={chip.st} leaving={leaving} />;
 }
 
-function StairChip({ plan, level, st }: { plan: Plan; level: number; st: Stair }) {
+function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st: Stair; leaving?: boolean }) {
   const change = usePlan((s) => s.change);
   const set = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch));
   const y = (plan.levels[level]?.y ?? 0) + st.rise + 0.35;
   return (
     <Html position={[st.at[0], y, st.at[1]]} center zIndexRange={[20, 0]}>
-      <div className="chip3d" onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'chip3d' + (leaving ? ' out' : '')} onPointerDown={(e) => e.stopPropagation()}>
         <span>Stairs</span>
         <button aria-label="Turn stairs left 90°" onClick={() => set({ angle: st.angle - Math.PI / 2 })}>⟲</button>
         <button aria-label="Turn stairs right 90°" onClick={() => set({ angle: st.angle + Math.PI / 2 })}>⟳</button>
@@ -329,7 +331,7 @@ function StairChip({ plan, level, st }: { plan: Plan; level: number; st: Stair }
 }
 
 /** By the selected piece: what it is, its size, how high it hangs, how far it is from the nearest wall; turn or delete it. */
-function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
+function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: boolean }) {
   const snap = useView((s) => s.snap) || 15, units = useView((s) => s.units);
   const change = usePlan((s) => s.change);
   const set = (patch: Partial<Furniture>) => change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
@@ -340,7 +342,7 @@ function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] * 0.75;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
-      <div className="card3d" style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="row"><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(f.size[0])} × {L(f.size[2])} · {L(f.size[1])} high</dd>
@@ -356,6 +358,22 @@ function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
       </div>
     </Html>
   );
+}
+
+/**
+ * Keeps showing the last value for a moment after it goes, so a card can fade out rather than vanish.
+ * Returns the value to show and whether it's on its way out.
+ */
+function useLinger<T>(v: T | undefined, ms = 160): [T | undefined, boolean] {
+  const last = useRef<T | undefined>(v), [, tick] = useState(0);
+  if (v !== undefined) last.current = v;
+  const gone = v === undefined;
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => { last.current = undefined; tick((n) => n + 1); }, ms);
+    return () => clearTimeout(t);
+  }, [gone, ms]);
+  return gone ? [last.current, last.current !== undefined] : [v, false];
 }
 
 /** Where a wall (or a stretch of it) stands in the scene: its middle, direction and outward side. */
@@ -410,6 +428,13 @@ function WallPickLayer({ plan }: { plan: Plan }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [found, item]);
+  const [card, leaving] = useLinger(found && item ? item : undefined);
+  const cardAt = card && findItem(plan, card.level, card.id);
+  const cardWall = card && cardAt && wallFrame(plan, card.level, cardAt.room, cardAt.item.loop, cardAt.item.edge);
+  const cardEl = card && cardAt && cardWall && (() => {
+    const it = cardAt.item, hi = it.kind === 'railing' ? it.height : it.sill + it.height, c = cardWall.at(it.d);
+    return <ItemCard plan={plan} level={card.level} at={[c[0], cardWall.y + hi * 0.8, c[1]]} id={it.id} leaving={leaving} />;
+  })();
   if (found && item) {
     const it = found.item, w = wallFrame(plan, item.level, found.room, it.loop, it.edge);
     if (!w) return null;
@@ -421,10 +446,11 @@ function WallPickLayer({ plan }: { plan: Plan }) {
           <boxGeometry args={[it.width + 0.04, hi - lo + 0.04, WALL + 0.08]} />
           <meshBasicMaterial {...GLOW} />
         </mesh>
-        <ItemCard plan={plan} level={item.level} at={[c[0], w.y + hi * 0.8, c[1]]} id={it.id} />
+        {cardEl}
       </group>
     );
   }
+  if (cardEl) return cardEl;
   if (tool === 'walls' && wall) {
     const w = wallFrame(plan, wall.level, wall.room, wall.loop, wall.edge), l = loopOf(plan, wall);
     if (!w || !l) return null;
@@ -439,7 +465,7 @@ function WallPickLayer({ plan }: { plan: Plan }) {
   return null;
 }
 
-function ItemCard({ plan, level, id, at }: { plan: Plan; level: number; id: string; at: [number, number, number] }) {
+function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number; id: string; at: [number, number, number]; leaving?: boolean }) {
   const units = useView((s) => s.units), change = usePlan((s) => s.change), tool = useTool((s) => s.tool);
   const f = findItem(plan, level, id);
   if (!f) return null;
@@ -448,7 +474,7 @@ function ItemCard({ plan, level, id, at }: { plan: Plan; level: number; id: stri
   const swing = it.swing ?? DOOR_SWING;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
-      <div className="card3d" style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="row"><b>{ITEM_DEFAULTS[it.kind].label}</b><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
         <dl>
           <dt>Size</dt><dd>{L(it.width)} × {L(it.height)}</dd>
@@ -524,7 +550,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 6) return;
-    const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object));
+    const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
     // the door, window, mirror or railing a tap landed on, if any
     const itemHit = () => {
       if (!hit || !plan || !ITEM_LOOKS.includes(hit.object.userData.material)) return undefined;
@@ -690,6 +716,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       camera={{ position: [4.5, 4, 5], fov: 50, near: 0.05, far: 300 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
       style={{ cursor: action ? (tool === 'furniture' && useTool.getState().armed ? 'copy' : 'crosshair') : 'default' }}
+      // a tap on empty space (not a drag) lets go of whatever was picked
+      onPointerMissed={(e) => { if (e.type === 'click') useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined }); }}
     >
       <Cutaway height={cutaway} />
       <Lighting target={target} />
@@ -712,9 +740,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <OrbitControls
         makeDefault
         target={target}
-        // with an action tool, one finger / the left button is the tool's; two fingers and the right button still move the view
-        mouseButtons={{ LEFT: action ? (-1 as THREE.MOUSE) : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
-        touches={{ ONE: action ? (-1 as THREE.TOUCH) : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
+        // in every tab: dragging the house turns and tilts the view, dragging off it pans (see panFrom), a tap does the
+        // tab's job, and dragging a piece or stairs (where they can be picked) moves them
+        mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       />
     </Canvas>
   );
@@ -757,6 +786,8 @@ function isStairPart(o: THREE.Object3D): boolean {
 
 /** Tabs where a tap or drag in 3D picks and moves things (the others' taps lay floors, paint or light). */
 const picks = (t: string) => t !== 'walls' && (!ACTION_TOOLS.includes(t as never) || t === 'furniture');
+/** See-through walls let taps through to what's behind them, except in the tabs that work on walls. */
+const throughGhost = (o: THREE.Object3D, tool: string) => !!o.userData.ghost && tool !== 'walls' && tool !== 'floors';
 /** Looks that belong to doors, windows, mirrors and railings. */
 const ITEM_LOOKS = ['door', 'doorWood', 'doorMetal', 'frame', 'glass', 'mirror', 'rail'];
 

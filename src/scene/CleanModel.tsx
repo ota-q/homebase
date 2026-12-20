@@ -114,7 +114,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
         // see-through walls: still there for the light, but you can look through them
         const ghost = seeThrough && (m === 'wall' || m === 'trim');
         return (
-          <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass'} receiveShadow={!ghost} userData={{ material: m }}>
+          <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass'} receiveShadow={!ghost} userData={{ material: m, ghost }}>
             <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
           </mesh>
         );

@@ -428,11 +428,12 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       const plate = (pw: number, ph: number, pd: number, z: number, corner: number, extra: Partial<Part>): Part => ({ kind: 'plate', c: [0, h / 2, z], s: [pw, ph, pd], tone: 1, corner: Math.max(0, corner), ...extra });
       const face = 0.006, iw = w - 2 * fw, ih = h - 2 * fw;
       if (f.shape === 'picture') {
-        if (fw <= 0) return [plate(w, h, d, 0, 0, {}), plate(w, h, 0.002, d / 2 + 0.001, 0, { art: true })];
+        // no frame: a canvas, the picture wrapped round its edges
+        if (fw <= 0) return [plate(w, h, d, 0, 0, { art: true })];
         // a backing board, a white mount with the picture on it, and the frame's four sides standing proud
-        const m = Math.min(iw, ih) * 0.08, back = d / 2 - 0.012;
+        const m = Math.min(iw, ih) * 0.08, back = Math.max(-d / 2 + 0.002, d / 2 - 0.012), board = back + d / 2;
         return [
-          plate(w, h, d / 2 + back, (back - d / 2) / 2, 0, {}),
+          plate(w, h, board, back - board / 2, 0, {}),
           plate(iw, ih, 0.002, back + 0.001, 0, { tone: 1.9, soft: true }),
           plate(iw - 2 * m, ih - 2 * m, 0.002, back + 0.003, 0, { art: true }),
           box(0, h - fw / 2, 0, w, fw, d), box(0, fw / 2, 0, w, fw, d),

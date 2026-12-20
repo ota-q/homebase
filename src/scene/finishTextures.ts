@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { useEffect, useState } from 'react';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FINISHES, type Finish } from '../lib/finishes';
 
@@ -71,26 +72,44 @@ export function roomEnv(gl: THREE.WebGLRenderer): THREE.Texture {
 }
 
 const arts = new Map<string, THREE.Texture>();
-/** The picture in a frame: the uploaded image, or a made-up abstract painting. */
-export function artTexture(url?: string): THREE.Texture {
-  const key = url ?? '';
-  const hit = arts.get(key);
+/** The made-up painting a picture shows until one is uploaded. */
+function sampleArt(): THREE.Texture {
+  const hit = arts.get('');
   if (hit) return hit;
-  let tex: THREE.Texture;
-  if (url) {
-    tex = new THREE.TextureLoader().load(url);
-  } else {
-    const cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 320;
-    const g = cv.getContext('2d')!;
-    g.fillStyle = '#e9e1d3'; g.fillRect(0, 0, 256, 320);
-    const blobs: [string, number, number, number][] = [['#c96f4a', 90, 120, 70], ['#2f5d73', 170, 200, 80], ['#e0b34f', 150, 90, 40], ['#6f8a6a', 70, 240, 55]];
-    for (const [c, x, y, r] of blobs) { g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-    g.globalAlpha = 1; g.strokeStyle = '#1f2226'; g.lineWidth = 4;
-    g.beginPath(); g.moveTo(30, 280); g.bezierCurveTo(90, 160, 160, 300, 230, 60); g.stroke();
-    tex = new THREE.CanvasTexture(cv);
-  }
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 320;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#e9e1d3'; g.fillRect(0, 0, 256, 320);
+  const blobs: [string, number, number, number][] = [['#c96f4a', 90, 120, 70], ['#2f5d73', 170, 200, 80], ['#e0b34f', 150, 90, 40], ['#6f8a6a', 70, 240, 55]];
+  for (const [c, x, y, r] of blobs) { g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1; g.strokeStyle = '#1f2226'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(30, 280); g.bezierCurveTo(90, 160, 160, 300, 230, 60); g.stroke();
+  const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  arts.set(key, tex);
+  arts.set('', tex);
   return tex;
+}
+
+/**
+ * The picture in a frame, as a texture: the uploaded image once it has loaded (the sample painting
+ * until then, or if it can't be read), so the material is always made with a picture in it.
+ */
+export function useArt(url: string | undefined): THREE.Texture | null {
+  const [, loaded] = useState(0);
+  useEffect(() => {
+    if (!url || arts.has(url)) return;
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      arts.set(url, tex);
+      if (live) loaded((n) => n + 1);
+    };
+    img.src = url;
+    return () => { live = false; };
+  }, [url]);
+  if (url === undefined) return null;
+  return (url && arts.get(url)) || sampleArt();
 }

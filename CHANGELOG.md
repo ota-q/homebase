@@ -5,6 +5,20 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Furniture picker as a grid of pictures**: every piece shows a small 3D picture of itself, so you can see it before you place it.
+- **Turn and pan in every tab**: drag the house to turn and tilt the view, drag off it to pan, in Furniture, Floors and Lighting too. A tap still does the tab's job.
+- **Pick through see-through walls**: with see-through walls on, taps reach the furniture, stairs, doors and windows behind them (in Walls and Floors, taps still land on the walls).
+- **Tap empty space to let go** of the picked piece, stairs, door or wall; its card fades out.
+
+### Changed
+- **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
+
+### Fixed
+- An uploaded picture now always shows in its frame (and a frameless canvas wraps the picture round its edges); a picked picture keeps its own colours.
+
+## 2026-12-20: Walls tab, doors in 3D, mirrors, pictures, kitchen, units
+
+### Added
 - **Walls tab** (under View): tap a wall, door, window or opening in 3D and change it right there. For a wall: length, height, paint for that side, and a new window, door, sliding or barn door, opening, mirror or railing where you tapped. For a door or window: its kind, size, place, panes, swing and colour. Every door and window is also listed, to pick ones that are hard to tap.
 - **Doors you can pick in 3D**, like furniture: tap one (in View or Furniture too) and it glows, with a card to open or shut it, flip it or delete it. Arrow keys slide it along the wall.
 - **Doors open to any angle** (shut to 110°) and can be **painted, wood, glass or metal**, in any colour.

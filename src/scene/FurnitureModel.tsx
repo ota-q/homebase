@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { furnitureParts, type Furniture, type Part } from '../lib/furniture';
 import { FINISHES } from '../lib/finishes';
-import { artTexture, finishTexture, roomEnv } from './finishTextures';
+import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useThree } from '@react-three/fiber';
 
 export function tint(color: string, tone: number) {
@@ -21,7 +21,7 @@ export function finishedParts(parts: Part[]): boolean[] {
 }
 
 /** A flat slab, w × h × depth, with its corners rounded to radius r, centred and facing +z; UVs run 0..1 over its face. */
-function plateGeometry(w: number, h: number, depth: number, r: number) {
+export function plateGeometry(w: number, h: number, depth: number, r: number) {
   const key = [w, h, depth, r].map((v) => v.toFixed(4)).join('|');
   const hit = plates.get(key);
   if (hit) return hit;
@@ -49,6 +49,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
+  const art = useArt(parts.some((p) => p.art) ? f.art ?? '' : undefined);
   const env = useMemo(() => (parts.some((p) => p.mirror || p.dark) ? roomEnv(gl) : null), [parts, gl]);
   return (
     <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
@@ -67,7 +68,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
         const lit = { emissive: selected ? '#ffb45c' : '#000000', emissiveIntensity: selected ? 0.35 : 0 };
         // mirror glass, the picture, and dark glass have looks of their own
         const own = p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
-          : p.art ? <meshStandardMaterial color="#ffffff" map={artTexture(f.art)} roughness={0.7} {...lit} />
+          : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
         if (p.kind === 'plate') {
