@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, FABRIC_PARTS, FABRICS, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -75,7 +75,7 @@ function ScreenOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         {piece.media && <button className="link" onClick={() => edit({ media: undefined })}>Plain screen</button>}
       </div>
       {busy && <p className="note">{busy}</p>}
-      <p className="note">A lit screen glows and lights what's in front of it. GIFs play (in browsers that can decode them frame by frame; others show the first frame).</p>
+      <p className="note">{piece.shape === 'projector' ? 'The picture is thrown onto the wall.' : 'A lit screen glows and lights what\'s in front of it.'} GIFs play (in browsers that can decode them frame by frame; others show the first frame).</p>
     </>
   );
 }
@@ -293,6 +293,14 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'glasspanel' && <GlassOptions piece={piece} edit={edit} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
+      {piece.shape === 'projector' && (
+        <>
+          <div className="seglabel">Projector</div>
+          <ScreenOptions piece={piece} edit={edit} />
+          <Seg label="Tilt" value={String(piece.tilt ?? PROJECTOR_TILT)} options={Object.fromEntries(PROJECTOR_TILTS.map((t) => [String(t), `${t}°`]))} onPick={(k) => edit({ tilt: +k })} />
+          {!compact && <p className="note">On, it throws its picture onto the wall it faces, 83 cm wide for every metre away. Turn it (R) to aim it.</p>}
+        </>
+      )}
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}

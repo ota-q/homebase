@@ -41,7 +41,7 @@ export default defineConfig({
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,wasm,bin}'],
         globIgnores: ['prototype/**'],
         navigateFallbackDenylist: [/\/prototype\//],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

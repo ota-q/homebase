@@ -11,6 +11,8 @@ import { Mist } from './Mist';
 import { useThree } from '@react-three/fiber';
 import { RugModel } from './RugModel';
 import { MirrorGlass } from './MirrorGlass';
+import { usePillow } from './pillowModel';
+import { ProjectedPicture } from './ProjectedPicture';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -55,6 +57,9 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
   const shown = useScreen(f.media, on);
+  // pillows take the sculpted pillow once it has loaded (and drop their lathe's piped seam, which it has its own of)
+  const pillow = usePillow(parts.some((p) => p.model === 'pillow'));
+  const projecting = f.shape === 'projector' && !!f.screenOn;
   // pictures printed on textiles (a duvet's top, a pillow's face)
   const prints: Record<FabricPart, THREE.Texture | null> = {
     duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined),
@@ -76,7 +81,9 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
       })}
       {mist.map((p, i) => <Mist key={'m' + i} at={p.c} />)}
       {f.shape === 'rug' && <RugModel f={f} selected={selected} />}
+      {projecting && <ProjectedPicture f={f} />}
       {f.shape !== 'rug' && parts.map((p, i) => {
+        if (p.seam && pillow) return null;
         const fin = look && takes[i] ? look : undefined;
         const color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
         const glass = fin?.kind === 'glass';
@@ -91,6 +98,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           : p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
           : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
             : p.glass ? <meshPhysicalMaterial color={p.glass === 'frosted' ? '#eef2f4' : '#d6e4ea'} roughness={p.glass === 'frosted' ? 0.85 : 0.04} metalness={0} transparent opacity={p.glass === 'frosted' ? 0.6 : 0.22} depthWrite={false} envMap={env} envMapIntensity={0.8} {...lit} side={THREE.DoubleSide} />
+            : p.lens && projecting ? <meshStandardMaterial color="#2a2620" emissive="#fff1d6" emissiveIntensity={2.2} roughness={0.2} toneMapped={false} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
         if (p.fabric) {
@@ -110,7 +118,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           return (
             <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
               {pil
-                ? <mesh geometry={latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
+                ? <mesh geometry={p.model === 'pillow' && pillow ? pillow : latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
                 : <RoundedBox args={p.s} radius={r} smoothness={4} castShadow receiveShadow>{cloth}</RoundedBox>}
               {print && p.face && (
                 <mesh geometry={plateGeometry(Math.max(0.02, face.w), Math.max(0.02, face.h), 0.001, Math.min(face.w, face.h) * 0.06)} position={face.pos as [number, number, number]} rotation={face.rot as [number, number, number]} dispose={null}>

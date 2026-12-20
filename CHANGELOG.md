@@ -5,6 +5,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Projector**: a small round projector tipped up on a stand (frosted foot, orange pivot knob). Switch it on and it throws its picture onto the wall it faces, as wide as the distance allows (83 cm per metre), with a faint cone of light from the lens. Show a picture or a GIF on it like any screen. **Tilt** tips the lens up 0–45°; turn it to aim it. Set it on a table by tapping the table.
+- **Countertop sink**: a boxy basin with straight sides and a flat rim, and a tall tap behind it (straight or curved). Tap a counter to stand it on top; elsewhere it stands at counter height.
+- **Sculpted pillows**: throw pillows, lumbar pillows and bed pillows now use a real modelled pillow, plump with pinched, drawn-in corners and creases where the cover gathers. Patterns and pictures lie across its face as before.
 - **Search furniture**: type in the box above the catalogue to find a piece by any word of its name (or its kind, so "rug" also finds the runner). Esc clears it.
 - **Copy and paste**: pick a piece, press Cmd+C (Ctrl+C), then Cmd+V (Ctrl+V). Each paste lands 30 cm on from the last, inside the same room, and is picked so you can drag it straight away.
 - **Option-drag to duplicate**: hold Option (Alt) and drag a piece, in 3D or on the plan, to pull a copy away and leave the original where it was.

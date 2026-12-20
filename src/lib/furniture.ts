@@ -9,7 +9,7 @@ export type Shape =
   | 'sofa' | 'sectional' | 'armchair' | 'bed' | 'table' | 'chair' | 'stool' | 'bench' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'lamp' | 'box' | 'tv' | 'counter'
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
-  | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion'
+  | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel';
 
 /** What each shape is, for people and for reading a product page. */
@@ -25,6 +25,7 @@ export const SHAPES: Record<Shape, string> = {
   bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
   monitor: 'Computer monitor or all-in-one computer', laptop: 'Laptop (open)', walltv: 'Wall-mounted TV', dishwasher: 'Dishwasher',
   wallrail: 'Wall-mounted rail or towel bar', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
+  basin: 'Countertop sink or vessel basin (stands on a counter)', projector: 'Projector (throws a picture on the wall it faces)',
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
 };
 
@@ -95,6 +96,8 @@ export interface Furniture {
   /** Rugs: the outline cut from their picture (a PNG data URL, opaque where the rug is), and the pile. */
   mask?: string;
   pile?: Pile;
+  /** Projectors: how far the lens is tipped up, degrees (unset: PROJECTOR_TILT). */
+  tilt?: number;
 }
 
 /** A common screen size: its diagonal (inches) and shape (width over height). */
@@ -266,6 +269,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'dryer', name: 'Dryer', shape: 'dryer', size: [0.6, 0.85, 0.6], color: '#f1f1ef' },
   { id: 'toilet', name: 'Toilet', shape: 'toilet', size: [0.38, 0.78, 0.68], color: '#f4f4f2' },
   { id: 'vanity', name: 'Bathroom sink', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb' },
+  { id: 'basin', name: 'Countertop sink', shape: 'basin', size: [0.5, 0.3, 0.42], color: '#f3f2ef', lift: 0.9 },
+  { id: 'projector', name: 'Projector', shape: 'projector', size: [0.14, 0.2, 0.2], color: '#dcdddf' },
   { id: 'vanitycurved', name: 'Bathroom sink, curved tap', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb', faucet: 'curved' },
   { id: 'bathtub', name: 'Bathtub', shape: 'bathtub', size: [1.7, 0.58, 0.75], color: '#f4f4f2' },
   { id: 'box', name: 'Box', shape: 'box', size: [0.6, 0.6, 0.6], color: '#a0a4ab' },
@@ -289,6 +294,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
+    ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
 }
 
@@ -309,7 +315,7 @@ const extents = new Map<string, { min: [number, number, number]; max: [number, n
  * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
  */
 export function extent(f: Parameters<typeof furnitureParts>[0]): { min: [number, number, number]; max: [number, number, number] } {
-  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0]);
+  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, (f as { tilt?: number }).tilt]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -400,6 +406,12 @@ export interface Part {
   cloth?: 'weave' | 'garment' | 'towel';
   /** a pillow, puffed unevenly with creases to its corners (lathes) */
   plush?: boolean;
+  /** a pillow drawn with the sculpted pillow model (when it has loaded) instead of its lathe */
+  model?: 'pillow';
+  /** a pillow's piped seam: left out when the sculpted pillow (which has its own seam) is drawn */
+  seam?: boolean;
+  /** a projector's lens: glows when it's on */
+  lens?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -412,7 +424,7 @@ export const FAUCETS: Record<FaucetStyle, string> = { straight: 'Straight', curv
 export const HANDLES: Record<HandleStyle, string> = { knob: 'Knobs', pull: 'Pulls', none: 'None' };
 export const HANGS: Record<HangStyle, string> = { clothes: 'Clothes', towels: 'Towels', plants: 'Plants', none: 'Nothing' };
 /** Pieces with a tap, and pieces with doors or drawers (and the handle they come with). */
-export const TAPPED: Shape[] = ['sink', 'vanity'];
+export const TAPPED: Shape[] = ['sink', 'vanity', 'basin'];
 export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   cabinet: 'pull', wallcab: 'pull', drawers: 'knob', console: 'knob', sink: 'pull', vanity: 'pull', counter: 'pull',
   fridge: 'pull', dishwasher: 'pull', oven: 'pull', stove: 'pull', microwave: 'pull', tv: 'pull', glasspanel: 'none',
@@ -421,7 +433,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true, cloth: 'weave' });
@@ -704,6 +716,16 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       }
       return parts;
     }
+    case 'basin': {
+      // a boxy basin standing on the counter: straight sides, a flat rim, a flat floor with the drain, and a tall tap behind it
+      const bh = Math.min(0.16, h * 0.5), bd = d - 0.09, z0 = 0.045, inner = 0.13;
+      return [
+        { kind: 'lathe', c: [0, bh / 2, z0], s: [w / 2, bh, bd / 2], tone: 1.25, sq: 12, profile: [[0.95, 0], [0.985, 0.015], [1, 0.07], [1, 1], [0.955, 1], [0.95, 0.94], [0.945, inner + 0.06], [0.92, inner], [0, inner]] },
+        { kind: 'cyl', c: [0, bh * inner + 0.003, z0], s: [0.02, 0.004, 0.02], tone: 1, metal: true },
+        ...tap(f.faucet ?? 'straight', 0, 0, -d / 2 + 0.03, 0, Math.max(bh + 0.06, h - 0.02), 0.04 + bd * 0.3),
+      ];
+    }
+    case 'projector': return projectorParts(f);
     case 'vanity': {
       // a cabinet with doors, the counter, a basin bowl standing on it (hollow, curving down to the drain) and a low tap
       const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = w > 0.5 ? 2 : 1, dw = w / doors;
@@ -1065,13 +1087,51 @@ function seatsOf(f: { seats?: number; name?: string }): number | undefined {
 }
 
 /** A cylinder from a to b (stems, branches, cactus arms). */
+/** How far a projector's lens points up unless set, degrees. */
+export const PROJECTOR_TILT = 10;
+/** Projector tilts to pick from, degrees. */
+export const PROJECTOR_TILTS = [0, 10, 20, 30, 45];
+/** How wide the picture is for each metre it's thrown (a throw ratio of 1.2). */
+export const THROW = 1 / 1.2;
+const PROJ = { r: 0.048, L: 0.17 };
+
+/** Where a projector's beam leaves its lens and which way it goes, in the piece's own frame (front +z). */
+export function projectorBeam(f: Pick<Furniture, 'tilt'>): { from: [number, number, number]; dir: [number, number, number]; centre: [number, number, number] } {
+  const t = ((f.tilt ?? PROJECTOR_TILT) * Math.PI) / 180, dir: [number, number, number] = [0, Math.sin(t), Math.cos(t)];
+  // the body pivots on its stand high enough that its back end clears the foot
+  const py = 0.03 + Math.sin(t) * PROJ.L / 2 + PROJ.r * Math.cos(t);
+  const centre: [number, number, number] = [0, py, 0];
+  return { from: [dir[0] * (PROJ.L / 2 + 0.002), py + dir[1] * (PROJ.L / 2 + 0.002), dir[2] * (PROJ.L / 2 + 0.002)], dir, centre };
+}
+
+/** A small round projector tipped up on a stand: a frosted foot, an upright strap holding the body on a pivot
+ *  with an orange knob, the body wrapped in speaker mesh, and the lens at its front end. */
+function projectorParts(f: { tilt?: number }): Part[] {
+  const { dir, centre: c } = projectorBeam(f), { r, L } = PROJ;
+  const end = (k: number): [number, number, number] => [c[0] + dir[0] * k, c[1] + dir[1] * k, c[2] + dir[2] * k];
+  const orange = '#f0652d';
+  return [
+    { kind: 'cyl', c: [0, 0.007, -0.01], s: [0.062, 0.014, 0.062], tone: 1.05, glass: 'frosted' },
+    { kind: 'cyl', c: [0, 0.004, -0.01], s: [0.058, 0.008, 0.058], tone: 1 },
+    { kind: 'box', c: [-r - 0.01, c[1] / 2 + 0.006, 0], s: [0.012, c[1] + 0.012, 0.032], tone: 1.02, round: 0.005 },
+    { kind: 'cyl', c: [-r - 0.018, c[1], 0], s: [0.017, 0.012, 0.017], tone: 1, color: orange, rot: [0, 0, Math.PI / 2] },
+    { kind: 'cyl', c: [-r - 0.018, c[1] * 0.45, 0.002], s: [0.011, 0.01, 0.011], tone: 1, color: orange, rot: [0, 0, Math.PI / 2] },
+    seg(end(-L / 2), end(L / 2), r, 1),
+    // speaker mesh round the middle, a little proud and darker
+    seg(end(-L * 0.32), end(L * 0.18), r + 0.0015, 0.82),
+    // the front rim and the lens set into it
+    seg(end(L / 2 - 0.012), end(L / 2 + 0.001), r + 0.002, 1.08),
+    { ...seg(end(L / 2), end(L / 2 + 0.0015), r * 0.72, 1), dark: true, lens: true },
+  ];
+}
+
 /** A pillow lying flat: `w` wide, `t` thick, `l` long, plump in the middle and pinched to a seam at its edge. */
 function pillow(x: number, y: number, z: number, w: number, t: number, l: number): Part {
-  return { kind: 'lathe', c: [x, y, z], s: [w / 2, t, l / 2], tone: 1, sq: 5, soft: true, profile: PILLOW, plush: true, cloth: 'weave' };
+  return { kind: 'lathe', c: [x, y, z], s: [w / 2, t, l / 2], tone: 1, sq: 5, soft: true, profile: PILLOW, plush: true, cloth: 'weave', model: 'pillow' };
 }
 /** The piped seam round a pillow's edge, matching `pillow` (same place, size and turn). */
 function piping(p: Part): Part {
-  return { ...p, tone: p.tone * 0.86, plush: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
+  return { ...p, tone: p.tone * 0.86, plush: true, model: undefined, seam: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
 }
 const PILLOW: [number, number][] = [[0, 0], [0.5, 0.012], [0.75, 0.05], [0.9, 0.18], [0.97, 0.35], [1, 0.5], [0.97, 0.65], [0.9, 0.82], [0.75, 0.95], [0.5, 0.988], [0, 1]];
 
