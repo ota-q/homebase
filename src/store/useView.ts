@@ -1,3 +1,4 @@
+import type { Units } from '../lib/units';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { newId, type Lamp, type LightingLook } from '../db/schema';
@@ -6,7 +7,7 @@ import type { WallItemKind } from '../lib/openings';
 import type { Site } from '../lib/site';
 import type { Side } from '../lib/floorplan';
 
-type Settable = 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
+type Settable = 'units' | 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
@@ -33,6 +34,8 @@ interface ViewState {
   grid: boolean;
   /** Angle snap for turning furniture, degrees (0 = free). */
   snap: number;
+  /** Units lengths are shown and typed in. */
+  units: Units;
   timeOfDay: number;
   sunAzimuth: number;
   /** Where the home is: when set, the sun follows the real sky there instead of `sunAzimuth`. */
@@ -80,6 +83,7 @@ export const useView = create<ViewState>()(
       walls: 'solid',
       grid: false,
       snap: 15,
+      units: 'm',
       timeOfDay: 15,
       sunAzimuth: 40,
       lamps: [makeLamp([1.5, 1.2, -1.4], 1, true)],

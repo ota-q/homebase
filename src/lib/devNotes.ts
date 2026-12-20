@@ -35,6 +35,8 @@ export interface DevNote {
   target: DevTarget;
   context: DevContext;
   status: 'open' | 'done';
+  /** the GitHub issue it was sent as */
+  issue?: number;
 }
 
 /** The repository the notes go to as issues. */
@@ -104,3 +106,37 @@ export function issueUrl(notes: DevNote[]): string {
   const q = new URLSearchParams({ title, body, labels: DEV_LABEL });
   return `https://github.com/${DEV_REPO}/issues/new?${q.toString()}`;
 }
+
+// ---- sending straight to GitHub, with the owner's own token (kept in this browser only)
+
+const TOKEN_KEY = 'rp-github-token';
+export const getGithubToken = () => (typeof localStorage === 'undefined' ? '' : localStorage.getItem(TOKEN_KEY) ?? '');
+export const setGithubToken = (t: string) => (t.trim() ? localStorage.setItem(TOKEN_KEY, t.trim()) : localStorage.removeItem(TOKEN_KEY));
+
+/** Post a note as its own issue, labelled for Claude to find. Returns the issue number. */
+export async function sendNote(note: DevNote, token: string, fetcher: typeof fetch = fetch): Promise<number> {
+  const title = `Dev note: ${clip(note.text.replace(/\s+/g, ' ').trim(), 70)}`;
+  const res = await fetcher(`https://api.github.com/repos/${DEV_REPO}/issues`, {
+    method: 'POST',
+    headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, body: noteMarkdown(note), labels: [DEV_LABEL] }),
+  });
+  if (!res.ok) {
+    const why = res.status === 401 ? 'GitHub did not accept the token' : res.status === 403 || res.status === 404 ? 'the token cannot write issues in ' + DEV_REPO : `GitHub said ${res.status}`;
+    throw new Error(why);
+  }
+  return ((await res.json()) as { number: number }).number;
+}
+
+/** Which of these issues are closed on GitHub (so their notes are done). */
+export async function closedIssues(numbers: number[], token: string, fetcher: typeof fetch = fetch): Promise<number[]> {
+  if (!numbers.length) return [];
+  const res = await fetcher(`https://api.github.com/repos/${DEV_REPO}/issues?labels=${DEV_LABEL}&state=closed&per_page=100`, {
+    headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+  });
+  if (!res.ok) return [];
+  const closed = new Set(((await res.json()) as { number: number }[]).map((x) => x.number));
+  return numbers.filter((n) => closed.has(n));
+}
+
+export const issueLink = (n: number) => `https://github.com/${DEV_REPO}/issues/${n}`;

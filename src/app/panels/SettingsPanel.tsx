@@ -1,3 +1,5 @@
+import { NumberField } from '../NumberField';
+import { UNITS, type Units } from '../../lib/units';
 import { useDev } from '../../store/useDev';
 import { levelName, planSvg } from '../../lib/planSvg';
 import { ITEM_DEFAULTS, WALL_KINDS } from '../../lib/openings';
@@ -13,6 +15,7 @@ export function SettingsPanel() {
     <>
       <section>
         <h2>Settings</h2>
+        <UnitsPick />
         <HomeType />
         <PlanSource />
       </section>
@@ -111,7 +114,7 @@ function TagSizes() {
   const { itemSizes, setItemSize } = useView();
   return (
     <section>
-      <div className="seglabel">New doors and windows start at (m)</div>
+      <div className="seglabel">New doors and windows start at</div>
       <table className="sizes">
         <thead><tr><th /><th>Width</th><th>Height</th><th>Sill</th><th /></tr></thead>
         <tbody>
@@ -126,10 +129,7 @@ function TagSizes() {
                 <td>{ITEM_DEFAULTS[k].label}</td>
                 {(['width', 'height', 'sill'] as const).map((f) => (
                   <td key={f}>
-                    <input
-                      type="text" inputMode="decimal" aria-label={`${ITEM_DEFAULTS[k].label} ${f}`} defaultValue={cur[f].toFixed(2)} key={`${k}${f}${cur[f]}`}
-                      onBlur={(e) => put({ [f]: parseFloat(e.target.value.replace(',', '.')) })}
-                    />
+                    <NumberField className="bare" label={`${ITEM_DEFAULTS[k].label} ${f}`} value={cur[f]} min={0} onCommit={(v) => put({ [f]: v })} />
                   </td>
                 ))}
                 <td>{itemSizes[k] && <button className="link" onClick={() => setItemSize(k, undefined)} aria-label={`Reset ${ITEM_DEFAULTS[k].label}`}>reset</button>}</td>
@@ -151,5 +151,21 @@ function DevToggle() {
       <label className="check"><input type="checkbox" checked={on} onChange={(e) => set({ on: e.target.checked, picking: false })} /> Dev mode</label>
       <p className="note">Shows a Tag button: tap any spot in the app and write what should change there. Notes stay in this browser until you send them as a GitHub issue or copy them. Adding <code>?dev</code> to the address also turns it on.</p>
     </section>
+  );
+}
+
+/** The units lengths are shown and typed in, everywhere. */
+function UnitsPick() {
+  const units = useView((s) => s.units), set = useView((s) => s.set);
+  return (
+    <>
+      <div className="seglabel">Units</div>
+      <div className="seg seg4" role="group" aria-label="Units">
+        {(Object.keys(UNITS) as Units[]).map((u) => (
+          <button key={u} className={units === u ? 'active' : ''} aria-pressed={units === u} onClick={() => set({ units: u })}>{u === 'ftin' ? 'ft in' : u}</button>
+        ))}
+      </div>
+      <p className="note">Any length field takes ↑ ↓ (Shift for ten steps), or drag its name sideways. You can also type a unit, like 90cm or 6'2".</p>
+    </>
   );
 }

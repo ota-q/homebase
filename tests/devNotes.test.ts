@@ -31,3 +31,27 @@ describe('dev notes', () => {
     expect(issueUrl(many).length).toBeLessThan(20000);
   });
 });
+
+import { closedIssues, sendNote } from '../src/lib/devNotes';
+
+describe('sending notes to GitHub', () => {
+  it('posts one labelled issue per note with the token, and returns its number', async () => {
+    let call: { url: string; init: RequestInit } | undefined;
+    const f = (async (url: string, init: RequestInit) => { call = { url, init }; return new Response(JSON.stringify({ number: 42 }), { status: 201 }); }) as unknown as typeof fetch;
+    expect(await sendNote(note(5, 'Move the grid'), 'tok', f)).toBe(42);
+    expect(call!.url).toBe('https://api.github.com/repos/ota-q/lighthouse/issues');
+    expect((call!.init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+    const body = JSON.parse(call!.init.body as string);
+    expect(body.labels).toEqual(['dev-note']);
+    expect(body.title).toBe('Dev note: Move the grid');
+    expect(body.body).toContain('### Note 5');
+  });
+  it('says why when GitHub refuses', async () => {
+    const f = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+    await expect(sendNote(note(1, 'x'), 'bad', f)).rejects.toThrow(/token/);
+  });
+  it('finds which sent notes were closed', async () => {
+    const f = (async () => new Response(JSON.stringify([{ number: 3 }, { number: 9 }]), { status: 200 })) as unknown as typeof fetch;
+    expect(await closedIssues([3, 4], 't', f)).toEqual([3]);
+  });
+});

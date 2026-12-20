@@ -33,12 +33,55 @@ export function snapToGrid(p: Pt, planAngle: number, step = 0.1, origin: Pt = [0
   return rot(origin[0] + Math.round((x - origin[0]) / step) * step, origin[1] + Math.round((z - origin[1]) / step) * step, planAngle);
 }
 
+/** Distance between a point and a segment. */
+function segDist(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
+}
+
+/** The gap between a piece and the nearest wall (or column) of the room it stands in, m; undefined outside rooms. */
+export function wallGap(plan: Floorplan, f: Furniture): number | undefined {
+  const room = plan.levels[f.level]?.rooms[roomAt(plan, f.level, f.at)];
+  if (!room) return undefined;
+  const fp = footprint(f), edges = (pts: Pt[]) => pts.map((a, i) => [a, pts[(i + 1) % pts.length]] as [Pt, Pt]);
+  let best = Infinity;
+  for (const loop of [room.outline, ...room.holes]) {
+    for (const [a, b] of edges(loop)) {
+      for (const c of fp) best = Math.min(best, segDist(c, a, b));
+      for (const [c, d] of edges(fp)) best = Math.min(best, segDist(a, c, d), segDist(b, c, d));
+    }
+  }
+  return best;
+}
+
+/**
+ * Where a new piece can stand: where it was put if it fits in the room there, else the nearest spot
+ * that does (it's nudged in off the walls). Undefined when the spot isn't in a room at all.
+ */
+export function placeInRoom(plan: Floorplan, f: Furniture): Pt | undefined {
+  const room = roomAt(plan, f.level, f.at);
+  if (room < 0) return undefined;
+  if (fits(plan, f, room)) return f.at;
+  for (let r = 0.05; r <= 2; r += 0.05) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, p: Pt = [f.at[0] + Math.cos(a) * r, f.at[1] + Math.sin(a) * r];
+      if (fits(plan, { ...f, at: p }, room)) return [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
+    }
+  }
+  return f.at; // bigger than the room: leave it where it was put
+}
+
 /**
  * Where a dragged piece goes: `to` if it still fits in its room, else as far as it can slide
  * along the wall it bumped into, else where it was.
  */
 export function moveWithin(plan: Floorplan, f: Furniture, to: Pt, room: number): Pt {
-  if (room < 0) return to;
+  // a piece left outside every room (from before pieces were kept in) can be brought in; once in, it stays in
+  if (room < 0) {
+    const r = roomAt(plan, f.level, to);
+    return r < 0 || fits(plan, { ...f, at: to }, r) ? to : f.at;
+  }
   const tryAt = (p: Pt) => fits(plan, { ...f, at: p }, room);
   if (tryAt(to)) return to;
   // slide along the plan's axes (walls mostly run that way)

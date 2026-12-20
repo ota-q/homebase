@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { describe, issueUrl, notesMarkdown, DEV_LABEL, DEV_REPO, type DevContext, type DevNote, type DevTarget } from '../lib/devNotes';
+import { describe, getGithubToken, issueLink, issueUrl, notesMarkdown, setGithubToken, DEV_LABEL, DEV_REPO, type DevContext, type DevNote, type DevTarget } from '../lib/devNotes';
 import { useDev } from '../store/useDev';
 import { useTool } from '../store/useTool';
 import { useView } from '../store/useView';
@@ -121,7 +121,9 @@ function NoteRow({ n, flash }: { n: DevNote; flash: boolean }) {
         <small className="mute">{n.context.tab} · {n.context.view} · {new Date(n.createdAt).toLocaleDateString()}</small>
         <span style={{ flex: 1 }} />
         <button className="link" onClick={() => update(n.id, { status: n.status === 'done' ? 'open' : 'done' })}>{n.status === 'done' ? 'Reopen' : 'Done'}</button>
-        <a className="link" href={issueUrl([n])} target="_blank" rel="noreferrer noopener">Issue ↗</a>
+        {n.issue
+          ? <a className="link" href={issueLink(n.issue)} target="_blank" rel="noreferrer noopener" title="Sent to GitHub">#{n.issue} ↗</a>
+          : <a className="link" href={issueUrl([n])} target="_blank" rel="noreferrer noopener">Issue ↗</a>}
         <button className="link" aria-label={`Delete note ${n.n}`} onClick={() => remove(n.id)}>×</button>
       </div>
       {editing ? (
@@ -135,8 +137,13 @@ function NoteRow({ n, flash }: { n: DevNote; flash: boolean }) {
 }
 
 function NotesList({ flash }: { flash?: string }) {
-  const { notes, set, clearDone } = useDev();
+  const { notes, set, clearDone, sync, autoSend, sendState } = useDev();
   const [copied, setCopied] = useState('');
+  const [token, setToken] = useState(getGithubToken());
+  const linked = !!getGithubToken();
+  const unsent = notes.filter((n) => n.status === 'open' && !n.issue);
+  // catch up when the list opens: send what's waiting, pick up issues closed on GitHub
+  useEffect(() => { if (getGithubToken()) void sync(); }, [sync]);
   const open = notes.filter((n) => n.status === 'open');
   useEffect(() => { if (flash) document.getElementById(`devnote-${flash}`)?.scrollIntoView({ block: 'nearest' }); }, [flash]);
   const copy = async () => {
@@ -161,13 +168,36 @@ function NotesList({ flash }: { flash?: string }) {
         <span style={{ flex: 1 }} />
         <button className="xclose" aria-label="Close notes" onClick={() => set({ list: false })}>×</button>
       </div>
-      <p className="note">
-        Send open notes to GitHub as an issue (labelled <code>{DEV_LABEL}</code> in {DEV_REPO}), then ask Claude to read the dev notes.
-        Issues there are public. Or copy them and paste them into the chat.
-      </p>
+      {linked ? (
+        <>
+          <label className="check"><input type="checkbox" checked={autoSend} onChange={(e) => set({ autoSend: e.target.checked })} /> Send each note to GitHub when it's saved</label>
+          <p className="note">
+            Notes go to {DEV_REPO} as issues labelled <code>{DEV_LABEL}</code>, where Claude reads them at the start of the next round.
+            A note is marked done here when its issue is closed. {sendState}
+          </p>
+          <div className="btnrow">
+            {unsent.length > 0 && <button className="pill" onClick={() => void sync()}>Send {unsent.length} now</button>}
+            <button className="link" onClick={() => { setGithubToken(''); setToken(''); set({ sendState: undefined }); }}>Forget the GitHub token</button>
+          </div>
+        </>
+      ) : (
+        <details className="fold" open={!notes.length || undefined}>
+          <summary className="seglabel">Send notes straight to GitHub</summary>
+          <p className="note">
+            Once, create a token on GitHub: Settings → Developer settings → Fine-grained tokens → Generate new token. Under
+            Repository access pick only {DEV_REPO}; under Permissions give Issues "Read and write". Paste it here. It stays in this
+            browser and is sent only to api.github.com. Issues in {DEV_REPO} are public.
+          </p>
+          <div className="row">
+            <input type="password" autoComplete="off" placeholder="github_pat_…" aria-label="GitHub token" value={token} onChange={(e) => setToken(e.target.value)} />
+            <button className="pill" disabled={!token.trim()} onClick={() => { setGithubToken(token); set({ sendState: undefined }); void sync(); }}>Save</button>
+          </div>
+          <p className="note"><a className="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer noopener">Open GitHub's new-token page ↗</a></p>
+        </details>
+      )}
       {notes.length ? <ul className="list">{notes.map((n) => <NoteRow key={n.id} n={n} flash={flash === n.id} />)}</ul> : <p className="note">No notes yet. Press Tag, then tap a spot.</p>}
       <div className="btnrow">
-        <a className={'pill' + (open.length ? '' : ' disabled')} href={open.length ? issueUrl(open) : undefined} target="_blank" rel="noreferrer noopener">Send open notes as an issue ↗</a>
+        {!linked && <a className={'pill' + (open.length ? '' : ' disabled')} href={open.length ? issueUrl(open) : undefined} target="_blank" rel="noreferrer noopener">Send open notes as an issue ↗</a>}
         <button className="pill" disabled={!open.length} onClick={copy}>Copy open notes</button>
         <button className="pill" disabled={!notes.length} onClick={download}>Download all</button>
         {notes.some((n) => n.status === 'done') && <button className="link" onClick={clearDone}>Clear done</button>}
@@ -193,7 +223,7 @@ export function DevMode() {
           key={n.id} className="devui devpin" style={{ left: `${n.at[0] * 100}%`, top: `${n.at[1] * 100}%` }}
           title={n.text} aria-label={`Note ${n.n}: ${n.text}`}
           onClick={() => { setFlash(n.id); set({ list: true }); }}
-        >{n.n}</button>
+        >{n.n}{n.issue ? '✓' : ''}</button>
       ))}
       {list && <NotesList flash={flash} />}
       <div className="devui devbar" role="toolbar" aria-label="Dev mode">

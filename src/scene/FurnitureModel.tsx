@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { RoundedBox } from '@react-three/drei';
+import { Outlines, RoundedBox } from '@react-three/drei';
 import { furnitureParts, type Furniture, type Part } from '../lib/furniture';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture } from './finishTextures';
@@ -39,16 +39,19 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
             transparent={glass}
             opacity={glass ? 0.32 : 1}
             depthWrite={!glass}
-            emissive={selected ? '#ffffff' : '#000000'}
-            emissiveIntensity={selected ? 0.22 : 0}
+            emissive={selected ? '#ffb45c' : '#000000'}
+            emissiveIntensity={selected ? 0.35 : 0}
           />
         );
+        // a selected piece glows warm, with a bright edge, so it's plain which one the card is about
+        const glow = selected ? <Outlines screenspace thickness={3} color="#ffc27a" /> : null;
         const rotation: [number, number, number] = p.rot ?? [p.rx ?? 0, 0, 0];
         if (p.kind === 'box' && p.round) {
           const r = Math.min(p.round, Math.min(...p.s) / 2 - 1e-3);
           return (
             <RoundedBox key={i} args={p.s} radius={Math.max(0.001, r)} smoothness={4} position={p.c} rotation={rotation} castShadow={!glass} receiveShadow>
               {material}
+              {glow}
             </RoundedBox>
           );
         }
@@ -56,6 +59,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           <mesh key={i} position={p.c} rotation={rotation} scale={p.kind === 'ball' ? p.s : [1, 1, 1]} castShadow={!glass} receiveShadow>
             {p.kind === 'box' ? <boxGeometry args={p.s} /> : p.kind === 'cyl' ? <cylinderGeometry args={[p.s[0], p.s[0] * 0.8, p.s[1], 20]} /> : <sphereGeometry args={[1, 20, 14]} />}
             {material}
+            {glow}
           </mesh>
         );
       })}

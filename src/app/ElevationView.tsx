@@ -2,13 +2,14 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { elevation } from '../lib/elevation';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
+import { fmtLen } from '../lib/units';
 
 const SIDE_NAME = { top: 'top', right: 'right', bottom: 'bottom', left: 'left' } as const;
 
 /** The View tab's Elevation mode: one side of the home (or of a room) drawn flat, to scale. */
 export function ElevationView() {
   const plan = usePlan((s) => s.plan), level = usePlan((s) => s.level);
-  const side = useView((s) => s.elevSide), room = useView((s) => s.elevRoom);
+  const side = useView((s) => s.elevSide), room = useView((s) => s.elevRoom), units = useView((s) => s.units);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [zoom, setZoom] = useState<{ k: number; dx: number; dy: number }>({ k: 1, dx: 0, dy: 0 });
@@ -60,14 +61,14 @@ export function ElevationView() {
           {heights.map((l, i) => (
             <g key={i} className="eldim">
               <line x1={X(el.x1) + 14} y1={Y(l.y)} x2={X(el.x1) + 26} y2={Y(l.y)} />
-              <text x={X(el.x1) + 30} y={Y(l.y)}>{(l.y - plan.levels[0].y).toFixed(2)} m</text>
+              <text x={X(el.x1) + 30} y={Y(l.y)}>{fmtLen(l.y - plan.levels[0].y, units)}</text>
             </g>
           ))}
           <g className="eldim">
             <line x1={X(el.x1) + 14} y1={Y(el.y1)} x2={X(el.x1) + 26} y2={Y(el.y1)} />
-            <text x={X(el.x1) + 30} y={Y(el.y1)}>{(el.y1 - plan.levels[0].y).toFixed(2)} m</text>
+            <text x={X(el.x1) + 30} y={Y(el.y1)}>{fmtLen(el.y1 - plan.levels[0].y, units)}</text>
             <path d={`M${X(el.x0)},${Y(el.y0) + 22}v-6M${X(el.x0)},${Y(el.y0) + 19}H${X(el.x1)}M${X(el.x1)},${Y(el.y0) + 22}v-6`} />
-            <text x={(X(el.x0) + X(el.x1)) / 2} y={Y(el.y0) + 34} textAnchor="middle">{(el.x1 - el.x0).toFixed(2)} m</text>
+            <text x={(X(el.x0) + X(el.x1)) / 2} y={Y(el.y0) + 34} textAnchor="middle">{fmtLen(el.x1 - el.x0, units)}</text>
           </g>
           <g transform={`translate(14 ${size.h - 18})`} className="escale">
             <path d={`M0 -5V0H${bar * s}V-5`} />

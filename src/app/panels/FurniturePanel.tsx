@@ -11,8 +11,10 @@ import { PAINTS } from '../../lib/paints';
 import { PLANTS, SHAPES, STAIR_ENTRIES, type PlantKind } from '../../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
+import { levelName } from '../../lib/planSvg';
 import { stepCount } from '../../lib/stairs';
 import { StairOptions } from '../StairOptions';
+import { NumberField } from '../NumberField';
 import type { Plan } from '../../db/schema';
 import type { Stair } from '../../lib/openings';
 
@@ -95,27 +97,9 @@ export function FurniturePanel() {
           <input type="text" aria-label="Name" value={piece.name} onChange={(e) => edit({ name: e.target.value })} />
           <div className="row" style={{ marginTop: 8 }}>
             {(['Width', 'Height', 'Depth'] as const).map((l, i) => (
-              <label key={l} className="num">
-                {l}
-                <input
-                  type="text" inputMode="decimal" defaultValue={piece.size[i].toFixed(2)} key={piece.id + l + piece.size[i]}
-                  onBlur={(e) => {
-                    const v = parseFloat(e.target.value.replace(',', '.'));
-                    if (v > 0) edit({ size: piece.size.map((s, k) => (k === i ? v : s)) as Furniture['size'] });
-                  }}
-                />
-              </label>
+              <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'] })} />
             ))}
-            <label className="num">
-              Off floor
-              <input
-                type="text" inputMode="decimal" aria-label="Height off the floor" defaultValue={(piece.lift ?? 0).toFixed(2)} key={piece.id + 'lift' + (piece.lift ?? 0)}
-                onBlur={(e) => {
-                  const v = parseFloat(e.target.value.replace(',', '.'));
-                  if (v >= 0) edit({ lift: v || undefined });
-                }}
-              />
-            </label>
+            <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
           </div>
           <div className="seglabel">Colour</div>
           <div className="swatches">
@@ -169,6 +153,22 @@ export function FurniturePanel() {
           {saved && <p className="note">{saved}</p>}
         </>
       )}
+      {plan && plan.levels.some((l) => l.stairs?.length) ? (
+        <details className="fold" style={{ marginTop: 12 }}>
+          <summary className="seglabel">Stairs ({plan.levels.reduce((n, l) => n + (l.stairs?.length ?? 0), 0)})</summary>
+          <ul className="list stylelist">
+            {plan.levels.flatMap((l, li) => (l.stairs ?? []).map((x, k) => (
+              <li key={x.id}>
+                <button className="link" onClick={() => set({ stair: { level: li, id: x.id }, selected: undefined, armed: undefined })}>
+                  Stairs {k + 1}{plan.levels.length > 1 ? ` · ${levelName(plan, li).split(' (')[0]}` : ''}{x.turn ? ' · corner' : ''}{x.auto ? ' · from the scans' : ''}
+                </button>
+                <button className="link" aria-label={`Delete stairs ${k + 1}`} onClick={() => { change(deleteStair(plan, li, x.id) as Plan); if (stair?.id === x.id) set({ stair: undefined }); }}>Delete</button>
+              </li>
+            )))}
+          </ul>
+          <p className="note">Every flight on the plan, even ones that are hard to tap in 3D.</p>
+        </details>
+      ) : null}
       {plan?.furniture?.length ? (
         <details className="fold" style={{ marginTop: 12 }}>
           <summary className="seglabel">Placed ({plan.furniture.length}): colours</summary>
@@ -192,18 +192,7 @@ function StairEditor({ plan, level, st }: { plan: Plan; level: number; st: Stair
   const change = usePlan((s) => s.change), set = useTool((s) => s.set);
   const up = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch) as Plan);
   const n = stepCount(st.rise);
-  const field = (label: string, k: 'width' | 'length' | 'rise', min: number) => (
-    <label className="num">
-      {label}
-      <input
-        type="text" inputMode="decimal" defaultValue={st[k].toFixed(2)} key={st.id + k + st[k]}
-        onBlur={(e) => {
-          const v = parseFloat(e.target.value.replace(',', '.'));
-          if (v > 0) up({ [k]: Math.max(min, v) });
-        }}
-      />
-    </label>
-  );
+  const field = (label: string, k: 'width' | 'length' | 'rise', min: number) => <NumberField label={label} value={st[k]} min={min} onCommit={(v) => up({ [k]: v })} />;
   return (
     <>
       <div className="seglabel" style={{ marginTop: 14 }}>Selected: stairs · {n} steps of {((st.rise / n) * 100).toFixed(0)} cm</div>

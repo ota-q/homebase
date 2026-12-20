@@ -69,6 +69,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   const solids: Solid[] = [], surfaces: Surface[] = [];
   const below: Edge[] = [];
   const style = plan.style ?? {};
+  const through = openingsOf(plan);
   plan.levels.forEach((lvl, li) => {
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
@@ -85,7 +86,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor });
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
@@ -106,7 +107,43 @@ function subtract(lo: number, hi: number, cuts: [number, number][]): [number, nu
   return out.filter(([p, q]) => q - p > 0.01);
 }
 
-function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, below: Edge[], out: Solid[], paints: Paints) {
+/** Every opening in every wall, in world terms: so a wall running along the same line (a neighbouring room's,
+ * or the floor above's in front of a tall window) is cut through there too, instead of hiding it. */
+interface Through { a: Pt; u: Pt; t0: number; t1: number; y0: number; y1: number }
+function openingsOf(plan: Floorplan): Through[] {
+  const out: Through[] = [];
+  for (const lvl of plan.levels) for (const room of lvl.rooms) {
+    const loops = [room.outline, ...room.holes], hs = (k: number) => (k < 0 ? room.heights : room.holeHeights[k] ?? []);
+    for (const it of stackItems(room.items ?? [], (x) => hs(x.loop)[x.edge] ?? lvl.height)) {
+      if (!cutsWall(it.kind) || it.kind === 'railing') continue;
+      const loop = loops[it.loop + 1];
+      if (!loop) continue;
+      const a = loop[it.edge], b = loop[(it.edge + 1) % loop.length];
+      if (!a || !b) continue;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 1e-6) continue;
+      out.push({ a, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], t0: it.d - it.width / 2, t1: it.d + it.width / 2, y0: lvl.y + it.sill, y1: lvl.y + it.sill + it.height });
+    }
+  }
+  return out;
+}
+
+/** The openings that pass through a wall from a along u (length L, floor at yL), in its own terms. */
+function throughHere(list: Through[], a: Pt, u: Pt, L: number, yL: number): { t0: number; t1: number; lo: number; hi: number }[] {
+  const out: { t0: number; t1: number; lo: number; hi: number }[] = [];
+  for (const o of list) {
+    if (Math.abs(u[0] * o.u[1] - u[1] * o.u[0]) > 0.03) continue; // not parallel
+    const dx = o.a[0] - a[0], dz = o.a[1] - a[1];
+    if (Math.abs(-u[1] * dx + u[0] * dz) > WALL * 2.5) continue; // not on the same line
+    const p = (t: number) => (o.a[0] + o.u[0] * t - a[0]) * u[0] + (o.a[1] + o.u[1] * t - a[1]) * u[1];
+    const t0 = Math.min(p(o.t0), p(o.t1)), t1 = Math.max(p(o.t0), p(o.t1));
+    if (t1 <= 0.01 || t0 >= L - 0.01) continue;
+    out.push({ t0, t1, lo: o.y0 - yL, hi: o.y1 - yL });
+  }
+  return out;
+}
+
+function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, below: Edge[], out: Solid[], through: Through[], paints: Paints) {
   const ccw = signedArea(loop) > 0, n = loop.length;
   // at a convex corner the wall runs on past the corner to close it; at an inside corner it stops
   const convex = loop.map((b, i) => {
@@ -144,6 +181,8 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     const holes = onEdge
       .filter((it) => cutsWall(it.kind))
       .map((it) => ({ t0: Math.max(start, it.d - it.width / 2), t1: Math.min(end, it.d + it.width / 2), lo: it.kind === 'railing' ? 0 : it.sill, hi: it.kind === 'railing' ? H + 1 : it.sill + it.height }));
+    // and openings in other walls along this same line (only where they reach into this wall's height)
+    for (const h of throughHere(through, a, [ux, uz], L, yL)) if (h.hi > 0.01 && h.lo < H - 0.01) holes.push({ t0: Math.max(start, h.t0), t1: Math.min(end, h.t1), lo: h.lo, hi: h.hi });
     const xs = [...new Set([start, end, ...holes.flatMap((h) => [h.t0, h.t1])].filter((x) => x >= start && x <= end))].sort((p, q) => p - q);
     for (let k = 0; k + 1 < xs.length; k++) {
       const p = xs[k], q = xs[k + 1], m = (p + q) / 2;

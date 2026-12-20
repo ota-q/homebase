@@ -13,8 +13,10 @@ import { useView } from '../store/useView';
 import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
 import { footprint, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
-import { angleFor, moveWithin, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
+import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import { BarGap, StairOptions } from './StairOptions';
+import { NumberField } from './NumberField';
+import { fmtArea, fmtLen } from '../lib/units';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
@@ -63,6 +65,7 @@ function evidenceImage(e: Evidence): string {
 const refKey = (r: LoopRef) => `${r.room}:${r.loop}`;
 
 export function PlanEditor() {
+  useView((s) => s.units); // lengths redraw in new units
   const { plan, level, setLevel, change, undo, redo, past, future, setEditing } = usePlan();
   const itemSizes = useView((v) => v.itemSizes);
   const north = useView((v) => v.site?.north);
@@ -322,7 +325,10 @@ export function PlanEditor() {
           t3.set({ armed: undefined });
           setSel({ kind: 'stair', id: r.id });
         } else if (type) {
-          const f = placeFurniture(type, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], -plan.angle);
+          const f0 = placeFurniture(type, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], -plan.angle);
+          const inside = placeInRoom(plan, f0);
+          if (!inside) return;
+          const f = { ...f0, at: inside };
           commit({ ...plan, furniture: [...(plan.furniture ?? []), f] });
           t3.set({ selected: f.id, armed: undefined });
           setSel({ kind: 'piece', id: f.id });
@@ -485,7 +491,7 @@ export function PlanEditor() {
                         <g key={`l${li}-${i}`} pointerEvents="none">
                           {len > 70 && (
                             <text x={mx + nx * 14 * side} y={my + ny * 14 * side} transform={`rotate(${deg.toFixed(1)} ${mx + nx * 14 * side} ${my + ny * 14 * side})`} className="elen">
-                              {edgeLength(loop, i).toFixed(2)}
+                              {fmtLen(edgeLength(loop, i), useView.getState().units).replace(/ m$/, '')}
                             </text>
                           )}
                         </g>
@@ -558,7 +564,7 @@ function RoomLabel({ room, at }: { room: PlanRoom; at: (p: Pt) => Pt }) {
   return (
     <text x={x} y={y} className="earea" pointerEvents="none">
       {room.name && <tspan x={x} dy="-0.6em">{room.name}</tspan>}
-      <tspan x={x} dy={room.name ? '1.3em' : 0} className={room.name ? 'esub' : ''}>{room.area.toFixed(1)} m²{room.kind === 'balcony' ? ' · balcony' : room.kind === 'mezzanine' ? ' · mezzanine' : ''}</tspan>
+      <tspan x={x} dy={room.name ? '1.3em' : 0} className={room.name ? 'esub' : ''}>{fmtArea(room.area, useView.getState().units)}{room.kind === 'balcony' ? ' · balcony' : room.kind === 'mezzanine' ? ' · mezzanine' : ''}</tspan>
     </text>
   );
 }
@@ -601,7 +607,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     return (
       <div className="esheet">
         <div className="row">
-          <b>{f.name}</b><span className="mute">{f.size[0].toFixed(2)} × {f.size[2].toFixed(2)} m · {turnOf(f, plan.angle)}°</span>
+          <b>{f.name}</b><span className="mute">{fmtLen(f.size[0], useView.getState().units)} × {fmtLen(f.size[2], useView.getState().units)} · {turnOf(f, plan.angle)}°</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => onSelect(null)}>Close</button>
         </div>
@@ -647,7 +653,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           <button onClick={onDelete}>Delete</button>
         </div>
         <ItemOptions it={it} up={up} />
-        <small className="mute">Drag it along its wall to move it. The wall is {L.toFixed(2)} m long. A window can sit above a door: raise its sill.</small>
+        <small className="mute">Drag it along its wall to move it. The wall is {fmtLen(L, useView.getState().units)} long. A window can sit above a door: raise its sill.</small>
       </div>
     );
   }
@@ -689,7 +695,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
             onBlur={(e) => { const name = e.target.value.trim() || undefined; if (name !== r.name) onChange(setRoom(plan, level, sel.room, { name })); }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
-          <span className="mute">{r.area.toFixed(1)} m² · {r.outline.length} walls{r.holes.length ? ` · ${r.holes.length} columns` : ''}</span>
+          <span className="mute">{fmtArea(r.area, useView.getState().units)} · {r.outline.length} walls{r.holes.length ? ` · ${r.holes.length} columns` : ''}</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => onSelect(null)}>Close</button>
         </div>
@@ -754,25 +760,6 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     </div>
   );
 }
-
-function NumberField({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
-  const [text, setText] = useState(value.toFixed(2));
-  useEffect(() => setText(value.toFixed(2)), [value]);
-  const done = () => {
-    const v = parseFloat(text.replace(',', '.'));
-    if (Number.isFinite(v) && Math.abs(v - value) > 1e-4) onCommit(v);
-    else setText(value.toFixed(2));
-  };
-  return (
-    <label className="num">
-      {label}
-      <span>
-        <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} /> m
-      </span>
-    </label>
-  );
-}
-
 
 /** A door, window… drawn on its wall in plan symbols. */
 function ItemShape({ it, room, loop, at, sel }: { it: WallItem; room: PlanRoom; loop: Pt[]; at: (p: Pt) => Pt; sel: boolean }) {

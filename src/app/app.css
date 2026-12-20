@@ -304,7 +304,7 @@ input.deg { width: 58px; text-align: right; }
 .devbar button.on { background: var(--warn); color: #111; border-color: var(--warn); }
 .devhi { position: fixed; z-index: 58; pointer-events: none; outline: 2px solid var(--warn); outline-offset: 1px; background: rgba(240, 178, 122, .12); border-radius: 3px; }
 .devhint { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 61; background: var(--warn); color: #111; border-radius: 999px; padding: 6px 14px; font-size: 13px; pointer-events: none; }
-.devpin { position: fixed; z-index: 57; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 0; background: var(--warn); color: #111; border: 2px solid #111; font: 600 11px/20px "Space Grotesk", sans-serif; text-align: center; padding: 0; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.devpin { position: fixed; z-index: 57; min-width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 0; background: var(--warn); color: #111; border: 2px solid #111; font: 600 11px/20px "Space Grotesk", sans-serif; text-align: center; padding: 0; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .devpin.draft { pointer-events: none; }
 .devdraft { position: fixed; z-index: 62; width: 320px; background: var(--panel); border: 1px solid var(--warn); border-radius: var(--radius); padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 .devdraft small { display: block; word-break: break-word; margin-bottom: 6px; }
@@ -321,3 +321,16 @@ input.deg { width: 58px; text-align: right; }
 .devpath { display: block; word-break: break-word; font-size: 11px; }
 a.pill { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 a.pill.disabled { opacity: .4; pointer-events: none; }
+.card3d { min-width: 210px; background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid #ffc27a; border-radius: 12px; padding: 8px 10px; font-size: 12px; color: var(--ink); box-shadow: 0 0 18px rgba(255, 180, 92, .25); }
+.card3d .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin: 0; }
+.card3d b { font-size: 13px; }
+.card3d dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; }
+.card3d dt { color: var(--mute); }
+.card3d dd { margin: 0; white-space: nowrap; }
+.card3d button { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer; }
+.card3d small { display: block; margin-top: 4px; }
+.numfield .scrub { cursor: ew-resize; user-select: none; touch-action: none; }
+.numfield > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
+.numfield em { font-style: normal; color: var(--mute); font-size: 12px; }
+.numfield.bare .scrub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.numfield.bare em { display: none; }

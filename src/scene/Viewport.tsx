@@ -8,10 +8,11 @@ import { onStair } from '../lib/stairs';
 import { STAIR_ENTRIES } from '../lib/furniture';
 import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
+import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
 import { placeFurniture, type Furniture } from '../lib/furniture';
 import { placeLamp } from '../lib/lamps';
-import { angleFor, moveWithin, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
+import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
@@ -83,13 +84,43 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       return ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     };
     let pointers = 0;
+    /** what's under the pointer: the first visible thing below the cutaway */
+    const under = (ev: PointerEvent) => {
+      ray.setFromCamera(toNdc(ev), camera);
+      const cut = useView.getState().cutaway;
+      return ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit));
+    };
+    type Orbit = { enabled: boolean; mouseButtons: { LEFT: THREE.MOUSE | -1 }; touches: { ONE: THREE.TOUCH | -1 } } | null;
+    let panning = false;
+    // a press on empty space (off the house) moves the view across, whatever the tab, with a hand cursor
+    const panFrom = (controls: Orbit) => {
+      if (!controls) return;
+      const was = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE };
+      controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+      controls.touches.ONE = THREE.TOUCH.PAN;
+      panning = true;
+      gl.domElement.style.cursor = 'grabbing';
+      const up = () => {
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        // after the controls have seen this pointer go up
+        setTimeout(() => {
+          controls.mouseButtons.LEFT = was.left;
+          controls.touches.ONE = was.one;
+          panning = false;
+          gl.domElement.style.cursor = 'grab';
+        }, 0);
+      };
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
     const down = (ev: PointerEvent) => {
       pointers++;
       const { plan, tool, controls } = live.current;
-      if ((tool !== 'view' && tool !== 'furniture') || ev.button !== 0 || pointers > 1 || useTool.getState().armed) return;
-      ray.setFromCamera(toNdc(ev), camera);
-      const cut = useView.getState().cutaway;
-      const first = ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit));
+      if (ev.target !== gl.domElement || ev.button !== 0 || pointers > 1) return;
+      const first = under(ev);
+      if (!first) return panFrom(controls as unknown as Orbit);
+      if (!picks(tool) || useTool.getState().armed) return;
       let o: THREE.Object3D | null = first?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
       const f = (plan.furniture ?? []).find((x) => x.id === o?.userData.furnitureId);
@@ -109,7 +140,6 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       };
       const start = at(ev) ?? f.at;
       const off = [f.at[0] - start[0], f.at[1] - start[1]];
-      const room = roomAt(plan, f.level, f.at);
       let last: [number, number] | undefined, cur: Furniture = f;
       const move = (e: PointerEvent) => {
         const p = at(e);
@@ -117,7 +147,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         let to: [number, number] = [p[0] + off[0], p[1] + off[1]];
         if (Math.hypot(to[0] - f.at[0], to[1] - f.at[1]) < 0.01 && !last) return;
         if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
-        const q = moveWithin(plan, cur, to, room);
+        // kept in the room it's in (a piece outside every room can be brought into one)
+        const q = moveWithin(plan, cur, to, roomAt(plan, f.level, cur.at));
         last = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
         cur = { ...cur, at: last };
         setDraft({ id: f.id, at: last });
@@ -173,17 +204,34 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       window.addEventListener('pointercancel', up);
     };
     const gone = () => { pointers = Math.max(0, pointers - 1); };
+    // the cursor says what a press will do: a hand off the house (move the view), move over furniture
+    let queued = false;
+    const hover = (ev: PointerEvent) => {
+      if (queued || panning || ev.buttons) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (ev.target !== gl.domElement) return;
+        const h = under(ev);
+        let o: THREE.Object3D | null = h?.object ?? null;
+        while (o && !o.userData.furnitureId) o = o.parent;
+        const t = live.current.tool;
+        gl.domElement.style.cursor = !h ? 'grab' : o && picks(t) && !useTool.getState().armed ? 'move' : '';
+      });
+    };
+    host.addEventListener('pointermove', hover);
     host.addEventListener('pointerdown', down, { capture: true });
     window.addEventListener('pointerup', gone);
     window.addEventListener('pointercancel', gone);
     return () => {
       host.removeEventListener('pointerdown', down, { capture: true });
+      host.removeEventListener('pointermove', hover);
       window.removeEventListener('pointerup', gone);
       window.removeEventListener('pointercancel', gone);
     };
   }, [gl, camera, scene]);
 
-  const sel = (tool === 'furniture' || tool === 'view') ? furniture.find((f) => f.id === selected) : undefined;
+  const sel = picks(tool) ? furniture.find((f) => f.id === selected) : undefined;
   // Delete / Backspace removes the selected piece; R turns it (Shift+R the other way)
   useEffect(() => {
     if (!sel) return;
@@ -196,6 +244,11 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         e.preventDefault();
         usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).filter((x) => x.id !== sel.id) });
         useTool.getState().set({ selected: undefined });
+      } else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const to = nudge(e, sel.at, p);
+        const q = moveWithin(p, sel, to, roomAt(p, sel.level, sel.at));
+        usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).map((x) => (x.id === sel.id ? { ...x, at: [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000] as [number, number] } : x)) });
       } else if (e.key === 'r' || e.key === 'R') {
         const snap = useView.getState().snap || 15;
         usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).map((x) => (x.id === sel.id ? { ...x, angle: angleFor(turnOf(x, p.angle) + (e.shiftKey ? snap : -snap), p.angle, snap) } : x)) });
@@ -229,7 +282,7 @@ export function stairAt(plan: Plan, p: THREE.Vector3): { level: number; st: Stai
 /** The selected stairs: Delete / Backspace removes them, R turns them 90°. */
 function StairLayer({ plan }: { plan: Plan }) {
   const tool = useTool((s) => s.tool), sel = useTool((s) => s.stair), draft = useTool((s) => s.stairDraft);
-  const st = (tool === 'view' || tool === 'furniture') && sel ? plan.levels[sel.level]?.stairs?.find((x) => x.id === sel.id) : undefined;
+  const st = picks(tool) && sel ? plan.levels[sel.level]?.stairs?.find((x) => x.id === sel.id) : undefined;
   useEffect(() => {
     if (!st || !sel) return;
     const k = (e: KeyboardEvent) => {
@@ -241,6 +294,10 @@ function StairLayer({ plan }: { plan: Plan }) {
         e.preventDefault();
         usePlan.getState().change(deleteStair(p, sel.level, st.id));
         useTool.getState().set({ stair: undefined });
+      } else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const to = nudge(e, st.at, p);
+        usePlan.getState().change(updateStair(p, sel.level, st.id, { at: [Math.round(to[0] * 1000) / 1000, Math.round(to[1] * 1000) / 1000] }));
       } else if (e.key === 'r' || e.key === 'R') {
         usePlan.getState().change(updateStair(p, sel.level, st.id, { angle: st.angle + (e.shiftKey ? 1 : -1) * Math.PI / 2 }));
       }
@@ -269,20 +326,31 @@ function StairChip({ plan, level, st }: { plan: Plan; level: number; st: Stair }
   );
 }
 
-/** Floating over the selected piece: turn it, or delete it. */
+/** By the selected piece: what it is, its size, how high it hangs, how far it is from the nearest wall; turn or delete it. */
 function PieceChip({ plan, f }: { plan: Plan; f: Furniture }) {
-  const snap = useView((s) => s.snap) || 15;
+  const snap = useView((s) => s.snap) || 15, units = useView((s) => s.units);
   const change = usePlan((s) => s.change);
   const set = (patch: Partial<Furniture>) => change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
   const turn = (by: number) => set({ angle: angleFor(turnOf(f, plan.angle) + by, plan.angle, snap) });
+  const gap = wallGap(plan, f), L = (m: number) => fmtLen(m, units);
+  // beside the piece, a little above its middle, so the card doesn't hide it
+  const r = Math.hypot(f.size[0], f.size[2]) / 2;
+  const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] * 0.75;
   return (
-    <Html position={[f.at[0], (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] + 0.25, f.at[1]]} center zIndexRange={[20, 0]}>
-      <div className="chip3d" onPointerDown={(e) => e.stopPropagation()}>
-        <span>{f.name}</span>
-        <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
-        <span className="mute">{turnOf(f, plan.angle)}°</span>
-        <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
-        <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
+    <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
+      <div className="card3d" style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="row"><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
+        <dl>
+          <dt>Size</dt><dd>{L(f.size[0])} × {L(f.size[2])} · {L(f.size[1])} high</dd>
+          <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
+          <dt>Nearest wall</dt><dd>{gap === undefined ? 'not in a room' : gap < 0.005 ? 'against it' : L(gap)}</dd>
+        </dl>
+        <div className="row">
+          <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
+          <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+          <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
+        </div>
+        <small className="mute">Drag or use the arrow keys to move it</small>
       </div>
     </Html>
   );
@@ -340,7 +408,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     e.stopPropagation();
     if (e.delta > 6) return;
     const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object));
-    if (tool === 'view') {
+    if (picks(tool) && tool !== 'furniture') {
       // tapping a piece picks it (to turn or delete it); tapping anything else lets it go
       let o: THREE.Object3D | null = hit?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
@@ -385,6 +453,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       let f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], facing ?? -plan.angle);
       // a wall-mounted piece hangs where the wall was tapped
       if (f.lift !== undefined && facing !== undefined) f = { ...f, lift: Math.max(0, Math.round((at.y - (plan.levels[level]?.y ?? 0) - f.size[1] / 2) * 100) / 100) };
+      // pieces only go in rooms, clear of the walls
+      const inside = placeInRoom(plan, f);
+      if (!inside) return onMessage('Place it inside a room.');
+      f = { ...f, at: inside };
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
       onMessage(`${type.name} placed. Drag it to move it; turn it in the Furniture panel.`);
@@ -468,7 +540,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       dpr={[1, 2]}
       camera={{ position: [4.5, 4, 5], fov: 50, near: 0.05, far: 300 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
-      style={{ cursor: action ? (tool === 'furniture' && useTool.getState().armed ? 'copy' : 'crosshair') : 'grab' }}
+      style={{ cursor: action ? (tool === 'furniture' && useTool.getState().armed ? 'copy' : 'crosshair') : 'default' }}
     >
       <Cutaway height={cutaway} />
       <Lighting target={target} />
@@ -498,6 +570,23 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   );
 }
 
+/**
+ * Where an arrow key moves something: away from you, towards you, left or right as the 3D view faces,
+ * along the nearer of the plan's two wall directions. One step is 1 cm (or an inch); Shift is ten.
+ */
+function nudge(e: KeyboardEvent, at: [number, number], plan: Plan): [number, number] {
+  const u = useView.getState().units, step = unitStep(u) * (e.shiftKey ? 10 : 1);
+  const cam = cameraRef.current, fwd = new THREE.Vector3(0, 0, -1);
+  if (cam) cam.getWorldDirection(fwd);
+  // the plan's axes, and which one is nearest the view's forward
+  const c = Math.cos(plan.angle), s = Math.sin(plan.angle), ax: [number, number] = [c, s], az: [number, number] = [-s, c];
+  const fx = fwd.x, fz = fwd.z, dx = fx * ax[0] + fz * ax[1], dz = fx * az[0] + fz * az[1];
+  const ahead: [number, number] = Math.abs(dx) > Math.abs(dz) ? [ax[0] * Math.sign(dx), ax[1] * Math.sign(dx)] : [az[0] * Math.sign(dz), az[1] * Math.sign(dz)];
+  const right: [number, number] = [-ahead[1], ahead[0]];
+  const d: [number, number] = e.key === 'ArrowUp' ? ahead : e.key === 'ArrowDown' ? [-ahead[0], -ahead[1]] : e.key === 'ArrowRight' ? right : [-right[0], -right[1]];
+  return [at[0] + d[0] * step, at[1] + d[1] * step];
+}
+
 /** The wall of a room nearest a point: which loop (-1 the outline) and which edge. */
 function nearestEdge(r: { outline: [number, number][]; holes: [number, number][][] }, p: [number, number]): { loop: number; edge: number } | undefined {
   let best: { loop: number; edge: number; d: number } | undefined;
@@ -515,6 +604,9 @@ function isStairPart(o: THREE.Object3D): boolean {
   const m = o.userData.material as string | undefined;
   return !!m && (m.startsWith('stair') || m === 'rail' || m === 'glass');
 }
+
+/** Tabs where a tap or drag in 3D picks and moves things (the others' taps lay floors, paint or light). */
+const picks = (t: string) => !ACTION_TOOLS.includes(t as never) || t === 'furniture';
 
 /** Visible all the way up (three's raycaster also hits objects inside hidden groups). */
 function isShown(o: THREE.Object3D | null): boolean {

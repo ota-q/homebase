@@ -4,13 +4,11 @@ import { rot, type Floorplan } from '../lib/floorplan';
 import { gridOrigin } from '../lib/planEdit';
 
 /**
- * The baseline grid: 0.5 m squares, darker every metre, laid on the floor you're looking at and
- * turned to the plan's main walls, so it lines up with the rooms.
+ * The baseline grid: 0.5 m squares, darker every metre, laid on the ground floor and turned to the
+ * plan's main walls, so it lines up with the rooms.
  */
-export function PlanGrid({ plan, cutaway }: { plan: Floorplan; cutaway: number }) {
-  // the highest floor that's still in view under the cutaway
-  const level = plan.levels.reduce((best, l, i) => (l.y < cutaway - 0.8 ? i : best), 0);
-  const y = plan.levels[level]?.y ?? 0;
+export function PlanGrid({ plan }: { plan: Floorplan; cutaway?: number }) {
+  const y = plan.levels[0]?.y ?? 0;
   const geo = useMemo(() => {
     const pts = plan.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline)).map(([x, z]) => rot(x, z, -plan.angle));
     if (!pts.length) return undefined;
