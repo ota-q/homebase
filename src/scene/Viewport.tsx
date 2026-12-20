@@ -32,6 +32,7 @@ import { ScanModel } from './ScanModel';
 import { CleanModel } from './CleanModel';
 import { FurniturePiece } from './FurnitureModel';
 import { cameraRef } from './cameraRef';
+import { copyOf } from '../lib/clipboard';
 
 const TARGET: [number, number, number] = [0, 0.8, 0];
 
@@ -74,7 +75,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
   const { camera, gl, scene } = useThree();
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const tool = useTool((s) => s.tool), selected = useTool((s) => s.selected);
-  const [draft, setDraft] = useState<{ id: string; at: [number, number] }>();
+  const [draft, setDraft] = useState<{ id: string; at: [number, number]; copy?: Furniture }>();
   const furniture = plan.furniture ?? [];
   const live = useRef({ plan, tool, controls });
   live.current = { plan, tool, controls };
@@ -136,6 +137,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       }
       ev.stopPropagation();
       if (controls) controls.enabled = false;
+      // Option/Alt held: drag a copy away and leave the piece where it is
+      const dup = ev.altKey ? copyOf(plan, f) : undefined;
       useTool.getState().set({ selected: f.id, stair: undefined });
       const y = (plan.levels[f.level]?.y ?? 0);
       const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
@@ -156,7 +159,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         const q = moveWithin(plan, cur, to, roomAt(plan, f.level, cur.at));
         last = [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000];
         cur = { ...cur, at: last };
-        setDraft({ id: f.id, at: last });
+        setDraft({ id: dup?.id ?? f.id, at: last, copy: dup });
       };
       const up = () => {
         window.removeEventListener('pointermove', move);
@@ -167,7 +170,10 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         setDraft(undefined);
         if (!last) return;
         const now = usePlan.getState().plan;
-        if (now) usePlan.getState().change({ ...now, furniture: (now.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
+        if (now && dup) {
+          usePlan.getState().change({ ...now, furniture: [...(now.furniture ?? []), { ...dup, at: last }] });
+          useTool.getState().set({ selected: dup.id });
+        } else if (now) usePlan.getState().change({ ...now, furniture: (now.furniture ?? []).map((x) => (x.id === f.id ? { ...x, at: last! } : x)) });
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -269,6 +275,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
         return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} />;
       })}
+      {draft?.copy && <FurniturePiece key={draft.copy.id} f={{ ...draft.copy, at: draft.at }} y={plan.levels[draft.copy.level]?.y ?? 0} selected />}
       {chip && <PieceChip plan={plan} f={chip} leaving={leaving} />}
     </group>
   );

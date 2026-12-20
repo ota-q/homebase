@@ -18,6 +18,8 @@ import { StairOptions } from './StairOptions';
 import { NumberField } from './NumberField';
 import { ItemEditor } from './ItemEditor';
 import { fmtArea, fmtLen } from '../lib/units';
+import { byName } from '../lib/catalogSearch';
+import { copyOf } from '../lib/clipboard';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
@@ -75,6 +77,12 @@ export function PlanEditor() {
   const [view, setView] = useState<View | null>(null);
   const [draft, setDraft] = useState<House | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
+  // a piece picked elsewhere (a paste, the Placed list) is picked here too
+  const picked = useTool((s) => s.selected);
+  useEffect(() => {
+    if (picked && plan?.furniture?.some((f) => f.id === picked)) setSel((cur) => (cur?.kind === 'piece' && cur.id === picked ? cur : { kind: 'piece', id: picked }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked]);
   const [tool, setTool] = useState<Tool>('select');
   const [showSeen, setShowSeen] = useState(true);
   const grid = useView((s) => s.grid), setView3 = useView((s) => s.set);
@@ -188,9 +196,13 @@ export function PlanEditor() {
     if (h && tool === 'select' && !placing) {
       const [kind, room, loop, i] = h.split(':');
       if (kind === 'f') {
-        setSel({ kind: 'piece', id: room });
-        useTool.getState().set({ selected: room });
-        drag.current = { kind: 'piece', id: room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        // Option/Alt held: the drag moves a copy, and the piece stays put
+        const orig = e.altKey ? plan.furniture?.find((x) => x.id === room) : undefined;
+        const dup = orig && copyOf(plan, orig);
+        const id = dup ? dup.id : room, base = dup ? { ...plan, furniture: [...(plan.furniture ?? []), dup] } : plan;
+        setSel({ kind: 'piece', id });
+        useTool.getState().set({ selected: id });
+        drag.current = { kind: 'piece', id, base, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
         return;
       }
       if (kind === 'r') {
@@ -308,6 +320,13 @@ export function PlanEditor() {
     drag.current = null;
     if (!d || !view) return;
     if (d.kind !== 'pan' && d.moved && draft) commit(draft);
+    // an Option-press that never moved: no copy was made, so the original stays picked
+    if (d.kind === 'piece' && !d.moved && !plan.furniture?.some((x) => x.id === d.id)) {
+      const orig = d.base.furniture?.find((x) => x.id === d.id);
+      const was = plan.furniture?.find((x) => orig && x.at[0] === orig.at[0] && x.at[1] === orig.at[1] && x.name === orig.name);
+      setSel(was ? { kind: 'piece', id: was.id } : null);
+      useTool.getState().set({ selected: was?.id });
+    }
     if (d.kind === 'room' && !d.moved) setSel({ kind: 'room', level, room: d.room });
     if ((d.kind === 'pan' || d.kind === 'room') && !d.moved) {
       const w = toWorld(d.sx, d.sy), rooms = plan.levels[level]?.rooms ?? [];
@@ -422,7 +441,7 @@ export function PlanEditor() {
           onChange={(e) => { setTool((e.target.value || 'select') as Tool); setSel(null); }}
         >
           <option value="">Add tag…</option>
-          {WALL_KINDS.map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
+          {[...WALL_KINDS].sort((a, b) => byName(ITEM_DEFAULTS[a].label, ITEM_DEFAULTS[b].label)).map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
           <option value="stair">Stairs</option>
         </select>
         <button onClick={fit}>Fit</button>

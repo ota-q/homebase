@@ -97,6 +97,7 @@ input, select, textarea {
   border-radius: 6px; padding: 7px 9px;
 }
 input[type=text] { width: 100%; }
+input.search { width: 100%; margin: 6px 0 10px; }
 input:hover, select:hover { border-color: var(--line-2); }
 select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor: pointer;
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a909b' stroke-width='1.5'/%3E%3C/svg%3E");

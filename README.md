@@ -157,6 +157,8 @@ Lengths show in metres, centimetres, inches or feet and inches (Settings → Uni
 
 Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.
 
+**Editing keys** (Cmd on a Mac, Ctrl elsewhere): Cmd+Z undoes and Shift+Cmd+Z (or Ctrl+Y) redoes, in 3D and on the plan, back through the last 30 changes. Cmd+C copies the picked piece and Cmd+V pastes a copy beside it, in the same room. Hold Option (Alt) while dragging a piece to drag a copy away instead. The furniture catalogue has a search box and every list is A–Z.
+
 ### Furniture from a product link
 
 In Furniture, paste a product page's link and press **Get size**. Claude reads the page (searching for the product's specifications if the page doesn't show them) and gives its overall size, shape and colour. You can check and correct them before **Add & place**. This needs your own Claude API key: create one in the Claude Console (console.anthropic.com → API keys). Each look-up costs a few cents. The key is kept in this browser only and is sent only to api.anthropic.com. If Claude declines a request, it's retried automatically on another model. No key? Copy the dimensions from the page (for example `84" W x 38" D x 33" H` or `Width: 213 cm`) and paste them in instead.

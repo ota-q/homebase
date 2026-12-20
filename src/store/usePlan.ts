@@ -8,7 +8,8 @@ import { sampleScan } from '../scene/scanSampling';
 import { useScans } from './useScans';
 import { useView } from './useView';
 
-const HISTORY = 100;
+/** Undo remembers this many steps. */
+export const HISTORY = 30;
 
 /** The plan plus what's placed in it. */
 export type House = Floorplan & { furniture?: Furniture[] };

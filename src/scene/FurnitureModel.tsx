@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
+import { extent, fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
 import { clothMaps, motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
@@ -10,6 +10,7 @@ import { drapeGeometry, latheGeometry, plateGeometry, torusGeometry } from './pa
 import { Mist } from './Mist';
 import { useThree } from '@react-three/fiber';
 import { RugModel } from './RugModel';
+import { MirrorGlass } from './MirrorGlass';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -44,6 +45,8 @@ const SCREEN_GLOW = 0.05;
 export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; selected?: boolean }) {
   const parts = useMemo(() => furnitureParts(f), [f]);
   const takes = useMemo(() => finishedParts(parts), [parts]);
+  // the selection box hugs what's really there (a plant's leaves, not its nominal size)
+  const box = useMemo(() => (f.shape === 'rug' ? { min: [-f.size[0] / 2, 0, -f.size[2] / 2], max: [f.size[0] / 2, f.size[1], f.size[2] / 2] } : extent(f)), [f]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
@@ -60,8 +63,8 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
     <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
       {selected && (
-        <mesh position={[0, f.size[1] / 2, 0]} raycast={() => null}>
-          <boxGeometry args={[f.size[0] + 0.04, f.size[1] + 0.04, f.size[2] + 0.04]} />
+        <mesh position={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]} raycast={() => null}>
+          <boxGeometry args={[box.max[0] - box.min[0] + 0.04, box.max[1] - box.min[1] + 0.04, box.max[2] - box.min[2] + 0.04]} />
           <meshBasicMaterial color="#ffb45c" transparent opacity={0.08} depthWrite={false} />
           <Edges color="#ffc27a" raycast={() => null} />
         </mesh>
@@ -114,6 +117,15 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
                   <meshStandardMaterial key={print.uuid} map={print} color={tint('#ffffff', p.tone)} roughness={0.95} {...lit} />
                 </mesh>
               )}
+            </group>
+          );
+        }
+        if (p.kind === 'plate' && p.mirror) {
+          // real reflections on the glass, over a dark backing
+          return (
+            <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
+              <mesh geometry={plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0)} castShadow receiveShadow dispose={null}><meshStandardMaterial color="#2a2c30" roughness={0.3} metalness={0.6} {...lit} /></mesh>
+              <MirrorGlass w={p.s[0]} h={p.s[1]} corner={p.corner ?? 0} position={[0, 0, p.s[2] / 2 + 0.0015]} />
             </group>
           );
         }

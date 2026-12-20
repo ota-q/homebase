@@ -8,6 +8,7 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { MOUNTED, SHAPES, STAIR_ENTRIES, type FurnitureType } from '../../lib/furniture';
+import { byName, matches, searchCatalog } from '../../lib/catalogSearch';
 import { useThumbnail } from '../../scene/thumbnails';
 import { FINISHES } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
@@ -73,6 +74,9 @@ export function FurniturePanel() {
   const st = stair && plan?.levels[stair.level]?.stairs?.find((x) => x.id === stair.id);
   const piece = plan?.furniture?.find((f) => f.id === selected);
   const [saved, setSaved] = useState('');
+  const [query, setQuery] = useState('');
+  const shown = searchCatalog(catalog, query);
+  const stairs = STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
 
   const edit = (patch: Partial<Furniture>) => {
     if (!plan || !piece) return;
@@ -88,15 +92,18 @@ export function FurniturePanel() {
         <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
       )}
       <ProductImport />
+      <input className="search" type="search" placeholder="Search furniture…" aria-label="Search furniture" value={query}
+        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); e.stopPropagation(); }} />
+      {query && !shown.length && !stairs.length && <p className="note">Nothing called “{query}”.</p>}
       <div className="catalog" role="listbox" aria-label="Furniture to place">
-        {STAIR_ENTRIES.map((c) => (
+        {stairs.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined, stair: undefined })}>
             <StairIcon turn={c.turn} />
             <span>{c.name}</span>
             <small>to the floor above</small>
           </button>
         ))}
-        {catalog.map((c) => (
+        {shown.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
             <Thumb type={c} />
             <span>{c.name}</span>
@@ -159,7 +166,7 @@ export function FurniturePanel() {
         <details className="fold" style={{ marginTop: 12 }}>
           <summary className="seglabel">Placed ({plan.furniture.length}): colours</summary>
           <ul className="list stylelist">
-            {plan.furniture.map((f) => (
+            {[...plan.furniture].sort((a, b) => byName(a.name, b.name)).map((f) => (
               <li key={f.id}>
                 <button className="link" onClick={() => set({ selected: f.id, armed: undefined })}>{f.name}</button>
                 <input type="color" aria-label={`${f.name} colour`} value={f.color} onChange={(e) => change({ ...plan, furniture: plan.furniture!.map((x) => (x.id === f.id ? { ...x, color: e.target.value } : x)) })} />

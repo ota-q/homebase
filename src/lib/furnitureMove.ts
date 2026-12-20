@@ -23,7 +23,7 @@ export function fits(plan: Floorplan, f: Furniture, room: number): boolean {
   const r = plan.levels[f.level]?.rooms[room];
   if (!r) return true;
   // a thin shrink so pieces can stand right against a wall
-  const c = footprint({ ...f, size: [Math.max(0.01, f.size[0] - 0.02), f.size[1], Math.max(0.01, f.size[2] - 0.02)] });
+  const c = footprint(f, 0.01);
   return c.every((p) => inRoom(r, p)) && inRoom(r, f.at);
 }
 

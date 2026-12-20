@@ -6,6 +6,7 @@ import { getApiKey, guessShape, ImportError, importProduct, nameFromUrl, parseDi
 import { usePlan } from '../store/usePlan';
 import { usePresets } from '../store/usePresets';
 import { useTool } from '../store/useTool';
+import { byName } from '../lib/catalogSearch';
 
 /** Turns a product link (or text copied from its page) into a catalogue piece, ready to place. */
 export function ProductImport() {
@@ -95,7 +96,7 @@ export function ProductImport() {
           {found.image && <img src={found.image} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
           <input type="text" aria-label="Name" value={found.name} onChange={(e) => edit({ name: e.target.value })} />
           <select aria-label="Shape" value={found.shape} onChange={(e) => edit({ shape: e.target.value as Shape })}>
-            {(Object.keys(SHAPES) as Shape[]).map((s) => <option key={s} value={s}>{SHAPES[s]}</option>)}
+            {(Object.keys(SHAPES) as Shape[]).sort((a, b) => byName(SHAPES[a], SHAPES[b])).map((s) => <option key={s} value={s}>{SHAPES[s]}</option>)}
           </select>
           <div className="row">
             {(['Width', 'Height', 'Depth'] as const).map((l, i) => (

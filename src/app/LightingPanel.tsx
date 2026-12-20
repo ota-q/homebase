@@ -7,6 +7,10 @@ import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { LampThumb } from './LampThumb';
 import { useTool } from '../store/useTool';
+import { byName } from '../lib/catalogSearch';
+
+/** Lamp kinds A–Z by name. */
+const FIXTURE_KINDS = (Object.keys(FIXTURES) as LampFixture[]).sort((a, b) => byName(FIXTURES[a].label, FIXTURES[b].label));
 
 /** The selected lamp: its kind, brightness and colour. */
 export function LampControls({ lamp }: { lamp: Lamp }) {
@@ -23,7 +27,7 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
     <>
       <div className="seglabel" style={{ marginTop: 10 }}>Kind</div>
       <div className="fixtures" role="group" aria-label="Lamp kind">
-        {(Object.keys(FIXTURES) as LampFixture[]).map((f) => (
+        {FIXTURE_KINDS.map((f) => (
           <button key={f} className={fixture === f ? 'active' : ''} aria-pressed={fixture === f} title={FIXTURES[f].hint} onClick={() => setFixture(f)}>{FIXTURES[f].label}</button>
         ))}
       </div>
@@ -107,7 +111,7 @@ export function LightingPanel() {
 
       <div className="seglabel">Add a lamp</div>
       <div className="catalog lamps" role="listbox" aria-label="Lamps to place">
-        {(Object.keys(FIXTURES) as LampFixture[]).map((f) => {
+        {FIXTURE_KINDS.map((f) => {
           const on = placing && lamp?.fixture === f && lamp?.id === v.selectedLamp;
           return (
             <button key={f} className={'tile' + (on ? ' active' : '')} role="option" aria-selected={on} title={FIXTURES[f].hint} onClick={() => addKind(f)}>
@@ -122,7 +126,7 @@ export function LightingPanel() {
       <div className="pillrow">
         <button className="pill mini" disabled={!lamp} onClick={() => lamp && v.removeLamp(lamp.id)}>Remove</button>
         <select aria-label="Selected lamp" value={lamp?.id ?? ''} onChange={(e) => v.set({ selectedLamp: e.target.value })}>
-          {v.lamps.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {[...v.lamps].sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </div>
       {lamp && <LampControls lamp={lamp} />}

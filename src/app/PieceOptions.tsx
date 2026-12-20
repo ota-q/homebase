@@ -4,6 +4,7 @@ import {
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
+import { byName } from '../lib/catalogSearch';
 import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
@@ -282,7 +283,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <>
           <div className="seglabel">Plant</div>
           <select aria-label="Plant" value={piece.variant ?? 'bush'} onChange={(e) => edit({ variant: e.target.value as PlantKind })}>
-            {(Object.keys(PLANTS) as PlantKind[]).map((k) => <option key={k} value={k}>{PLANTS[k]}</option>)}
+            {(Object.keys(PLANTS) as PlantKind[]).sort((a, b) => byName(PLANTS[a], PLANTS[b])).map((k) => <option key={k} value={k}>{PLANTS[k]}</option>)}
           </select>
           <SecondColour label="Pot" piece={piece} edit={edit} />
         </>
@@ -353,7 +354,7 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
       </div>
       <div className="row" style={{ marginTop: 6, gap: 6 }}>
         <select aria-label={`${name} pattern`} value={motif} onChange={(e) => set({ motif: e.target.value as Motif })}>
-          {(Object.keys(MOTIFS) as Motif[]).map((m) => <option key={m} value={m}>{MOTIFS[m]}</option>)}
+          {(Object.keys(MOTIFS) as Motif[]).sort((a, b) => byName(MOTIFS[a], MOTIFS[b])).map((m) => <option key={m} value={m}>{MOTIFS[m]}</option>)}
         </select>
         {motif !== 'plain' && <label className="sw custom" title="Pattern colour" style={{ background: tx.ink ?? '#2b2d31' }}><input type="color" aria-label={`${name} pattern colour`} value={tx.ink ?? '#2b2d31'} onChange={(e) => set({ ink: e.target.value })} /></label>}
       </div>

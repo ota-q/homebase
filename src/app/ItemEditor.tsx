@@ -5,6 +5,7 @@ import { fmtLen } from '../lib/units';
 import { useView } from '../store/useView';
 import { NumberField } from './NumberField';
 import { BarGap, Panes } from './StairOptions';
+import { byName } from '../lib/catalogSearch';
 
 /** Paint a door, frame or railing gets when it has none of its own. */
 export function itemColour(it: WallItem): string {
@@ -34,7 +35,7 @@ export function ItemEditor<P extends Floorplan>({ plan, level, id, onChange, onC
           const kind = e.target.value as WallItemKind, def = itemSizes[kind] ?? ITEM_DEFAULTS[kind];
           up(kind === 'railing' ? { kind, d: L / 2, width: L, height: def.height, sill: 0 } : { kind, width: def.width, height: def.height, sill: def.sill });
         }} aria-label="Kind">
-          {WALL_KINDS.map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
+          {[...WALL_KINDS].sort((a, b) => byName(ITEM_DEFAULTS[a].label, ITEM_DEFAULTS[b].label)).map((k) => <option key={k} value={k}>{ITEM_DEFAULTS[k].label}</option>)}
         </select>
         {it.auto && <span className="mute">found in the scans</span>}
         <span style={{ flex: 1 }} />

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { MirrorGlass } from './MirrorGlass';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Floorplan, Pt, WallLook } from '../lib/floorplan';
 import { lookKey, wallTexture } from './wallTextures';
@@ -41,7 +42,7 @@ function shapeOf(outline: Pt[], holes: Pt[][]) {
  * mirrors and railings, stairs and balconies. Solids that share a look are merged into one mesh.
  */
 export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: Floorplan; faded?: boolean; seeThrough?: boolean }) {
-  const { meshes, surfaces } = useMemo(() => {
+  const { meshes, surfaces, mirrors } = useMemo(() => {
     const { solids, surfaces } = houseModel(plan);
     // one mesh per look: material and paint
     const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
@@ -76,7 +77,9 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
       const top = s.kind === 'ceiling' ? geometry : s.kind === 'slab' ? new THREE.ExtrudeGeometry(shape, { depth: INLAY, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
       return { ...s, geometry, top };
     });
-    return { meshes, surfaces: surf };
+    // mirrors hung on walls: real reflecting glass on the face toward the room
+    const mirrors = solids.filter((x) => x.m === 'mirror' && x.face && !x.rz);
+    return { meshes, surfaces: surf, mirrors };
   }, [plan]);
   useEffect(() => () => {
     meshes.forEach((x) => x.geometry.dispose());
@@ -133,6 +136,11 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
             <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
           </mesh>
         );
+      })}
+      {!faded && mirrors.map((x, i) => {
+        // just in front of the glass, on the room's side; turned round when the room is on its back
+        const o = (x.s[2] / 2 + 0.0015) * x.face!, sin = Math.sin(x.ry), cos = Math.cos(x.ry);
+        return <MirrorGlass key={'mg' + i} w={x.s[0]} h={x.s[1]} position={[x.c[0] + sin * o, x.c[1], x.c[2] + cos * o]} rotation={[0, x.ry + (x.face! < 0 ? Math.PI : 0), 0]} />;
       })}
     </group>
   );

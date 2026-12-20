@@ -292,17 +292,61 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   };
 }
 
-/** Footprint corners (world x/z), for drawing on the plan and hit testing. */
-export function footprint(f: Furniture): Pt[] {
-  const c = Math.cos(f.angle), s = Math.sin(f.angle), w = f.size[0] / 2, d = f.size[2] / 2;
+/** Half-extents of a part's own shape before it's turned: [x, y, z]. */
+function partHalf(p: Part): [number, number, number] {
+  switch (p.kind) {
+    case 'box': case 'plate': return [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2];
+    case 'ball': return [p.s[0], p.s[1], p.s[2]];
+    case 'cyl': return [p.s[0], p.s[1] / 2, p.s[0]];
+    case 'lathe': return [p.s[0], p.s[1] / 2, p.s[2]];
+    case 'torus': return [p.s[0] + p.s[1], p.s[0] + p.s[1], p.s[1]];
+  }
+}
+
+const extents = new Map<string, { min: [number, number, number]; max: [number, number, number] }>();
+/**
+ * The space a piece really takes, in its own frame (front +z, floor y = 0): the box round its parts, which can be
+ * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
+ */
+export function extent(f: Parameters<typeof furnitureParts>[0]): { min: [number, number, number]; max: [number, number, number] } {
+  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0]);
+  const hit = extents.get(key);
+  if (hit) return hit;
+  const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const p of furnitureParts(f)) {
+    const [hx, hy, hz] = partHalf(p), [a, b, c] = p.rot ?? [p.rx ?? 0, 0, 0];
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      // turned as three does (Euler XYZ: x' = Rx·Ry·Rz·x)
+      let x = sx * hx, y = sy * hy, z = sz * hz;
+      [x, y] = [x * cc - y * sc, x * sc + y * cc];
+      [x, z] = [x * cb + z * sb, -x * sb + z * cb];
+      [y, z] = [y * ca - z * sa, y * sa + z * ca];
+      const q = [p.c[0] + x, p.c[1] + y, p.c[2] + z];
+      for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], q[k]); max[k] = Math.max(max[k], q[k]); }
+    }
+  }
+  const out = min[0] === Infinity
+    ? { min: [-w / 2, 0, -d / 2] as [number, number, number], max: [w / 2, h, d / 2] as [number, number, number] }
+    // never wider than its size says (a part's own rounding can stick out a hair)
+    : { min: [Math.max(min[0], -w / 2 - 0.05), Math.max(0, min[1]), Math.max(min[2], -d / 2 - 0.05)] as [number, number, number], max: [Math.min(max[0], w / 2 + 0.05), max[1], Math.min(max[2], d / 2 + 0.05)] as [number, number, number] };
+  if (extents.size > 2000) extents.clear();
+  extents.set(key, out);
+  return out;
+}
+
+/** Footprint corners (world x/z) of the space a piece really takes, pulled in by `inset`, for the plan, hit tests and walls. */
+export function footprint(f: Furniture, inset = 0): Pt[] {
+  const c = Math.cos(f.angle), s = Math.sin(f.angle), e = extent(f);
+  const x0 = Math.min(e.min[0] + inset, -0.005), x1 = Math.max(e.max[0] - inset, 0.005), z0 = Math.min(e.min[2] + inset, -0.005), z1 = Math.max(e.max[2] - inset, 0.005);
   // three's rotation.y: local (x, z) → world (c x + s z, −s x + c z)
-  return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [f.at[0] + c * x + s * z, f.at[1] - s * x + c * z] as Pt);
+  return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [f.at[0] + c * x + s * z, f.at[1] - s * x + c * z] as Pt);
 }
 
 export function hitsFurniture(f: Furniture, p: Pt): boolean {
   const c = Math.cos(f.angle), s = Math.sin(f.angle), dx = p[0] - f.at[0], dz = p[1] - f.at[1];
-  const x = c * dx - s * dz, z = s * dx + c * dz;
-  return Math.abs(x) <= f.size[0] / 2 && Math.abs(z) <= f.size[2] / 2;
+  const x = c * dx - s * dz, z = s * dx + c * dz, e = extent(f);
+  return x >= e.min[0] && x <= e.max[0] && z >= e.min[2] && z <= e.max[2];
 }
 
 /** A part of a piece, in its own frame (front faces +z, floor at y = 0): a box or a cylinder. */
@@ -368,7 +412,7 @@ export const FAUCETS: Record<FaucetStyle, string> = { straight: 'Straight', curv
 export const HANDLES: Record<HandleStyle, string> = { knob: 'Knobs', pull: 'Pulls', none: 'None' };
 export const HANGS: Record<HangStyle, string> = { clothes: 'Clothes', towels: 'Towels', plants: 'Plants', none: 'Nothing' };
 /** Pieces with a tap, and pieces with doors or drawers (and the handle they come with). */
-export const TAPPED: Shape[] = ['sink', 'vanity', 'bathtub'];
+export const TAPPED: Shape[] = ['sink', 'vanity'];
 export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   cabinet: 'pull', wallcab: 'pull', drawers: 'knob', console: 'knob', sink: 'pull', vanity: 'pull', counter: 'pull',
   fridge: 'pull', dishwasher: 'pull', oven: 'pull', stove: 'pull', microwave: 'pull', tv: 'pull', glasspanel: 'none',
@@ -636,7 +680,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         { kind: 'plate', c: [0, h - deck / 2, 0], s: [w, d, deck], tone: 1.03, corner: 0.05, hole: [rx, rz, 3], rot: [-Math.PI / 2, 0, 0] },
         { kind: 'lathe', c: [0, base + deep / 2, 0], s: [rx, deep, rz], tone: 0.98, sq: 3, profile: [[0, 0], [0.72, 0], [0.86, 0.03], [0.94, 0.12], [0.98, 0.35], [0.995, 0.7], [1, 1]] },
         { kind: 'cyl', c: [rx * 0.78, base + 0.003, 0], s: [0.025, 0.006, 0.025], tone: 1, metal: true },
-        ...tap(f.faucet ?? 'straight', w / 2 - t / 2, h, 0, -Math.PI / 2, f.faucet === 'curved' ? 0.07 : 0.06, 0.12),
+        ...wallTap(w / 2 - 0.22, -d / 2, h, d),
       ];
     }
     case 'sink': {
@@ -902,6 +946,30 @@ function grip(style: HandleStyle, x: number, y: number, z: number, vertical: boo
     { kind: 'box', c: [x, y, z + off], s: vertical ? [0.012, len, 0.012] : [len, 0.012, 0.012], tone: 1, round: 0.005, metal: true },
     { kind: 'cyl', c: [x - (vertical ? 0 : e), y - (vertical ? e : 0), z + off / 2], s: [0.005, off, 0.005], tone: 1, rx: Math.PI / 2, metal: true },
     { kind: 'cyl', c: [x + (vertical ? 0 : e), y + (vertical ? e : 0), z + off / 2], s: [0.005, off, 0.005], tone: 1, rx: Math.PI / 2, metal: true },
+  ];
+}
+
+/**
+ * A bath's fittings on the wall behind it, at `x` along it: a plain spout reaching out over the tub, one round mixer
+ * dial above, and a shower arm high up with a round head tipped down over the bath.
+ */
+function wallTap(x: number, wallZ: number, rim: number, d: number): Part[] {
+  const chrome = (p: Part): Part => ({ ...p, soft: false, metal: true, tone: 1 });
+  const sy = rim + 0.16, my = rim + 0.38, hy = Math.max(rim + 1.25, 1.95), reach = Math.min(0.32, d * 0.4);
+  return [
+    // the spout: a round plate on the wall, a short straight tube out, its mouth turned down
+    chrome({ kind: 'cyl', c: [x, sy, wallZ + 0.004], s: [0.032, 0.008, 0.032], tone: 1, rx: Math.PI / 2 }),
+    chrome({ kind: 'cyl', c: [x, sy, wallZ + 0.075], s: [0.016, 0.14, 0.016], tone: 1, rx: Math.PI / 2 }),
+    chrome({ kind: 'cyl', c: [x, sy - 0.012, wallZ + 0.14], s: [0.016, 0.026, 0.016], tone: 1 }),
+    // the mixer: a dial on a round plate
+    chrome({ kind: 'cyl', c: [x, my, wallZ + 0.004], s: [0.06, 0.008, 0.06], tone: 1, rx: Math.PI / 2 }),
+    chrome({ kind: 'cyl', c: [x, my, wallZ + 0.025], s: [0.025, 0.035, 0.025], tone: 1, rx: Math.PI / 2 }),
+    chrome({ kind: 'box', c: [x + 0.03, my, wallZ + 0.045], s: [0.07, 0.012, 0.012], tone: 1, round: 0.004 }),
+    // the shower: an arm out of the wall, dropping a little, and a wide round head facing down
+    chrome({ kind: 'cyl', c: [x, hy, wallZ + 0.004], s: [0.028, 0.008, 0.028], tone: 1, rx: Math.PI / 2 }),
+    { ...seg([x, hy, wallZ], [x, hy - 0.06, wallZ + reach], 0.01, 1), soft: false, metal: true },
+    chrome({ kind: 'cyl', c: [x, hy - 0.075, wallZ + reach], s: [0.1, 0.018, 0.1], tone: 1 }),
+    { kind: 'cyl', c: [x, hy - 0.085, wallZ + reach], s: [0.088, 0.002, 0.088], tone: 0.55, dark: true },
   ];
 }
 

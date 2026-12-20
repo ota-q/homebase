@@ -12,7 +12,7 @@ import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1 }
 
 export interface Surface {
   /** outline and holes, world x/z */
@@ -172,7 +172,9 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
       const t = (t0 + t1) / 2, o = off + depth / 2, c = colorOf(m, color);
       const look = m === 'wall' && !color ? paints.look?.(i) : undefined;
-      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}) });
+      // the room is against `outward`; a solid's local +z points (−uz, ux) in the world
+      const face = m === 'mirror' ? ((-ox * -uz + -oz * ux) >= 0 ? 1 : -1) : undefined;
+      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}) });
     };
     // a leaf turned about a vertical hinge on this wall (an open door)
     const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color) => {

@@ -5,6 +5,12 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Search furniture**: type in the box above the catalogue to find a piece by any word of its name (or its kind, so "rug" also finds the runner). Esc clears it.
+- **Copy and paste**: pick a piece, press Cmd+C (Ctrl+C), then Cmd+V (Ctrl+V). Each paste lands 30 cm on from the last, inside the same room, and is picked so you can drag it straight away.
+- **Option-drag to duplicate**: hold Option (Alt) and drag a piece, in 3D or on the plan, to pull a copy away and leave the original where it was.
+- **Undo in 3D**: Cmd+Z (Ctrl+Z) now undoes in the 3D view as well as on the plan, and Shift+Cmd+Z (or Ctrl+Y) redoes. Undo remembers the last 30 changes; a whole drag counts as one.
+- **Mirrors really reflect**: wall mirrors and mirrors from the catalogue show the room round them (furniture, walls, floor, lamps), a little darker than the room, as real mirror glass does.
+- **Bathtub filler from the wall**: a plain spout and mixer dial come out of the wall behind the tub, with a shower arm and round showerhead above it.
 - **Rugs in any shape**: rectangle, **round**, a **runner**, or **From picture**: upload a picture and the rug takes the outline of what's in it (a see-through or plain background is left out). Any rug can have a picture woven through it.
 - **Rug pile**: flat, low pile, or **high pile**. A deep shag is drawn as real tufts of yarn, so a picture on it looks like a shaggy rug. New **Shag rug** in the catalogue.
 - **Teak bath mat**: slats across two end rails, with gaps to drain, on little feet. A **Teak** finish joins the other woods.
@@ -44,6 +50,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **Lists are A–Z**: the furniture catalogue, lamp kinds, placed pieces and lamps, plants, patterns and wall items are in alphabetical order (stairs stay first in the catalogue).
+- **Tighter boxes round pieces**: a piece's box now hugs its real shape, so a plant's pot (not the square its widest leaves span) decides how close it can stand to a wall, and the glow box round a picked piece fits it. This goes for every piece.
+- The bathtub no longer has a deck faucet option.
 - **Curvier bathroom and laundry**: a rounded tub with a deck and a curved basin inside; a rounded toilet with a shaped bowl, seat and lid; basins sunk into the counter or set on it as bowls; washer and dryer with a rounded body, chrome door ring and domed glass.
 - **TV on two feet** near its ends, splayed like a real TV's legs, instead of a centre stand.
 - **Paper lanterns** show their paper's fibres, the wire ribs and the seams between sheets.

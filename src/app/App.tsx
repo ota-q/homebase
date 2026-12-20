@@ -16,6 +16,7 @@ import { FurniturePanel } from './panels/FurniturePanel';
 import { FloorsPanel } from './panels/FloorsPanel';
 import { SettingsPanel } from './panels/SettingsPanel';
 import { DevMode } from './DevMode';
+import { useEditKeys } from './useEditKeys';
 
 /** Is the window wide enough for the plan and elevation to sit beside the open panel? */
 function useWide() {
@@ -38,6 +39,7 @@ export function App() {
   const loadPresets = usePresets((s) => s.load);
   const plan = usePlan((s) => s.plan);
   const mode = useView((s) => s.mode);
+  useEditKeys();
   const { tool, panel, pick } = useTool();
   const wide = useWide();
   useEffect(() => {
