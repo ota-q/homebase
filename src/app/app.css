@@ -347,3 +347,6 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .card3d .cardopts .seg button { border-radius: 8px; padding: 3px 4px; }
 .card3d .cardopts select { width: 100%; }
 .card3d .cardopts input[type=range] { width: 110px; }
+.catalog.lamps { max-height: none; }
+.catalog .tile.active { outline: 2px solid #ffc27a; }
+.catalog .tile svg.thumb { width: 100%; aspect-ratio: 1; }

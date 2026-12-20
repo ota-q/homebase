@@ -365,7 +365,16 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       const tw = Math.min(w * 0.85, 1.45), th = 0.84, z = -d / 2 + 0.1;
       return [
         box(0, h / 2, 0, w, h, d), box(0, h / 2, d / 2 + 0.003, 0.006, h - 0.06, 0.004, 0.6), ...grip(hs, -0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)), ...grip(hs, 0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)),
-        box(0, h + 0.025, z, 0.3, 0.05, 0.2, 0.2), box(0, h + 0.06, z, 0.06, 0.08, 0.03, 0.2),
+        // two feet near the ends: a short post into the TV's bottom edge, splitting into a V of legs that
+        // splay out sideways, one forward and one back
+        ...[-1, 1].flatMap((sx) => {
+          const x = sx * (tw / 2 - 0.09), top = h + 0.1, knee = h + 0.06;
+          return [
+            box(x, (top + knee) / 2 + 0.01, z, 0.026, top - knee + 0.02, 0.018, 0.2),
+            seg([x, knee, z], [x + sx * 0.11, h + 0.008, z + 0.12], 0.011, 0.2),
+            seg([x, knee, z], [x + sx * 0.08, h + 0.008, z - 0.09], 0.011, 0.2),
+          ];
+        }),
         box(0, h + 0.1 + th / 2, z, tw, th, 0.04, 0.15),
         { kind: 'plate', c: [0, h + 0.1 + th / 2, z + 0.021], s: [tw - 0.02, th - 0.02, 0.002], tone: 1, screen: true },
       ];

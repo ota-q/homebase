@@ -1,5 +1,5 @@
 import type { FloorFinish } from './floors';
-import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
+import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
 import { ITEM_DEFAULTS, isDoorway, stackItems, type Stair, type WallItem, type WallItemKind } from './openings';
 
@@ -127,14 +127,34 @@ export function insertVertex(plan: Floorplan, r: LoopRef, i: number, p?: Pt): Fl
 /** Re-key one loop's single-wall paints after its corners change (edges mapped to undefined lose theirs). */
 function remapPaint(plan: Floorplan, r: LoopRef, f: (edge: number) => number[]): Floorplan {
   const room = plan.levels[r.level]?.rooms[r.room];
-  if (!room?.wallPaint) return plan;
-  const out: Record<string, string> = {};
-  for (const [k, c] of Object.entries(room.wallPaint)) {
-    const [loop, edge] = k.split(':').map(Number);
-    if (loop !== r.loop) { out[k] = c; continue; }
-    for (const e of f(edge)) out[`${loop}:${e}`] ??= c;
-  }
-  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, i) => (i === r.room ? { ...x, wallPaint: out } : x)));
+  if (!room?.wallPaint && !room?.wallLook) return plan;
+  const remap = <T,>(src: Record<string, T> | undefined) => {
+    if (!src) return undefined;
+    const out: Record<string, T> = {};
+    for (const [k, c] of Object.entries(src)) {
+      const [loop, edge] = k.split(':').map(Number);
+      if (loop !== r.loop) { out[k] = c; continue; }
+      for (const e of f(edge)) out[`${loop}:${e}`] ??= c;
+    }
+    return out;
+  };
+  const wallPaint = remap(room.wallPaint), wallLook = remap(room.wallLook);
+  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, i) => (i === r.room ? { ...x, ...(wallPaint ? { wallPaint } : {}), ...(wallLook ? { wallLook } : {}) } : x)));
+}
+
+/**
+ * Face walls with concrete, tile, wallpaper or wood (or back to paint): one wall of a room (edge of loop), or,
+ * with edge undefined, all the room's walls (single walls set before follow the room again).
+ */
+export function setWallLook(plan: Floorplan, level: number, room: number, loop: number, edge: number | undefined, look: WallLook | undefined): Floorplan {
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, i) => {
+    if (i !== room) return x;
+    if (edge === undefined) return { ...x, look: look && look.kind !== 'paint' ? look : undefined, wallLook: undefined };
+    const wallLook = { ...(x.wallLook ?? {}) };
+    if (look) wallLook[`${loop}:${edge}`] = look;
+    else delete wallLook[`${loop}:${edge}`];
+    return { ...x, wallLook };
+  }));
 }
 
 /** Paint one wall of a room (edge `edge` of loop `loop`, -1 the outline), or clear it with undefined. */

@@ -48,6 +48,27 @@ export interface PlanRoom {
   paint?: string;
   /** Paint for single walls, instead of the room's: keyed "loop:edge" (loop -1 is the outline, 0.. the holes). */
   wallPaint?: Record<string, string>;
+  /** What the walls are faced with, if not paint (concrete, tile, wallpaper, wood). */
+  look?: WallLook;
+  /** The same for single walls, keyed like wallPaint (a {kind: 'paint'} here keeps one wall painted). */
+  wallLook?: Record<string, WallLook>;
+}
+
+export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood';
+/**
+ * A wall's facing. `pattern`: concrete smooth | board (board-formed); tile square | subway | hex | herringbone |
+ * fish (fish scale); wood vertical | horizontal | slats. `size`: a tile's or board's width, or how wide one
+ * repeat of the wallpaper is, m. `color`: the tile, wood or concrete colour; `grout` the lines between tiles.
+ */
+export interface WallLook {
+  kind: WallSurface;
+  pattern?: string;
+  size?: number;
+  color?: string;
+  grout?: string;
+  /** Wallpaper: the picture (a data URL) and its height over width. */
+  image?: string;
+  aspect?: number;
 }
 
 /** Colours for the whole home (Paint & style); anything unset keeps the default look. */

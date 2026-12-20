@@ -40,6 +40,8 @@ export interface Lamp {
   castShadow: boolean;
   /** What it looks like and how it throws light; a bare bulb when unset. */
   fixture?: LampFixture;
+  /** How big the fixture is drawn, times its usual size (1 when unset); it grows from where it's fixed. */
+  scale?: number;
   /** A coloured light (#rrggbb) instead of white at `kelvin`. */
   color?: string;
   /** Where it's fixed: the floor or table it stands on, or the ceiling it hangs from (y, m). */

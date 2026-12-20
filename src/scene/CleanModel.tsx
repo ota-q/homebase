@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Floorplan, Pt } from '../lib/floorplan';
+import type { Floorplan, Pt, WallLook } from '../lib/floorplan';
+import { lookKey, wallTexture } from './wallTextures';
 import { FLOOR_TYPES } from '../lib/floors';
 import { floorTexture } from './floorTextures';
 import { finishTexture } from './finishTextures';
@@ -43,19 +44,30 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
   const { meshes, surfaces } = useMemo(() => {
     const { solids, surfaces } = houseModel(plan);
     // one mesh per look: material and paint
-    const byMat = new Map<string, THREE.BufferGeometry[]>();
+    const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
       const g = new THREE.BoxGeometry(...s.s);
       g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
-      const key = s.m + '|' + (s.color ?? '');
+      let key = s.m + '|' + (s.color ?? '');
+      if (s.look) {
+        // a faced wall: UVs in metres, u along each face (left to right as you look at it), v up it
+        key += '|' + lookKey(s.look);
+        looks.set(key, s.look);
+        const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+        for (let k = 0; k < pos.count; k++) {
+          const nx = nor.getX(k), ny = nor.getY(k), nz = nor.getZ(k), x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
+          if (Math.abs(ny) > 0.5) uv.setXY(k, x, z);
+          else { const L = Math.hypot(nx, nz) || 1; uv.setXY(k, (x * nz - z * nx) / L, y); }
+        }
+      }
       byMat.set(key, [...(byMat.get(key) ?? []), g]);
     }
     const meshes = [...byMat].map(([mat, gs]) => {
       const merged = mergeGeometries(gs, false);
       gs.forEach((g) => g.dispose());
       const [m0, color] = mat.split('|') as [Material, string];
-      return { mat, m: m0, color, geometry: merged };
+      return { mat, m: m0, color, geometry: merged, look: looks.get(mat) };
     });
     const surf = surfaces.map((s) => {
       const shape = shapeOf(s.outline, s.holes);
@@ -109,10 +121,11 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
           </group>
         );
       })}
-      {meshes.map(({ mat, m, color, geometry }) => {
-        // a wooden door shows grain; its paint (if any) tints it
-        const grain = m === 'doorWood' ? finishTexture('oak') : null;
-        const look = { ...LOOK[m], ...(grain ? { map: grain, color: color || '#ffffff' } : color ? { color } : {}) };
+      {meshes.map(({ mat, m, color, geometry, look: faced }) => {
+        // a wooden door shows grain; its paint (if any) tints it; a faced wall shows its concrete, tile, paper or wood
+        const wt = faced ? wallTexture(faced) : null;
+        const grain = m === 'doorWood' ? finishTexture('oak') : wt?.map ?? null;
+        const look = wt ? { ...LOOK[m], map: wt.map, color: '#ffffff', roughness: wt.roughness } : { ...LOOK[m], ...(grain ? { map: grain, color: color || '#ffffff' } : color ? { color } : {}) };
         // see-through walls: still there for the light, but you can look through them
         const ghost = seeThrough && (m === 'wall' || m === 'trim');
         return (

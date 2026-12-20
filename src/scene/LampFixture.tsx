@@ -107,18 +107,22 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
  */
 export function LampFixture({ l, selected }: { l: Lamp; selected: boolean }) {
   const [c, size] = lampBounds(l);
+  // a resized lamp grows from where it's fixed (the floor, table, wall or ceiling), not from its bulb
+  const k = l.scale ?? 1, A: [number, number, number] = [l.position[0], l.mount ?? l.position[1], l.position[2]];
   return (
-    <group userData={{ lampId: l.id }}>
-      <Fixture l={l} selected={false} />
-      {selected && (
-        <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
-          <mesh position={c} raycast={noHit}>
-            <boxGeometry args={size} />
-            <meshBasicMaterial color="#ffb45c" transparent opacity={0.1} depthWrite={false} />
-            <Edges color="#ffc27a" raycast={noHit} />
-          </mesh>
-        </group>
-      )}
+    <group userData={{ lampId: l.id }} position={A} scale={k}>
+      <group position={[-A[0], -A[1], -A[2]]}>
+        <Fixture l={l} selected={false} />
+        {selected && (
+          <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+            <mesh position={c} raycast={noHit}>
+              <boxGeometry args={size} />
+              <meshBasicMaterial color="#ffb45c" transparent opacity={0.1} depthWrite={false} />
+              <Edges color="#ffc27a" raycast={noHit} />
+            </mesh>
+          </group>
+        )}
+      </group>
     </group>
   );
 }

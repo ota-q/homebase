@@ -1,5 +1,5 @@
 import type { FloorFinish } from './floors';
-import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt } from './floorplan';
+import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
 import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
 
@@ -12,7 +12,7 @@ import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook }
 
 export interface Surface {
   /** outline and holes, world x/z */
@@ -90,7 +90,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair });
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
@@ -100,7 +100,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   return { solids, surfaces };
 }
 
-interface Paints { paint?: string; edge?: (i: number) => string | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number }
+interface Paints { paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number }
 /** Step between neighbouring rooms' wall faces, m (see `hair`). */
 const JITTER = 0.0008;
 
@@ -171,7 +171,8 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color) => {
       if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
       const t = (t0 + t1) / 2, o = off + depth / 2, c = colorOf(m, color);
-      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}) });
+      const look = m === 'wall' && !color ? paints.look?.(i) : undefined;
+      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}) });
     };
     // a leaf turned about a vertical hinge on this wall (an open door)
     const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color) => {
@@ -302,9 +303,11 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
         const nb = Math.max(2, Math.round((t1 - t0) / Math.max(0.04, it.barGap ?? BAR_GAP)));
         for (let k = 1; k < nb; k++) { const t = t0 + ((t1 - t0) * k) / nb; box(t - 0.008, t + 0.008, 0.11, h - 0.04, 'rail', WALL / 2 - 0.008, 0.016, col); }
       } else {
-        for (let k = 0; k < posts; k++) {
-          const a = t0 + ((t1 - t0) * k) / posts, b = t0 + ((t1 - t0) * (k + 1)) / posts;
-          box(a + 0.025, b - 0.025, 0.11, h - 0.04, it.rail === 'frosted' ? 'frosted' : 'glass', WALL / 2 - 0.005, 0.01);
+        // one long pane behind the posts, unless a number of panes was chosen
+        const panes = it.railPanes ? posts : 1;
+        for (let k = 0; k < panes; k++) {
+          const a = t0 + ((t1 - t0) * k) / panes, b = t0 + ((t1 - t0) * (k + 1)) / panes;
+          box(a + (panes > 1 ? 0.025 : 0), b - (panes > 1 ? 0.025 : 0), 0.11, h - 0.04, it.rail === 'frosted' ? 'frosted' : 'glass', WALL / 2 - 0.005, 0.01);
         }
       }
       break;

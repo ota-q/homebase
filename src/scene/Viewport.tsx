@@ -366,9 +366,9 @@ function LampLayer() {
 function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const [more, setMore] = useState(false);
   const placing = useTool((s) => s.lampPlacing);
-  const [c, size] = lampBounds(l);
+  const [c, size] = lampBounds(l), k = l.scale ?? 1, base = l.mount ?? l.position[1];
   return (
-    <Html position={[l.position[0], l.position[1] + c[1] + size[1] / 2, l.position[2]]} zIndexRange={[20, 0]}>
+    <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="row"><b>{l.name}</b><span className="mute">{FIXTURES[l.fixture ?? 'bulb'].label}</span></div>
         <div className="row" style={{ marginTop: 6 }}>

@@ -7,6 +7,7 @@ import { useTool, type WallSel } from '../../store/useTool';
 import { useView } from '../../store/useView';
 import { ItemEditor } from '../ItemEditor';
 import { NumberField } from '../NumberField';
+import { WallSurfaceOptions } from '../WallSurfaceOptions';
 
 const roomName = (r: { name?: string; kind?: string }, i: number) => r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${i + 1}`);
 
@@ -92,6 +93,7 @@ function WallEditor({ wall }: { wall: WallSel }) {
         </label>
         {paint && <button className="link" onClick={() => change(paintWall(plan, wall.level, wall.room, wall.loop, wall.edge, undefined))}>Use the room's paint</button>}
       </div>
+      <WallSurfaceOptions key={`${wall.level}:${wall.room}:${key}`} level={wall.level} room={wall.room} r={room} loop={wall.loop} edge={wall.edge} />
       <h3 style={{ marginTop: 10 }}>Put in where you tapped</h3>
       <div className="seg seg4" role="group" aria-label="Add to this wall">
         {WALL_KINDS.map((k) => <button key={k} onClick={() => add(k)}>{ITEM_DEFAULTS[k].label}</button>)}

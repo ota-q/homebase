@@ -34,7 +34,8 @@ export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.Ca
     else if (pattern === 'long') { sx = whole(size, 2.4); sy = whole(size / 4, 2.4, true); }
     else if (pattern === 'hex') { sx = whole(size, 1.6); sy = whole(size * Math.sqrt(3), 1.6); }
     else sx = sy = whole(size, 0.8);
-  } else if (f.type === 'concrete' || f.type === 'carpet') sx = sy = 2;
+  } else if (f.type === 'deck') sx = sy = whole(size, 2.4, true);
+  else if (f.type === 'concrete' || f.type === 'carpet') sx = sy = 2;
   const turn = -(planAngle + ((f.angle ?? 0) * Math.PI) / 180);
   const key = `${f.type}|${pattern}|${f.color}|${size}|${turn.toFixed(4)}`;
   let map = cache.get(key);
@@ -79,6 +80,36 @@ export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.Ca
         }
         g.fillStyle = shade(f.color, 0.55);
         g.fillRect(0, y * w, px, 1.5);
+      }
+    } else if (f.type === 'deck') {
+      // dark gaps underneath; each square tile has four slats with a gap between, running across or along
+      // in a checkerboard, and a slightly wider joint between tiles
+      g.fillStyle = shade(f.color, 0.28);
+      g.fillRect(0, 0, px, px);
+      const t = size * kx, n = Math.round(px / t), slats = 4, gap = Math.max(2, t * 0.035), joint = gap * 1.4;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x0 = i * t + joint / 2, y0 = j * t + joint / 2, s = t - joint, across = (i + j) % 2 === 0;
+        const sw = (s - gap * (slats - 1)) / slats;
+        for (let k = 0; k < slats; k++) {
+          const o = k * (sw + gap);
+          const [x, y, w, h] = across ? [x0, y0 + o, s, sw] : [x0 + o, y0, sw, s];
+          g.fillStyle = shade(f.color, 0.95 + r() * 0.3);
+          g.fillRect(x, y, w, h);
+          // grain along the slat, and a faint lighter edge
+          g.globalAlpha = 0.2;
+          for (let q = 0; q < 6; q++) {
+            g.strokeStyle = shade(f.color, 0.65 + r() * 0.25);
+            g.lineWidth = 0.8 + r() * 1.2;
+            g.beginPath();
+            if (across) { const gy = y + r() * h; g.moveTo(x, gy); g.bezierCurveTo(x + w / 3, gy + (r() - 0.5) * 3, x + (2 * w) / 3, gy + (r() - 0.5) * 3, x + w, gy); }
+            else { const gx = x + r() * w; g.moveTo(gx, y); g.bezierCurveTo(gx + (r() - 0.5) * 3, y + h / 3, gx + (r() - 0.5) * 3, y + (2 * h) / 3, gx, y + h); }
+            g.stroke();
+          }
+          g.globalAlpha = 0.25;
+          g.fillStyle = shade(f.color, 1.25);
+          if (across) g.fillRect(x, y, w, 1.5); else g.fillRect(x, y, 1.5, h);
+          g.globalAlpha = 1;
+        }
       }
     } else if (f.type === 'tile' && (pattern === 'square' || pattern === 'long')) {
       // square tiles on a grid; long ones in a running bond (each row shifted half a tile)

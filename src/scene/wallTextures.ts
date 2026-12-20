@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import type { WallLook } from '../lib/floorplan';
+
+/** Default colour, size (m) and pattern of each facing. */
+export const WALL_LOOKS = {
+  concrete: { label: 'Concrete', color: '#a19f9a', size: 1.2, patterns: { smooth: 'Smooth', board: 'Board-formed' } },
+  tile: { label: 'Tile', color: '#f1efe9', size: 0.1, patterns: { square: 'Square', subway: 'Subway', hex: 'Hexagon', herringbone: 'Herringbone', fish: 'Fish scale' } },
+  wallpaper: { label: 'Wallpaper', color: '#ffffff', size: 0.53, patterns: {} as Record<string, string> },
+  wood: { label: 'Wood', color: '#b08a62', size: 0.12, patterns: { vertical: 'Vertical', horizontal: 'Horizontal', slats: 'Slats' } },
+} as const;
+export type FacedKind = keyof typeof WALL_LOOKS;
+
+export interface WallTex { map: THREE.Texture; roughness: number }
+
+const cache = new Map<string, WallTex>();
+/** A short key for a look (pictures are hashed, not spelled out). */
+export function lookKey(l: WallLook): string {
+  let h = 0;
+  const img = l.image ?? '';
+  for (let i = 0; i < img.length; i += 97) h = (h * 31 + img.charCodeAt(i)) | 0;
+  return [l.kind, l.pattern ?? '', l.size ?? '', l.color ?? '', l.grout ?? '', img.length, h].join(',');
+}
+
+/** Seeded random numbers, so a wall looks the same each time it's drawn. */
+function rng(seed: number) {
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+}
+/** A colour a little lighter or darker. */
+function shade(hex: string, k: number) {
+  const c = new THREE.Color(hex);
+  return '#' + c.offsetHSL(0, 0, k).getHexString();
+}
+
+/**
+ * The texture for a wall facing. Walls carry UVs in metres (u along the wall, v up it), so the texture's
+ * repeat is one over the size of the canvas's patch in metres.
+ */
+export function wallTexture(l: WallLook): WallTex {
+  const key = lookKey(l), hit = cache.get(key);
+  if (hit) return hit;
+  const kind = l.kind as FacedKind, def = WALL_LOOKS[kind] ?? WALL_LOOKS.concrete;
+  const color = l.color ?? def.color, size = Math.max(0.02, l.size ?? def.size);
+  const cv = document.createElement('canvas'), g = cv.getContext('2d')!;
+  const rnd = rng(1234);
+  let unit: [number, number] = [size, size], roughness = 0.9;
+  let tex: THREE.Texture;
+  if (kind === 'wallpaper') {
+    const img = new Image();
+    tex = new THREE.Texture(img);
+    img.onload = () => { tex.needsUpdate = true; };
+    if (l.image) img.src = l.image;
+    unit = [size, size * (l.aspect ?? 1)];
+    roughness = 0.85;
+  } else {
+    const P = 512;
+    cv.width = cv.height = P;
+    if (kind === 'concrete') {
+      // mottled grey, fine pores, and for board-formed concrete the grain of the planks it was poured against
+      unit = [size, size];
+      g.fillStyle = color; g.fillRect(0, 0, P, P);
+      for (let k = 0; k < 260; k++) {
+        const x = rnd() * P, y = rnd() * P, r = 20 + rnd() * 90;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        const a = 0.04 + rnd() * 0.06, dark = rnd() < 0.5;
+        gr.addColorStop(0, dark ? `rgba(40,40,40,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      }
+      for (let k = 0; k < 1400; k++) {
+        g.fillStyle = `rgba(30,30,30,${0.15 + rnd() * 0.3})`;
+        g.beginPath(); g.arc(rnd() * P, rnd() * P, 0.4 + rnd() * 1.4, 0, Math.PI * 2); g.fill();
+      }
+      if (l.pattern === 'board') {
+        const n = 8;
+        for (let k = 0; k < n; k++) {
+          const y = (k * P) / n;
+          g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y, P, 2);
+          for (let j = 0; j < 30; j++) {
+            const yy = y + rnd() * (P / n);
+            g.strokeStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${0.04 + rnd() * 0.05})`; g.lineWidth = 1 + rnd() * 2;
+            g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(P / 3, yy + rnd() * 6 - 3, (2 * P) / 3, yy + rnd() * 6 - 3, P, yy); g.stroke();
+          }
+        }
+      } else {
+        // the tie holes of the formwork
+        for (const [x, y] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+          g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(x * P, y * P, 6, 0, Math.PI * 2); g.fill();
+        }
+      }
+      roughness = 0.95;
+    } else if (kind === 'wood') {
+      const pattern = l.pattern ?? 'vertical', n = 4;
+      unit = [size * n, size * n];
+      const B = P / n;
+      g.fillStyle = shade(color, -0.25); g.fillRect(0, 0, P, P);
+      const gap = pattern === 'slats' ? B * 0.28 : 2;
+      for (let k = 0; k < n; k++) {
+        const base = shade(color, (rnd() - 0.5) * 0.08);
+        // boards drawn running up (vertical); turned below for horizontal
+        const x0 = k * B + gap / 2, bw = B - gap;
+        g.fillStyle = base; g.fillRect(x0, 0, bw, P);
+        for (let j = 0; j < 40; j++) {
+          const x = x0 + rnd() * bw;
+          g.strokeStyle = `rgba(60,35,15,${0.05 + rnd() * 0.1})`; g.lineWidth = 0.6 + rnd() * 1.5;
+          g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rnd() * 8 - 4, P / 3, x + rnd() * 8 - 4, (2 * P) / 3, x, P); g.stroke();
+        }
+        if (pattern === 'slats') { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 + bw - 2, 0, 2, P); }
+      }
+      if (pattern === 'horizontal') {
+        const c2 = document.createElement('canvas'); c2.width = c2.height = P;
+        const g2 = c2.getContext('2d')!;
+        g2.translate(P, 0); g2.rotate(Math.PI / 2); g2.drawImage(cv, 0, 0);
+        g.clearRect(0, 0, P, P); g.drawImage(c2, 0, 0);
+      }
+      roughness = 0.7;
+    } else {
+      // tile: a patch of whole tiles that repeats, grout between them, each tile a touch different
+      const pattern = l.pattern ?? 'square', grout = l.grout ?? '#bfbab0';
+      g.fillStyle = grout; g.fillRect(0, 0, P, P);
+      const tile = (path: () => void) => {
+        g.fillStyle = shade(color, (rnd() - 0.5) * 0.05); path(); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1.5; g.stroke();
+      };
+      const gw = 3;
+      if (pattern === 'square' || pattern === 'subway') {
+        const cols = 4, rows = pattern === 'subway' ? 8 : 4, tw = P / cols, th = P / rows;
+        unit = [size * cols, size * (pattern === 'subway' ? 0.5 : 1) * rows];
+        for (let r = 0; r < rows; r++) for (let c = -1; c < cols; c++) {
+          const x = c * tw + (pattern === 'subway' && r % 2 ? tw / 2 : 0), y = r * th;
+          tile(() => { g.beginPath(); g.rect(x + gw / 2, y + gw / 2, tw - gw, th - gw); });
+        }
+      } else if (pattern === 'hex') {
+        // pointy-side-up hexagons, `size` across the flats
+        const cols = 4, w = P / cols, R = w / Math.sqrt(3), rows = 4, h = (P / rows);
+        // keep the patch square in metres: rows of hexagons are 1.5 R apart, so the canvas is stretched to fit
+        unit = [size * cols, (size / Math.sqrt(3)) * 1.5 * rows];
+        const sy = h / (1.5 * R);
+        for (let r = -1; r <= rows; r++) for (let c = -1; c <= cols; c++) {
+          const cx = c * w + (r % 2 ? w / 2 : 0), cy = r * h;
+          tile(() => {
+            g.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = Math.PI / 6 + (k * Math.PI) / 3, rr = R - gw / 1.5;
+              g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * sy);
+            }
+            g.closePath();
+          });
+        }
+      } else if (pattern === 'herringbone') {
+        // planks 3:1 at right angles in a zigzag; the patch repeats every 4 planks' width
+        const n = 4, b = P / n / 1, Lp = b * 3;
+        unit = [size * n, size * n];
+        for (let i = -6; i < 10; i++) for (let j = -2; j < 8; j++) {
+          const ox = i * b + j * b, oy = -i * b + j * b * 2;
+          tile(() => { g.beginPath(); g.rect(ox + gw / 2, oy + gw / 2, Lp - gw, b - gw); });
+          tile(() => { g.beginPath(); g.rect(ox + gw / 2, oy + b + gw / 2, b - gw, Lp - gw); });
+        }
+      } else {
+        // fish scale: rows of arches, each row half a scale over
+        const cols = 4, w = P / cols, rows = 8, h = P / rows;
+        unit = [size * cols, (size / 2) * rows];
+        // the lower rows first: each scale's round foot lies over the row under it
+        for (let r = rows + 1; r >= -1; r--) for (let c = -1; c <= cols; c++) {
+          const cx = c * w + (Math.abs(r) % 2 ? w / 2 : 0) + w / 2, cy = r * h;
+          tile(() => {
+            g.beginPath();
+            g.moveTo(cx - w / 2 + gw / 2, cy);
+            g.arc(cx, cy, w / 2 - gw / 2, Math.PI, 0, true);
+            g.lineTo(cx + w / 2 - gw / 2, cy - h * 1.2);
+            g.lineTo(cx - w / 2 + gw / 2, cy - h * 1.2);
+            g.closePath();
+          });
+        }
+      }
+      roughness = 0.3;
+    }
+    tex = new THREE.CanvasTexture(cv);
+  }
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.repeat.set(1 / unit[0], 1 / unit[1]);
+  const out = { map: tex, roughness };
+  cache.set(key, out);
+  return out;
+}

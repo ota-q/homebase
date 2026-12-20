@@ -5,6 +5,20 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Wall surfaces**: face walls with **concrete** (smooth or board-formed), **tile** (square, subway, hexagon, herringbone or fish scale, with tile width, colour and grout), **wallpaper** (upload a picture; it repeats across the wall at the width you set) or **wood** (vertical, horizontal or slats). One wall or the whole room, in the Walls tab.
+- **Deck tile floors**: squares of four slats laid in a basketweave, each turned a quarter from its neighbours (Floors tab, Deck tiles).
+- **Lamps as a picture grid** in the Lighting tab, like the furniture: pick one, then tap where it goes.
+- **Lamps work like furniture**: tap a lamp in the view to pick it (it glows in a box), slide it with the arrow keys, Delete removes it, and a card beside it has Move, Edit (every setting) and Delete.
+- **Lamp size**: make any lamp bigger or smaller (40–250%); it grows from where it's fixed.
+- **Track lighting**: a ceiling rail of spots; set its length and how many spots.
+- **Humidifier** with a mist that rises and fades; switch the mist on or off.
+- **Wall rail** with a choice of what hangs on it: clothes on hangers, towels, plants in hanging pots, or nothing. Also a **towel rail**.
+- **Open bin**: a plain round bin with no lid, in any colour or finish.
+- **Handles**: cabinets, wardrobes, drawers, the kitchen units and anything else with doors can have knobs, pulls or no handles.
+- **Taps**: a straight or a curved (gooseneck) tap on sinks, vanities and the bath, set lower than before.
+- **Plants**: peperomia, fern, umbrella plant and hoya australis (trained round a hoop).
+- **Frosted glass railings**, and a choice of how many panes a glass or frosted railing has (on walls and on stairs).
+- **Everything on the card**: a piece's card in 3D opens (Edit) to its size, height off the floor, colour, finish and everything its kind offers (plant, pot, screen, seats, tap, handles, what hangs on a rail).
 - **Furniture picker as a grid of pictures**: every piece shows a small 3D picture of itself, so you can see it before you place it.
 - **Turn and pan in every tab**: drag the house to turn and tilt the view, drag off it to pan, in Furniture, Floors and Lighting too. A tap still does the tab's job.
 - **Pick through see-through walls**: with see-through walls on, taps reach the furniture, stairs, doors and windows behind them (in Walls and Floors, taps still land on the walls).
@@ -16,6 +30,11 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **Curvier bathroom and laundry**: a rounded tub with a deck and a curved basin inside; a rounded toilet with a shaped bowl, seat and lid; basins sunk into the counter or set on it as bowls; washer and dryer with a rounded body, chrome door ring and domed glass.
+- **TV on two feet** near its ends, splayed like a real TV's legs, instead of a centre stand.
+- **Paper lanterns** show their paper's fibres, the wire ribs and the seams between sheets.
+- **Screens glare far less** (about 5% of the reflection and spill they had).
+- **Corner stairs** no longer get a short rail on the outer side of the second flight.
 - **More detailed plants**: pots with a foot and a rolled lip; a leafy mound for the bush; leaves on stalks and a side branch on the fiddle-leaf fig; split leaves on long stalks for the monstera; a clump of blades for the snake plant; ribs on the cactus; forked branches under the olive's canopy; a ringed trunk and fronds with leaflets on the palm; hanging vines of small leaves on the pothos; and a layered rosette for the succulent.
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 

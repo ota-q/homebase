@@ -25,7 +25,7 @@ export function FloorsPanel() {
     if (!plan) return;
     change({ ...plan, levels: plan.levels.map((l, i) => (all || i === level ? { ...l, rooms: l.rooms.map((r) => (r.kind === 'balcony' && all ? r : { ...r, floor })) } : l)) });
   };
-  const angle = floor.angle ?? 0, lined = floor.type === 'wood' || floor.type === 'vinyl' || tile;
+  const angle = floor.angle ?? 0, lined = floor.type === 'wood' || floor.type === 'vinyl' || floor.type === 'deck' || tile;
   return (
     <>
       <section>
@@ -64,7 +64,7 @@ export function FloorsPanel() {
         </div>
         {sizes && (
           <>
-            <div className="seglabel">{tile ? (pattern === 'long' ? 'Tile length (4 : 1)' : pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : 'Plank width'}</div>
+            <div className="seglabel">{tile ? (pattern === 'long' ? 'Tile length (4 : 1)' : pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : floor.type === 'deck' ? 'Tile size' : 'Plank width'}</div>
             <div className="seg seg3" role="group" aria-label="Size">
               {sizes.map((v) => (
                 <button key={v} className={(floor.size ?? sizes[1]) === v ? 'active' : ''} onClick={() => pick({ size: v })}>{Math.round(v * 100)} cm</button>
