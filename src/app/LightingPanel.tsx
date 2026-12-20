@@ -2,7 +2,7 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
+import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode } from '../lib/lamps';
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -29,7 +29,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
   const setFixture = (f: LampFixture) => {
     const floorY = plan ? plan.levels[levelAt(plan, lamp.position[1] - 0.4)]?.y ?? 0 : 0;
     const base: [number, number, number] = f === 'table' ? [lamp.position[0], floorY + 0.75, lamp.position[2]] : [lamp.position[0], floorY, lamp.position[2]];
-    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), name: lamp.name.startsWith('Lamp ') || Object.values(FIXTURES).some((x) => lamp.name.startsWith(x.label)) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
+    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), name: lamp.name.startsWith('Lamp ') || Object.values(FIXTURES).some((x) => lamp.name.startsWith(x.label)) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
   };
   return (
     <>
@@ -49,6 +49,26 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
                 const patch = facePuck(plan, lamp, k);
                 if (patch) up(patch);
               }}>{label}</button>
+            ))}
+          </div>
+        </>
+      )}
+      {fixture === 'luna' && (
+        <>
+          <div className="seglabel">Hangs</div>
+          <div className="seg seg2" role="group" aria-label="Luna hangs">
+            <button className={!lamp.across ? 'active' : ''} aria-pressed={!lamp.across} onClick={() => up({ across: undefined })}>Upright</button>
+            <button className={lamp.across ? 'active' : ''} aria-pressed={!!lamp.across} onClick={() => up({ across: true })}>Across</button>
+          </div>
+          <div className="seglabel">Shows</div>
+          <div className="seg seg4" role="group" aria-label="Luna mode">
+            {LUNA_MODES.map(([m, label]) => (
+              <button key={m} className={lunaMode(lamp) === m ? 'active' : ''} aria-pressed={lunaMode(lamp) === m} onClick={() => up({
+                lunaMode: m,
+                // each starts from its own colours, unless they've been changed from the other's start
+                ...(m === 'gradient' && (!lamp.gradient || lamp.gradient.join() === LUNA_CLOUD.join()) ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}),
+                ...(m === 'cloud' && (!lamp.gradient || lamp.gradient.join() === SUNSET_PRESETS[1].colors.join()) ? { gradient: [...LUNA_CLOUD] } : {}),
+              })}>{label}</button>
             ))}
           </div>
         </>
@@ -83,7 +103,11 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
         </div>
       )}
-      {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : (
+      {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : fixture === 'luna' && lunaMode(lamp) !== 'colour' ? (
+        lunaMode(lamp) === 'fire'
+          ? <p className="note">Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</p>
+          : <SunsetControls lamp={lamp} up={up} luna />
+      ) : (
         <>
       {fixture === 'puck' ? (
         // a puck can also throw a sunset lamp's gradient
@@ -120,13 +144,16 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
 }
 
 /** A sunset lamp: its three colours (centre, middle, edge), presets, and how far its head tips on a stand. */
-function SunsetControls({ lamp, up, gradientOnly = false }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void; gradientOnly?: boolean }) {
-  const cols = sunsetColors(lamp), names = ['Centre', 'Middle', 'Edge'];
+function SunsetControls({ lamp, up, gradientOnly = false, luna = false }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void; gradientOnly?: boolean; luna?: boolean }) {
+  const cols = sunsetColors(lamp), names = luna ? ['Top', 'Middle', 'Bottom'] : ['Centre', 'Middle', 'Edge'];
+  const cloud = luna && lunaMode(lamp) === 'cloud';
+  const presets = luna ? [{ name: 'Sky', colors: LUNA_CLOUD }, ...SUNSET_PRESETS] : SUNSET_PRESETS;
+  if (luna) gradientOnly = true;
   const set = (k: number, c: string) => up({ gradient: cols.map((x, i) => (i === k ? c : x)) as [string, string, string] });
   return (
     <>
-      <div className="seglabel" style={{ marginTop: 10 }}>Gradient</div>
-      <div className="sunset-bar" style={{ background: `linear-gradient(90deg, ${cols[2]}, ${cols[1]}, ${cols[0]}, ${cols[1]}, ${cols[2]})` }} aria-hidden />
+      <div className="seglabel" style={{ marginTop: 10 }}>{cloud ? 'Cloud colours' : 'Gradient'}</div>
+      <div className="sunset-bar" style={{ background: luna ? `linear-gradient(90deg, ${cols[0]}, ${cols[1]}, ${cols[2]})` : `linear-gradient(90deg, ${cols[2]}, ${cols[1]}, ${cols[0]}, ${cols[1]}, ${cols[2]})` }} aria-hidden />
       <div className="row sunset-picks">
         {cols.map((c, k) => (
           <label key={k} className="sunset-pick">
@@ -136,7 +163,7 @@ function SunsetControls({ lamp, up, gradientOnly = false }: { lamp: Lamp; up: (p
         ))}
       </div>
       <div className="btnrow" role="group" aria-label="Gradient presets">
-        {SUNSET_PRESETS.map((p) => {
+        {presets.map((p) => {
           const on = p.colors.join() === cols.join();
           return (
             <button key={p.name} className={'pill mini' + (on ? ' active' : '')} aria-pressed={on} onClick={() => up({ gradient: [...p.colors] })}>
@@ -146,7 +173,8 @@ function SunsetControls({ lamp, up, gradientOnly = false }: { lamp: Lamp; up: (p
           );
         })}
       </div>
-      {gradientOnly ? <p className="note">It throws a soft circle of these colours onto what it shines at.</p> : !lamp.sideways && (
+      {luna ? <p className="note">{cloud ? 'Soft clouds of these colours drift slowly over its face, and its light takes them on.' : 'Its face shades from the top colour down to the bottom one, and lights the room with them.'}</p>
+        : gradientOnly ? <p className="note">It throws a soft circle of these colours onto what it shines at.</p> : !lamp.sideways && (
         <div className="row">
           <label htmlFor={'stilt' + lamp.id}>Tilt</label>
           <input id={'stilt' + lamp.id} type="range" min={0} max={90} step={1} value={lamp.tilt ?? SUNSET_TILT} onChange={(e) => up({ tilt: +e.target.value })} />
@@ -166,7 +194,7 @@ export function LightingPanel() {
   const addKind = (f: LampFixture) => {
     v.addLamp([0.6, 1.6, 0]);
     const s = useView.getState(), id = s.selectedLamp!;
-    s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}` });
+    s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}`, ...(f === 'luna' ? { lunaMode: 'gradient' as const, gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}) });
     useTool.getState().set({ lampPlacing: true });
   };
 

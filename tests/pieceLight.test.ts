@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Floorplan } from '../src/lib/floorplan';
 import { CATALOG, extent, furnitureParts, placeFurniture, powered } from '../src/lib/furniture';
 import { ikeaShape, ikeaType, type IkeaItem } from '../src/lib/ikea';
-import { ceilingLift } from '../src/lib/lamps';
+import { ceilingLift, FIXTURES, LUNA_CLOUD, LUNA_FIRE, LUNA_SIZE, lunaColors, lunaMode, placeLamp } from '../src/lib/lamps';
 import { ikeaLight, lightRig, pieceLight, spotHeads } from '../src/lib/pieceLight';
 
 const plan: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
@@ -91,5 +91,32 @@ describe('machines', () => {
   it('lights the printer and espresso machine screens', () => {
     expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'printer')!, 0, [0, 0]))).toBe(true);
     expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'espresso')!, 0, [0, 0]))).toBe(true);
+  });
+});
+
+describe('LIFX Luna', () => {
+  const room: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
+  it('is fixed flat to the wall tapped, on the room side, facing into the room', () => {
+    expect(FIXTURES.luna.label).toBe('LIFX Luna');
+    // tapped on the outside face of the wall along z = 0 (from outside the house)
+    const p = placeLamp('luna', room, [2, 1.5, -0.1], [0, 0, -1]);
+    expect(p.sideways).toBe(true);
+    expect(p.position[1]).toBe(1.5);
+    expect(p.position[2]).toBeCloseTo(LUNA_SIZE[2] / 2 + 0.004);
+    expect(Math.cos(p.yaw!)).toBeCloseTo(1);
+  });
+  it('goes on the nearest wall, 1.3 m up, when a floor is tapped', () => {
+    const p = placeLamp('luna', room, [3.7, 0, 1.5], [0, 1, 0]);
+    expect(p.position[0]).toBeCloseTo(4 - LUNA_SIZE[2] / 2 - 0.004);
+    expect(p.position[1]).toBe(1.3);
+  });
+  it('shows a gradient to start, one colour, clouds or fire', () => {
+    expect(lunaMode({})).toBe('gradient');
+    const g: [string, string, string] = ['#111111', '#222222', '#333333'];
+    expect(lunaColors({ gradient: g })).toEqual(g);
+    expect(lunaColors({ lunaMode: 'cloud' })).toEqual(LUNA_CLOUD);
+    expect(lunaColors({ lunaMode: 'fire', gradient: g })).toEqual(LUNA_FIRE);
+    expect(lunaColors({ lunaMode: 'colour', color: '#ff0000' })).toEqual(['#ff0000', '#ff0000', '#ff0000']);
+    expect(lunaColors({ lunaMode: 'colour' }, '#fff1dc')).toEqual(['#fff1dc', '#fff1dc', '#fff1dc']);
   });
 });

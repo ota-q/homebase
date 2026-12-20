@@ -3,7 +3,8 @@ import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
-import { puckFacing, type PuckFacing } from '../lib/lamps';
+import { LUNA_SIZE, puckFacing, type PuckFacing } from '../lib/lamps';
+import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
@@ -113,6 +114,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'puck': return l.sideways ? [[0, 0, 0], [0.1, 0.1, 0.03]] : [[0, 0, 0], [0.1, 0.03, 0.1]];
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
     case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
+    case 'luna': { const [w, h] = l.across ? [LUNA_SIZE[1], LUNA_SIZE[0]] : [LUNA_SIZE[0], LUNA_SIZE[1]]; return [[0, 0, 0], [w + 0.02, h + 0.02, LUNA_SIZE[2] + 0.02]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
     case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
     default: return [[0, 0, 0], [0.2, 0.2, 0.2]];
@@ -243,6 +245,8 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       );
     case 'sunset':
       return <SunsetLamp key={key} l={l} selected={selected} />;
+    case 'luna':
+      return <LunaLamp key={key} l={l} white={lampColor({ ...l, color: undefined }).getStyle()} selected={selected} />;
     case 'sconce':
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>

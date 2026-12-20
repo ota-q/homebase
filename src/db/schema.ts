@@ -58,9 +58,15 @@ export interface Lamp {
   tilt?: number;
   /** Sunset lamps: fixed to a wall, shining straight out of it, instead of standing on a floor or table. */
   sideways?: boolean;
+  /** LIFX Luna: what its face shows: one colour, a gradient of `gradient`, drifting clouds of them, or fire. */
+  lunaMode?: LunaMode;
+  /** LIFX Luna: hung across (long side level) instead of upright. */
+  across?: boolean;
 }
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset';
+export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
+
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna';
 
 export interface LightingLook {
   id: Id;

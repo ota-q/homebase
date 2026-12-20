@@ -1,4 +1,4 @@
-import type { Lamp, LampFixture } from '../db/schema';
+import type { Lamp, LampFixture, LunaMode } from '../db/schema';
 import type { Floorplan, Pt } from './floorplan';
 import { roomCeiling, WALL } from './houseModel';
 import { inRoom, levelAt, nearestWall } from './planEdit';
@@ -15,6 +15,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
   sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
+  luna: { label: 'LIFX Luna', hint: 'Tap a wall to fix it there, upright or across (tapped elsewhere, it goes on the nearest wall)' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -62,6 +63,24 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       }
       // on its stand, the head 32 cm up, tipped towards the nearest wall so the circle lands on it
       return { position: [x, y + SUNSET_STAND, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: SUNSET_TILT };
+    }
+    // stands on what you tap, its lit face turned away from the nearest wall, into the room
+    case 'luna': {
+      // fixed flat to a wall: the one tapped, at the height tapped, or the nearest at 1.3 m off the floor; always on
+      // the room's side of the wall, even when it was tapped from outside
+      const floorY = plan?.levels[level]?.y ?? 0, k = LUNA_SIZE[2] / 2 + 0.004;
+      const half = LUNA_SIZE[1] / 2, wy = onWall ? Math.min(Math.max(y, floorY + half + 0.1), ceil - half - 0.05) : floorY + 1.3;
+      const w = plan && nearestWall(plan, level, p, onWall ? 0.4 : 3);
+      let at: Pt = [x + n[0] * k, z + n[2] * k], yaw = facing;
+      if (plan && w) {
+        const r = plan.levels[level].rooms[w.ref.room], loop = w.ref.loop < 0 ? r.outline : r.holes[w.ref.loop];
+        const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q: Pt = [a[0] + u[0] * w.d, a[1] + u[1] * w.d];
+        let m: Pt = [-u[1], u[0]];
+        if (!inRoom(r, [q[0] + m[0] * 0.05, q[1] + m[1] * 0.05])) m = [-m[0], -m[1]];
+        at = [q[0] + m[0] * k, q[1] + m[1] * k]; yaw = Math.atan2(m[0], m[1]);
+      } else if (!onWall) yaw = 0;
+      return { position: [at[0], wy, at[1]], mount: undefined, yaw, sideways: true };
     }
     case 'puck':
       // on a wall it lies flat against it, shining straight out
@@ -185,10 +204,10 @@ export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing):
 
 // ---- moving lamps
 
-/** Fixed to a wall: sconces, sunset lamps fixed sideways, and light strips run along a wall's face. */
+/** Fixed to a wall: sconces, LIFX Lunas, sunset lamps and pucks fixed sideways, and light strips run along a wall's face. */
 export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways' | 'position' | 'mount'>): boolean {
   const f = l.fixture ?? 'bulb';
-  if (f === 'sconce' || ((f === 'sunset' || f === 'puck') && l.sideways)) return true;
+  if (f === 'sconce' || f === 'luna' || ((f === 'sunset' || f === 'puck') && l.sideways)) return true;
   if (f !== 'strip') return false;
   const [x, y, z] = l.position;
   return !!nearestWall(plan, levelAt(plan, Math.min(y, l.mount ?? y) + 0.01), [x, z], 0.06);
@@ -272,4 +291,21 @@ export function liftLamp(plan: Floorplan | undefined, l: Lamp, h: number): Pick<
 export function ceilingLift(plan: Floorplan, level: number, at: [number, number], h: number): number {
   const floor = plan.levels[level]?.y ?? 0, ceil = ceilingOver(plan, level, at) - floor;
   return Math.max(0, Math.round((ceil - Math.min(h, 1)) * 100) / 100);
+}
+
+// ---- LIFX Luna
+
+/** About the size of a LIFX Luna hung upright: a pill-shaped panel, width, height, depth, m (across: width and height swap). */
+export const LUNA_SIZE: [number, number, number] = [0.2, 0.34, 0.045];
+export const LUNA_MODES: [LunaMode, string][] = [['colour', 'Colour'], ['gradient', 'Gradient'], ['cloud', 'Cloud'], ['fire', 'Fire']];
+/** Clouds' colours to start from: soft blues and pinks drifting over each other. */
+export const LUNA_CLOUD: [string, string, string] = ['#bfe6ff', '#6f86ff', '#ff8fd0'];
+export const LUNA_FIRE: [string, string, string] = ['#ffd25a', '#ff7a1a', '#c81e05'];
+export const lunaMode = (l: Pick<Lamp, 'lunaMode'>): LunaMode => l.lunaMode ?? 'gradient';
+/** The three colours its face and light are made of, top to bottom (one colour: the light's own, three times). */
+export function lunaColors(l: Pick<Lamp, 'lunaMode' | 'gradient' | 'color'>, white = '#fff1dc'): [string, string, string] {
+  const m = lunaMode(l);
+  if (m === 'fire') return LUNA_FIRE;
+  if (m === 'colour') { const c = l.color ?? white; return [c, c, c]; }
+  return l.gradient ?? (m === 'cloud' ? LUNA_CLOUD : sunsetColors(l));
 }
