@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { ikeaType, rowToItem, type IkeaCategory, type IkeaItem, type IkeaManifest } from '../lib/ikea';
 import type { FurnitureType } from '../lib/furniture';
 import { fetchIkea, loadIkeaModel } from '../scene/ikeaModel';
+import { onBack } from '../scene/PieceLightRig';
+import { ikeaLight } from '../lib/pieceLight';
 import { usePresets } from './usePresets';
 import { useTool } from './useTool';
 
@@ -46,7 +48,9 @@ export const useIkea = create<IkeaState>((set, get) => ({
     set({ fetching: it.id, error: undefined });
     try {
       const m = await loadIkeaModel(it.id);
-      set((s) => ({ picked: { ...s.picked, [id]: ikeaType(it, m.size) } }));
+      // a wall lamp whose model lies on its back is stood up: its depth is how tall it is
+      const stood = ikeaLight(it) === 'wall' && onBack(m), size: [number, number, number] = stood ? [m.size[0], m.size[2], m.size[1]] : m.size;
+      set((s) => ({ picked: { ...s.picked, [id]: ikeaType(it, size) } }));
       useTool.getState().set({ armed: id, selected: undefined, stair: undefined });
     } catch (e) {
       set({ error: `Couldn't load the ${it.name} model (${e instanceof Error ? e.message : e}).` });

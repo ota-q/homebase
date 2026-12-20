@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { kelvinToRGB } from '../lib/kelvin';
-import { lightRig, pieceLight, snapRig, spotHeads, type Emitter, type Surface } from '../lib/pieceLight';
+import { ikeaPose, lampHeads, lightRig, pieceLight, posed, snapRig, type Pose, type Emitter, type Surface } from '../lib/pieceLight';
 import { useIkeaModel, type IkeaModel } from './ikeaModel';
 import type { Furniture } from '../lib/furniture';
 
@@ -66,11 +66,28 @@ export function modelSurface(m: IkeaModel): Surface {
   return s;
 }
 
-/** The surface stretched to the piece's size, as the model is drawn. */
-function fitted(m: IkeaModel, size: [number, number, number]): Surface {
-  const s = modelSurface(m), k = size.map((v, i) => v / Math.max(1e-3, m.size[i])), c = new Float32Array(s.c.length);
-  for (let i = 0; i < c.length; i++) c[i] = s.c[i] * k[i % 3];
+/** The surface stretched to the piece's size, as the model is drawn, turned to stand as it should. */
+function fitted(m: IkeaModel, size: [number, number, number], pose: Pose): Surface {
+  const s = modelSurface(m), c = new Float32Array(s.c.length);
+  for (let i = 0; i < c.length; i += 3) c.set(posed([s.c[i], s.c[i + 1], s.c[i + 2]], m.size, size, pose), i);
   return { c, a: s.a };
+}
+
+const backs = new WeakMap<IkeaModel, boolean>();
+/**
+ * Whether a model lies on its back: flatter than it is deep, with a good share of it on its underside (the plate that
+ * goes on the wall), not a sconce that reaches out from a plate at its back.
+ */
+export function onBack(m: IkeaModel): boolean {
+  let v = backs.get(m);
+  if (v === undefined) {
+    const s = modelSurface(m);
+    let low = 0, all = 0;
+    for (let i = 0; i < s.a.length; i++) { all += s.a[i]; if (s.c[i * 3 + 1] < m.size[1] * 0.12) low += s.a[i]; }
+    v = m.size[1] < m.size[2] * 0.6 && low > all * 0.05;
+    backs.set(m, v);
+  }
+  return v;
 }
 
 /**
@@ -83,8 +100,8 @@ export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolea
   // an IKEA lamp's lights go where its model has its shade or head, once the model is in
   const rig = useMemo(() => {
     if (!kind || !f.screenOn) return [];
-    const r = lightRig(kind, f.size, kind === 'spots' || kind === 'track' ? spotHeads(f) : 1);
-    return m ? snapRig(kind, r, f.size, fitted(m, f.size)) : r;
+    const r = lightRig(kind, f.size, lampHeads(kind, f));
+    return m ? snapRig(kind, r, f.size, fitted(m, f.size, ikeaPose(f, onBack(m)))) : r;
   }, [kind, f.size, f.name, f.screenOn, m]);
   if (!kind || !f.screenOn) return null;
   return (

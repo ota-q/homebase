@@ -3,7 +3,7 @@ import type { Floorplan } from '../src/lib/floorplan';
 import { CATALOG, extent, furnitureParts, placeFurniture, powered } from '../src/lib/furniture';
 import { ikeaShape, ikeaType, type IkeaItem } from '../src/lib/ikea';
 import { ceilingLift, FIXTURES, LUNA_CLOUD, LUNA_FIRE, LUNA_SIZE, lunaColors, lunaMode, placeLamp } from '../src/lib/lamps';
-import { ikeaLight, lightRig, pieceLight, snapRig, spotHeads, type Surface } from '../src/lib/pieceLight';
+import { ikeaLight, ikeaPose, lampHeads, lightRig, pieceLight, posed, snapRig, spotHeads, upsideDown, type Surface } from '../src/lib/pieceLight';
 
 const plan: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
 const L = ['li001'];
@@ -145,6 +145,44 @@ describe('lights sit in their lamp', () => {
     const s = surface([[0, 0.17, 0, 0.6], ...heads.map((x) => [x + 0.05, 0.05, 0.02, 0.04] as [number, number, number, number])]);
     const rig = snapRig('track', lightRig('track', [1.3, 0.2, 0.15], 4), [1.3, 0.2, 0.15], s);
     rig.forEach((e, k) => { expect(e.at[0]).toBeCloseTo(heads[k] + 0.05, 1); expect(e.at[1]).toBeLessThan(0.1); });
+  });
+  it('puts a light in a pendant’s shade in its middle, not against one side', () => {
+    // a wide shade: a ring of wall, its top closed over
+    const ring: [number, number, number, number][] = [];
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; ring.push([Math.cos(a) * 0.18, 0.1, Math.sin(a) * 0.18, 0.04]); }
+    const s = surface([...ring, [0, 0.2, 0, 0.1], [0, 1, 0, 0.01]]);
+    const [e] = snapRig('pendant', lightRig('pendant', [0.4, 1.1, 0.4]), [0.4, 1.1, 0.4], s);
+    expect(Math.hypot(e.at[0], e.at[2])).toBeLessThan(0.05);
+  });
+  it('gives each lamp of a three-lamp pendant its own light', () => {
+    const at: [number, number, number][] = [[-0.3, 0.2, 0], [0.05, 0.45, 0.05], [0.3, 0.3, -0.05]];
+    const s = surface([...at.map(([x, y, z]) => [x, y, z, 0.06] as [number, number, number, number]), [0, 0.9, 0, 0.1]]);
+    const name = 'TEST Pendant lamp with 3 lamps', size: [number, number, number] = [0.9, 1, 0.4];
+    expect(lampHeads('chandelier', { name, size })).toBe(3);
+    const rig = snapRig('chandelier', lightRig('chandelier', size, 3), size, s);
+    for (const p of at) expect(rig.some((e) => Math.hypot(e.at[0] - p[0], e.at[1] - p[1], e.at[2] - p[2]) < 0.05)).toBe(true);
+  });
+  it('turns IKEA’s ceiling lamps the right way up, and nothing else', () => {
+    const lamp = (name: string) => ({ shape: 'lamp', size: [0.3, 1, 0.3] as [number, number, number], ikea: '1', name });
+    expect(upsideDown(lamp('MELODI Pendant lamp, white'))).toBe(true);
+    expect(upsideDown(lamp('STORSLINGA LED chandelier, 8-armed'))).toBe(true);
+    expect(upsideDown(lamp('KABOMBA Ceiling lamp'))).toBe(true);
+    expect(upsideDown(lamp('NYMÅNE Floor/reading lamp, white'))).toBe(false);
+    expect(upsideDown({ ...lamp('MELODI Pendant lamp'), ikea: undefined })).toBe(false);
+  });
+  it('stands up a wall lamp stored lying on its back, its back to the wall', () => {
+    const lamp = { shape: 'lamp', ikea: '1', name: 'RORKULT Wall lamp', size: [0.35, 0.35, 0.15] as [number, number, number] };
+    expect(ikeaPose(lamp, true)).toBe('stood');
+    expect(ikeaPose(lamp, false)).toBeUndefined();
+    // placed lying down before this: left as it was
+    expect(ikeaPose({ ...lamp, size: [0.35, 0.15, 0.35] }, true)).toBeUndefined();
+    // the model's plate (its bottom) goes to the back, its face (its top) to the front, and it fills the piece's height
+    const model: [number, number, number] = [0.35, 0.15, 0.35], size: [number, number, number] = [0.35, 0.35, 0.15];
+    expect(posed([0, 0, 0], model, size, 'stood')).toEqual([0, 0.175, -0.075]);
+    expect(posed([0, 0.15, 0], model, size, 'stood')[2]).toBeCloseTo(0.075);
+    expect(posed([0, 0, 0.175], model, size, 'stood')[1]).toBeCloseTo(0);
+    // a ceiling lamp's plate goes to the top
+    expect(posed([0, 0, 0], [0.4, 1, 0.4], [0.4, 1, 0.4], 'over')[1]).toBe(1);
   });
   it('leaves strips and lamps with nothing to go on as they are', () => {
     const rig = lightRig('strip', [1, 0.1, 0.3]);

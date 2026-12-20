@@ -66,6 +66,43 @@ export function pieceLight(f: { shape: string; size: [number, number, number]; l
   return undefined;
 }
 
+/**
+ * IKEA's models of lamps fixed to the ceiling (pendants, chandeliers, ceiling lamps and spots, fans) are stored with
+ * the plate that goes on the ceiling at the bottom, built upwards from it: drawn as they are, they'd hang upside down.
+ * Goes by what the product is, not a kind picked for its light.
+ */
+export function upsideDown(f: { shape: string; size: [number, number, number]; ikea?: string; name?: string }): boolean {
+  const k = f.ikea && f.shape === 'lamp' ? pieceLight({ ...f, light: undefined }) : undefined;
+  return !!k && PIECE_LIGHTS[k].hang === 'ceiling';
+}
+
+/**
+ * How an IKEA lamp's model is turned to stand as it should: 'over' for a ceiling lamp (see upsideDown), 'stood' for
+ * a wall lamp stored lying on its back, the side that goes on the wall underneath (`onBack`, read from its model), as
+ * long as it was placed upright (its size taller than deep): one placed lying down before stays as it was.
+ */
+export type Pose = 'over' | 'stood' | undefined;
+export function ikeaPose(f: { shape: string; size: [number, number, number]; ikea?: string; name?: string }, onBack: boolean): Pose {
+  if (upsideDown(f)) return 'over';
+  const k = f.ikea && f.shape === 'lamp' ? pieceLight({ ...f, light: undefined }) : undefined;
+  return k === 'wall' && onBack && f.size[1] >= f.size[2] * 0.6 ? 'stood' : undefined;
+}
+
+/** A model's point (in its own frame, floor y = 0) where it's drawn in a piece of this size, turned to its pose. */
+export function posed(p: [number, number, number], model: [number, number, number], size: [number, number, number], pose: Pose): [number, number, number] {
+  const [W, H, D] = size, [mw, mh, md] = model.map((v) => Math.max(1e-3, v));
+  if (pose === 'over') return [(p[0] * W) / mw, H - (p[1] * H) / mh, (-p[2] * D) / md];
+  // stood up: what was up comes forward (its back, at the bottom, against the wall), what was at the front goes down
+  if (pose === 'stood') return [(p[0] * W) / mw, H / 2 - (p[2] * H) / md, (p[1] * D) / mh - D / 2];
+  return [(p[0] * W) / mw, (p[1] * H) / mh, (p[2] * D) / md];
+}
+
+/** How many lights a lamp has: a spot fitting's spots, a chandelier's lamps (from its name), else one. */
+export function lampHeads(kind: PieceLight, f: { name?: string; size: [number, number, number] }): number {
+  if (kind === 'spots' || kind === 'track') return spotHeads(f);
+  return kind === 'chandelier' ? headsIn(f.name ?? '') || 1 : 1;
+}
+
 /** How many heads a spot fitting has: from its name, else one for every 30 cm of it (one to five). */
 export function spotHeads(f: { name?: string; size: [number, number, number] }): number {
   const n = headsIn(f.name ?? '');
@@ -81,6 +118,8 @@ export interface Emitter {
   angle?: number;
   /** Its share of the lamp's brightness. */
   share: number;
+  /** A chandelier with two or three lamps: which lamp it's in (unset: the whole fitting's). */
+  head?: number;
 }
 
 const DOWN: [number, number, number] = [0, -1, 0], UP: [number, number, number] = [0, 1, 0];
@@ -91,7 +130,12 @@ export function lightRig(kind: PieceLight, size: [number, number, number], heads
   switch (kind) {
     // just under the shade, at the bottom of the fitting (a pendant's model runs up its cord)
     case 'pendant': { const y = Math.min(0.12, h * 0.3); return [{ at: [0, y, 0], dir: DOWN, angle: 0.95, share: 0.9 }, { at: [0, y + 0.04, 0], share: 0.35 }]; }
-    case 'chandelier': return [{ at: [0, h * 0.4, 0], share: 1 }, { at: [0, h * 0.3, 0], dir: DOWN, angle: 1.1, share: 0.5 }];
+    case 'chandelier': {
+      // with two or three lamps, a light in each; with more (or arms), one in the middle
+      const all: Emitter = { at: [0, h * 0.3, 0], dir: DOWN, angle: 1.1, share: 0.5 };
+      if (heads < 2 || heads > 3) return [{ at: [0, h * 0.4, 0], share: 1 }, all];
+      return [...Array.from({ length: heads }, (_, k): Emitter => ({ at: [0, h * 0.4, 0], share: 1 / Math.sqrt(heads), head: k })), all];
+    }
     case 'ceiling': return [{ at: [0, 0.02, 0], dir: DOWN, angle: 1.2, share: 1 }, { at: [0, 0.05, 0], share: 0.25 }];
     case 'track': case 'spots': {
       // heads along its length (at the bottom of a ceiling fitting, the top of a floor lamp), each throwing a narrow beam down
@@ -139,27 +183,83 @@ export function snapRig(kind: PieceLight, rig: Emitter[], size: [number, number,
   if (kind === 'strip' || kind === 'builtin' || !rig.length || !s.a.length) return rig;
   const [w, h, d] = size, [y0, y1] = band(kind, h), cs = Math.max(0.03, Math.max(w, d) / 8);
   const n = s.a.length, many = rig.length > 1 && (kind === 'track' || kind === 'spots');
-  const target = (): [number, number, number] | undefined => {
-    // add up the surface in each column of the model (within the band), and find the fullest
-    const cells = new Map<string, number>();
-    let best = '', most = 0;
+  const inBand = (i: number) => s.c[i * 3 + 1] >= y0 && s.c[i * 3 + 1] <= y1;
+  const col = (i: number) => `${Math.floor(s.c[i * 3] / cs)},${Math.floor(s.c[i * 3 + 2] / cs)}`;
+  // how much of the model there is in each column of it, within the band
+  const cells = new Map<string, number>();
+  for (let i = 0; i < n; i++) if (inBand(i)) cells.set(col(i), (cells.get(col(i)) ?? 0) + s.a[i]);
+  /** The middle of some columns: across, the middle of their extent; up, the middle of the surface round the height where most of it is. */
+  const middle = (cols: Set<string>): [number, number, number] | undefined => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const k of cols) { const [x, z] = k.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const rows = new Map<number, number>();
+    let by = 0, top = 0;
     for (let i = 0; i < n; i++) {
-      const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
-      if (y < y0 || y > y1) continue;
-      const k = `${Math.floor(x / cs)},${Math.floor(z / cs)}`, v = (cells.get(k) ?? 0) + s.a[i];
-      cells.set(k, v);
-      if (v > most) { most = v; best = k; }
+      if (!inBand(i) || !cols.has(col(i))) continue;
+      const k = Math.floor(s.c[i * 3 + 1] / cs), v = (rows.get(k) ?? 0) + s.a[i];
+      rows.set(k, v);
+      if (v > top) { top = v; by = k; }
     }
-    if (!best) return undefined;
-    // the middle of the surface in that column and the ones round it
-    const [bx, bz] = best.split(',').map(Number);
-    let A = 0, X = 0, Y = 0, Z = 0;
-    for (let i = 0; i < n; i++) {
-      const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
-      if (y < y0 || y > y1 || Math.abs(Math.floor(x / cs) - bx) > 1 || Math.abs(Math.floor(z / cs) - bz) > 1) continue;
-      A += s.a[i]; X += x * s.a[i]; Y += y * s.a[i]; Z += z * s.a[i];
+    if (!top) return undefined;
+    const reach = Math.max(0.08, cs * 2), cy = (by + 0.5) * cs;
+    let A = 0, Y = 0;
+    for (let i = 0; i < n; i++) if (inBand(i) && cols.has(col(i)) && Math.abs(s.c[i * 3 + 1] - cy) <= reach) { A += s.a[i]; Y += s.c[i * 3 + 1] * s.a[i]; }
+    return [((x0 + x1 + 1) / 2) * cs, Y / A, ((z0 + z1 + 1) / 2) * cs];
+  };
+  /**
+   * The lamp's heads (its shades, globes or bowls), fullest first: each the fullest column left and the columns joined
+   * to it that are at least a quarter as full, so a shade is found whole, not one side of it, and not the pole or arc
+   * it hangs from. A head less than a third as full as the first is taken to be part of the stand.
+   */
+  /**
+   * A chandelier's two or three lamps, which can hang close together at different heights: the fullest small block of
+   * the model, the middle of what's round it, then the next fullest well away from it.
+   */
+  const lamps = (count: number): [number, number, number][] => {
+    const c3 = Math.max(0.04, Math.min(w, d) / 8), out: [number, number, number][] = [];
+    const away = (i: number) => out.every((t) => Math.hypot(s.c[i * 3] - t[0], s.c[i * 3 + 1] - t[1], s.c[i * 3 + 2] - t[2]) > c3 * 3);
+    while (out.length < count) {
+      const blocks = new Map<string, number>();
+      let best = '', most = 0;
+      for (let i = 0; i < n; i++) {
+        if (!inBand(i) || !away(i)) continue;
+        const k = `${Math.floor(s.c[i * 3] / c3)},${Math.floor(s.c[i * 3 + 1] / c3)},${Math.floor(s.c[i * 3 + 2] / c3)}`, v = (blocks.get(k) ?? 0) + s.a[i];
+        blocks.set(k, v);
+        if (v > most) { most = v; best = k; }
+      }
+      if (!best) break;
+      const b = best.split(',').map((v) => (+v + 0.5) * c3);
+      let A = 0, X = 0, Y = 0, Z = 0;
+      for (let i = 0; i < n; i++) {
+        if (!inBand(i) || !away(i) || Math.max(Math.abs(s.c[i * 3] - b[0]), Math.abs(s.c[i * 3 + 1] - b[1]), Math.abs(s.c[i * 3 + 2] - b[2])) > c3 * 1.5) continue;
+        A += s.a[i]; X += s.c[i * 3] * s.a[i]; Y += s.c[i * 3 + 1] * s.a[i]; Z += s.c[i * 3 + 2] * s.a[i];
+      }
+      out.push([X / A, Y / A, Z / A]);
     }
-    return A > 0 ? [X / A, Y / A, Z / A] : undefined;
+    return out;
+  };
+  const heads = (max: number): [number, number, number][] => {
+    const taken = new Set<string>(), out: [number, number, number][] = [];
+    let first = 0;
+    while (out.length < max) {
+      let best = '', most = 0;
+      for (const [k, v] of cells) if (!taken.has(k) && v > most) { most = v; best = k; }
+      if (!best || most < first / 3) break;
+      first ||= most;
+      const patch = new Set([best]), todo = [best];
+      while (todo.length) {
+        const [x, z] = todo.pop()!.split(',').map(Number);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          const k = `${x + dx},${z + dz}`;
+          if (!patch.has(k) && !taken.has(k) && (cells.get(k) ?? 0) >= most / 4) { patch.add(k); todo.push(k); }
+        }
+      }
+      // the patch and a column round it are this head's
+      for (const k of patch) { taken.add(k); const [x, z] = k.split(',').map(Number); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) taken.add(`${x + dx},${z + dz}`); }
+      const m = middle(patch);
+      if (m) out.push(m);
+    }
+    return out;
   };
   if (many) {
     // each head finds its own, near where it was put: the fullest small block of the model there (a head, not the
@@ -186,9 +286,16 @@ export function snapRig(kind: PieceLight, rig: Emitter[], size: [number, number,
       return A > 0 ? { ...e, at: [X / A, Y / A, Z / A] as [number, number, number] } : e;
     });
   }
-  // one fitting: its lights move together, keeping how they sit to each other
-  const t = target();
-  if (!t) return rig;
-  const m = rig.reduce((p, e) => [p[0] + e.at[0] / rig.length, p[1] + e.at[1] / rig.length, p[2] + e.at[2] / rig.length], [0, 0, 0]);
-  return rig.map((e) => ({ ...e, at: [t[0] + e.at[0] - m[0], t[1] + e.at[1] - m[1], t[2] + e.at[2] - m[2]] as [number, number, number] }));
+  // a chandelier with many arms lights from its middle (all of it, in the band); with two or three lamps, from each
+  const arms = kind === 'chandelier' ? Math.max(...rig.map((e) => (e.head ?? 0) + 1)) : 1;
+  const found = kind !== 'chandelier' ? heads(1) : arms === 1 ? [middle(new Set(cells.keys()))].filter((x) => !!x) as [number, number, number][] : lamps(arms);
+  if (!found.length) return rig;
+  // each head's lights move together, keeping how they sit to each other; a light of the whole lamp goes to the middle of its heads
+  const mid = found.reduce((p, t) => [p[0] + t[0] / found.length, p[1] + t[1] / found.length, p[2] + t[2] / found.length], [0, 0, 0]);
+  const of = (e: Emitter) => (e.head === undefined ? -1 : e.head);
+  return rig.map((e) => {
+    const k = of(e), t = k < 0 ? mid : found[k] ?? mid, mine = rig.filter((x) => of(x) === k);
+    const m = mine.reduce((p, x) => [p[0] + x.at[0] / mine.length, p[1] + x.at[1] / mine.length, p[2] + x.at[2] / mine.length], [0, 0, 0]);
+    return { ...e, at: [t[0] + e.at[0] - m[0], t[1] + e.at[1] - m[1], t[2] + e.at[2] - m[2]] as [number, number, number] };
+  });
 }

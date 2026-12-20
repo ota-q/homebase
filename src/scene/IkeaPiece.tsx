@@ -3,6 +3,8 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Furniture } from '../lib/furniture';
 import { useIkeaModel } from './ikeaModel';
+import { ikeaPose } from '../lib/pieceLight';
+import { onBack } from './PieceLightRig';
 import { roomEnv } from './finishTextures';
 
 /**
@@ -58,5 +60,10 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
     );
   }
   const s = f.size.map((v, k) => v / Math.max(1e-3, m.size[k])) as [number, number, number];
+  const [W, H, D] = f.size, [mw, mh, md] = m.size.map((v) => Math.max(1e-3, v)), pose = ikeaPose(f, onBack(m));
+  // a lamp fixed to the ceiling is turned over (about its width, so it stays square to the room), its plate at the top
+  if (pose === 'over') return <group position={[0, H, 0]} rotation={[Math.PI, 0, 0]}><primitive object={root} scale={s} /></group>;
+  // a wall lamp stored lying on its back is stood up, its back to the wall
+  if (pose === 'stood') return <group position={[0, H / 2, -D / 2]} rotation={[Math.PI / 2, 0, 0]}><primitive object={root} scale={[W / mw, D / mh, H / md]} /></group>;
   return <primitive object={root} scale={s} />;
 }
