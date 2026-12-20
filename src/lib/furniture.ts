@@ -1450,12 +1450,12 @@ function plantParts(kind: PlantKind, w: number, h: number, d: number, seed = 0):
       // a few woody stems, each crowned (and some ringed lower down) with a whorl of leaflets spread like an umbrella
       const stems = 4, ch = h - top;
       for (let k = 0; k < stems; k++) {
-        const a = k * 1.9 + 0.4, lean = r * (0.12 + 0.2 * rnd(k)), tipY = top + ch * (0.6 + 0.35 * rnd(k + 1)) - 0.06;
+        const a = k * 1.9 + 0.4, lean = r * (0.08 + 0.1 * rnd(k)), tipY = top + ch * (0.6 + 0.35 * rnd(k + 1)) - 0.06;
         const tip: V = [Math.cos(a) * lean, tipY, Math.sin(a) * lean];
         out.push(seg([Math.cos(a) * 0.015, top, Math.sin(a) * 0.015], tip, 0.012, 0.45));
         const whorls = 2 + (k % 2);
         for (let q = 0; q < whorls; q++) {
-          const f = 1 - q * 0.3, at: V = [tip[0] * f, top + (tipY - top) * f, tip[2] * f], spread = r * (0.42 - q * 0.06), turn = rnd(k * 5 + q) * Math.PI;
+          const f = 1 - q * 0.3, at: V = [tip[0] * f, top + (tipY - top) * f, tip[2] * f], spread = r * (0.38 - q * 0.05), turn = rnd(k * 5 + q) * Math.PI;
           for (let j = 0; j < 7; j++) {
             const b = turn + (j / 7) * Math.PI * 2, o = spread * 0.55;
             out.push(seg(at, [at[0] + Math.cos(b) * o * 0.35, at[1] + 0.03, at[2] + Math.sin(b) * o * 0.35], 0.003, 0.6));

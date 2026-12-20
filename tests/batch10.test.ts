@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Floorplan } from '../src/lib/floorplan';
-import { CATALOG, extent, footprint, furnitureParts, placeFurniture, TAPPED, type Furniture } from '../src/lib/furniture';
+import { CATALOG, extent, footprint, furnitureParts, placeFurniture, seedOf, TAPPED, type Furniture } from '../src/lib/furniture';
 import { byName, matches, searchCatalog } from '../src/lib/catalogSearch';
 import { copyOf, pasteInto } from '../src/lib/clipboard';
 import { fits } from '../src/lib/furnitureMove';
@@ -63,8 +63,14 @@ describe('bounding boxes hug the piece', () => {
     const e = extent(f);
     // the leaves don't fill the whole 70 cm square the plant is sized to
     expect(e.max[0] - e.min[0]).toBeLessThan(0.6);
-    // its middle 25 cm from the wall still fits
-    expect(fits(house(), { ...f, at: [0.25, 1.5] }, 0)).toBe(true);
+    // its middle 25 cm from the wall still fits, whatever its leaves' seed (each plant's leaves vary with its id)
+    const seen = new Set<number>();
+    for (let i = 0; seen.size < 9973 && i < 200000; i++) {
+      const id = 'u' + i, sd = seedOf(id);
+      if (seen.has(sd)) continue;
+      seen.add(sd);
+      expect(fits(house(), { ...f, id, at: [0.25, 1.5] }, 0), `seed ${sd}`).toBe(true);
+    }
   });
   it('every piece\u2019s box holds all its parts and stays within its size', () => {
     for (const c of CATALOG) {
