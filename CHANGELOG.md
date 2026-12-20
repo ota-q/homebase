@@ -70,6 +70,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Desk lamps** now shine out of their shade onto the desk in front of them. The light used to come from a metre above the lamp and lit the wall behind it. The shade also tips forward, away from its base, and the light follows the tilt. **Pot lights, ceiling pucks and track spots** were a metre too high in the same way and now shine from where they're drawn.
 - Corner stairs with fewer than 3 steps below the landing no longer get a railing on either side of that short flight.
 - A window over a door is now the door's transom: as wide as the door and in line with it, inside the door's frame and trim, instead of set back in the wall. It follows the door when the door is moved or resized, and its trim stays below the ceiling.
 - Walls, floors and ceilings no longer flicker while you turn, pan or zoom where two rooms share a wall or meet at a corner.

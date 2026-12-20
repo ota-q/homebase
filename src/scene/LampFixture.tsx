@@ -59,14 +59,17 @@ function paperTexture() {
   return paper;
 }
 
-/** A spotlight pointing straight down from where it is. */
-function Down({ l, c, angle, sel }: { l: Lamp; c: THREE.Color; angle: number; sel: boolean }) {
+/**
+ * A spotlight pointing straight down (in its parent's frame) from where it is.
+ * three starts a SpotLight one metre up (its default "up"), so it's put back at the origin here.
+ */
+function Down({ l, c, angle, sel, at = [0, 0, 0] }: { l: Lamp; c: THREE.Color; angle: number; sel: boolean; at?: THREE.Vector3Tuple }) {
   const target = useMemo(() => new THREE.Object3D(), []);
-  target.position.set(0, -2, 0);
+  target.position.set(at[0], at[1] - 2, at[2]);
   return (
     <>
       <primitive object={target} />
-      <spotLight target={target} intensity={l.intensity * 2.2} color={c} angle={angle} penumbra={0.6} decay={2} distance={0} castShadow={l.castShadow} shadow-bias={-0.002} shadow-normalBias={0.03} />
+      <spotLight position={at} target={target} intensity={l.intensity * 2.2} color={c} angle={angle} penumbra={0.6} decay={2} distance={0} castShadow={l.castShadow} shadow-bias={-0.002} shadow-normalBias={0.03} />
       {sel && <Halo />}
     </>
   );
@@ -157,17 +160,18 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       const h = y - mount, base: THREE.Vector3Tuple = [0, -h + 0.035, -0.2], elbow: THREE.Vector3Tuple = [0, 0.12, -0.27], wrist: THREE.Vector3Tuple = [0, 0.05, -0.03];
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
-          <Down l={{ ...l, intensity: l.intensity * 0.8 }} c={c} angle={0.7} sel={selected} />
           <mesh position={[0, -h + 0.012, -0.2]} castShadow><cylinderGeometry args={[0.075, 0.08, 0.024, 28]} /><meshStandardMaterial color={METAL} roughness={0.35} metalness={0.5} /></mesh>
           <mesh position={[0, -h + 0.03, -0.2]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.012, 0.012, 0.04, 12]} /><meshStandardMaterial color={METAL} /></mesh>
           <Rod a={base} b={elbow} r={0.008} color={METAL} />
           <mesh position={elbow} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.03, 12]} /><meshStandardMaterial color={METAL} /></mesh>
           <Rod a={elbow} b={wrist} r={0.007} color={METAL} />
-          {/* the head: a cone shade tipped a little forward, the bulb glowing inside it */}
-          <group rotation={[0.25, 0, 0]}>
+          {/* the head: a cone shade tipped a little forward (its mouth away from the base), the bulb inside it,
+              and the light shining out of the mouth, so it tips with the shade */}
+          <group rotation={[-0.25, 0, 0]}>
+            <Down l={{ ...l, intensity: l.intensity * 0.8 }} c={c} angle={0.7} sel={selected} at={[0, 0.02, 0]} />
             <mesh position={[0, 0.03, 0]} castShadow><cylinderGeometry args={[0.025, 0.065, 0.09, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.35} metalness={0.45} /></mesh>
             <mesh position={[0, 0.08, 0]}><sphereGeometry args={[0.026, 14, 10]} /><meshStandardMaterial color={METAL} /></mesh>
-            <mesh position={[0, 0.0, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.06, 24]} />{glow}</mesh>
+            <mesh position={[0, 0.0, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.055, 24]} />{glow}</mesh>
           </group>
         </group>
       );
