@@ -24,7 +24,7 @@ import { useView } from '../store/useView';
 import { usePlan } from '../store/usePlan';
 import { useStitch } from '../store/useStitch';
 import { useTool, ACTION_TOOLS } from '../store/useTool';
-import { usePresets } from '../store/usePresets';
+import { armedType } from '../store/useIkea';
 import { Cutaway } from './Cutaway';
 import { Lighting } from './Lighting';
 import { SampleRoom } from './SampleRoom';
@@ -666,7 +666,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (!hit || !plan) return t.set({ selected: undefined, stair: undefined });
       let o: THREE.Object3D | null = hit.object;
       while (o && !o.userData.furnitureId) o = o.parent;
-      const ready = usePresets.getState().catalog.find((c) => c.id === t.armed);
+      const ready = armedType(t.armed);
       if (o && ready && !MOUNTED.includes(ready.shape)) {
         // a piece tapped while another is ready to place: set the new one on top of it (a monitor on a desk)
         const under = (plan.furniture ?? []).find((x) => x.id === o!.userData.furnitureId);
@@ -698,7 +698,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         const item = itemHit();
         if (item) return t.set({ item });
       }
-      const type = usePresets.getState().catalog.find((c) => c.id === t.armed);
+      const type = armedType(t.armed);
       if (!type) return t.set({ selected: undefined, stair: undefined, item: undefined });
       // tapped a wall rather than a floor: back the piece onto it, facing the room you're looking from
       const at = hit.point.clone();

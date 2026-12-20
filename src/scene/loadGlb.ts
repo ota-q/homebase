@@ -11,7 +11,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 // three bundles the Draco decoder with the app (no CDN), so compressed scans also load offline.
 const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
-const loader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+export const loader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
 
 /** Parse a GLB and prepare it for the planner: lit materials, shadows, BVH for raycasting. */
 export async function parseGlb(buf: ArrayBuffer): Promise<THREE.Group> {

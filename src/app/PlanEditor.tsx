@@ -12,6 +12,7 @@ import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
 import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
+import { armedType, useIkea } from '../store/useIkea';
 import { footprint, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
 import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import { StairOptions } from './StairOptions';
@@ -337,7 +338,7 @@ export function PlanEditor() {
         if (inside >= 0) commit(setRoom(plan, level, inside, { floor: t3.floor }));
       } else if (tool === 'select' && t3.tool === 'furniture' && t3.armed) {
         // Furniture tab: a tap places the chosen piece, square to the walls
-        const type = usePresets.getState().catalog.find((c) => c.id === t3.armed);
+        const type = armedType(t3.armed);
         const stairs = STAIR_ENTRIES.find((x) => x.id === t3.armed);
         if (stairs) {
           const r = addStair(plan, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], stairs.turn);
@@ -809,7 +810,7 @@ function PieceShape({ f, at, sel }: { f: Furniture; at: (p: Pt) => Pt; sel: bool
 /** What a tap does here when the Floors or Furniture tab is open. */
 function PlaceHint() {
   const tool = useTool((s) => s.tool), armed = useTool((s) => s.armed);
-  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name) ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
+  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name) ?? useIkea((s) => (armed ? s.picked[armed]?.name : undefined)) ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
   if (tool === 'floors') return <div className="ehint">Tap a room to lay the chosen floor.</div>;
   if (tool === 'furniture' && name) return <div className="ehint">Tap where the {name.toLowerCase()} goes.</div>;
   return null;

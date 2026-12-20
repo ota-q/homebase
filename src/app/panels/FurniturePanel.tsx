@@ -5,6 +5,8 @@ import { usePlan } from '../../store/usePlan';
 import { usePresets } from '../../store/usePresets';
 import { useTool } from '../../store/useTool';
 import { ProductImport } from '../ProductImport';
+import { IkeaCatalog } from '../IkeaCatalog';
+import { useIkea } from '../../store/useIkea';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { MOUNTED, SHAPES, STAIR_ENTRIES, type FurnitureType } from '../../lib/furniture';
@@ -52,6 +54,7 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
 /** A picture of the piece as it'll look in 3D (drawn the first time the catalogue shows it). */
 function Thumb({ type }: { type: FurnitureType }) {
   const url = useThumbnail(type);
+  if (type.ikea && type.image) return <img className="thumb ikea" src={type.image} alt="" loading="lazy" draggable={false} />;
   return url ? <img className="thumb" src={url} alt="" draggable={false} /> : <span className="thumb" style={{ background: type.finish ? FINISHES[type.finish].base : type.color, opacity: 0.35 }} />;
 }
 
@@ -75,6 +78,7 @@ export function FurniturePanel() {
   const piece = plan?.furniture?.find((f) => f.id === selected);
   const [saved, setSaved] = useState('');
   const [query, setQuery] = useState('');
+  const [source, setSource] = useState<'ours' | 'ikea'>('ours');
   const shown = searchCatalog(catalog, query);
   const stairs = STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
 
@@ -91,6 +95,11 @@ export function FurniturePanel() {
       ) : (
         <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
       )}
+      <div className="seg" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
+        <button className={source === 'ours' ? 'active' : ''} aria-pressed={source === 'ours'} onClick={() => setSource('ours')}>Furniture</button>
+        <button className={source === 'ikea' ? 'active' : ''} aria-pressed={source === 'ikea'} onClick={() => setSource('ikea')}>IKEA</button>
+      </div>
+      {source === 'ikea' ? <IkeaCatalog disabled={!plan} /> : (<>
       <ProductImport />
       <input className="search" type="search" placeholder="Search furniture…" aria-label="Search furniture" value={query}
         onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); e.stopPropagation(); }} />
@@ -115,6 +124,7 @@ export function FurniturePanel() {
           </button>
         ))}
       </div>
+      </>)}
       {st && stair && plan && <StairEditor plan={plan} level={stair.level} st={st} />}
       {piece && plan && (
         <>
@@ -139,6 +149,7 @@ export function FurniturePanel() {
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
                 ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
                 ...(piece.faucet ? { faucet: piece.faucet } : {}), ...(piece.handle ? { handle: piece.handle } : {}), ...(piece.hang ? { hang: piece.hang } : {}), ...(piece.fabrics ? { fabrics: piece.fabrics } : {}), ...(piece.pile ? { pile: piece.pile } : {}), ...(piece.mask ? { mask: piece.mask } : {}), ...(piece.doors ? { doors: piece.doors } : {}), ...(piece.rows ? { rows: piece.rows } : {}),
+                ...(piece.ikea ? { ikea: piece.ikea, ...(useIkea.getState().picked[`ikea:${piece.ikea}`]?.image ? { image: useIkea.getState().picked[`ikea:${piece.ikea}`]!.image } : {}) } : {}),
               });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>

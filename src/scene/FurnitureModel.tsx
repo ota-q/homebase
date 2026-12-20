@@ -14,6 +14,7 @@ import { MirrorGlass } from './MirrorGlass';
 import { usePillow } from './pillowModel';
 import { ProjectedPicture } from './ProjectedPicture';
 import { useGhost } from './ghost';
+import { IkeaPiece } from './IkeaPiece';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -93,7 +94,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
         const lo = Math.min(...leds.map((p) => p.c[1] - p.s[1] / 2)), hi = Math.max(...leds.map((p) => p.c[1] + p.s[1] / 2)), z = leds[0].c[2] - 0.04;
         return <pointLight position={[0, (lo + hi) / 2, z]} color="#eef6ff" intensity={1.6} distance={0.45} decay={1} />;
       })()}
-      {f.shape === 'rug' && <RugModel f={f} selected={selected} />}
+      {f.ikea && <IkeaPiece f={f} />}
+      {f.shape === 'rug' && !f.ikea && <RugModel f={f} selected={selected} />}
       {projecting && <ProjectedPicture f={f} />}
       {f.shape !== 'rug' && parts.map((p, i) => {
         if (p.seam && pillow) return null;

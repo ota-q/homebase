@@ -362,3 +362,10 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .sunset-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; opacity: 0.85; cursor: pointer; }
 .sunset-pick input { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: none; cursor: pointer; }
 .sunset-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -2px; }
+
+/* IKEA catalogue: product photos on white, a busy tile while its model downloads */
+.catalog.ikea .tile .thumb { background: #fff; object-fit: contain; padding: 4px; box-sizing: border-box; }
+.catalog.ikea .tile b { font-weight: 600; letter-spacing: .02em; }
+.catalog.ikea .tile.busy { opacity: .7; }
+.catalog.ikea .tile.busy .thumb { animation: ikea-wait 1s ease-in-out infinite alternate; }
+@keyframes ikea-wait { from { opacity: 1; } to { opacity: .45; } }

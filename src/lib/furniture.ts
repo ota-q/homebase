@@ -102,6 +102,8 @@ export interface Furniture {
   doors?: number;
   /** Dressers: rows of drawers. Unset: by height. */
   rows?: number;
+  /** An IKEA product (its article number): drawn with IKEA's own model, scaled to its size. */
+  ikea?: string;
 }
 
 /** A common screen size: its diagonal (inches) and shape (width over height). */
@@ -198,6 +200,7 @@ export interface FurnitureType {
   pile?: Pile;
   doors?: number;
   rows?: number;
+  ikea?: string;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -305,7 +308,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -329,7 +332,7 @@ const extents = new Map<string, { min: [number, number, number]; max: [number, n
  * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
  */
 export function extent(f: Parameters<typeof furnitureParts>[0]): { min: [number, number, number]; max: [number, number, number] } {
-  const key = JSON.stringify([f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -449,7 +452,9 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen || p.led);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string }): Part[] {
+  // an IKEA product is drawn with its own model, filling its size
+  if (f.ikea) return [];
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true, cloth: 'weave' });

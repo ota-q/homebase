@@ -271,6 +271,18 @@ function Seg<K extends string>({ label, value, options, onPick }: { label: strin
  */
 export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const screen = furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
+  // an IKEA product is IKEA's own model in its own colours and materials: only its size and place change
+  if (piece.ikea) return (
+    <div className="pieceopts">
+      <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+        {(['Width', 'Height', 'Depth'] as const).map((l, i) => (
+          <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'], ...(piece.shape !== 'tv' ? { inches: undefined } : {}) })} />
+        ))}
+        <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
+      </div>
+      <p className="note">IKEA's own model, in its own colours and materials. A different size stretches it.{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
+    </div>
+  );
   return (
     <div className="pieceopts">
       <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
