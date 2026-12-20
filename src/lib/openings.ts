@@ -100,6 +100,8 @@ export interface Stair {
   finish?: StairFinish;
   /** Paint for the treads, instead of the finish's own colour. */
   color?: string;
+  /** Paint for the railings and handrails; unset: the home's rail colour, or one that stands out from the treads. */
+  railColor?: string;
   auto?: boolean;
 }
 

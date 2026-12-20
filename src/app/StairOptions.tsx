@@ -2,6 +2,7 @@ import type { Floorplan } from '../lib/floorplan';
 import { landingSteps, stepCount } from '../lib/stairs';
 import { BAR_GAP, STAIR_FINISHES, STAIR_STYLES, type Stair, type StairFinish, type StairStyle } from '../lib/openings';
 import { updateStair } from '../lib/planEdit';
+import { stairRailColor } from '../lib/houseModel';
 
 const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', rail: 'Handrail', none: 'None' } as const;
 const TURNS = { straight: 'Straight', left: 'Turn left', right: 'Turn right' } as const;
@@ -10,7 +11,7 @@ const WALLS = { auto: 'Auto', left: 'Left', right: 'Right', none: 'Neither' } as
 /** How a flight looks: style, finish, railing and which side is against a wall. */
 export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan; level: number; stair: Stair; onChange: (p: Floorplan) => void }) {
   const up = (patch: Partial<Stair>) => onChange(updateStair(plan, level, stair.id, patch));
-  const style = stair.style ?? 'solid', railing = stair.railing ?? (style === 'solid' ? 'rail' : 'glass');
+  const homeRail = plan.style?.rail, style = stair.style ?? 'solid', railing = stair.railing ?? (style === 'solid' ? 'rail' : 'glass');
   const seg = <K extends string>(label: string, opts: Record<K, string>, value: K, set: (k: K) => void) => (
     <>
       <div className="seglabel">{label}</div>
@@ -41,6 +42,12 @@ export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan
         <label className="num">Tread colour<input type="color" value={stair.color ?? '#a58c6f'} onChange={(e) => up({ color: e.target.value })} /></label>
         {stair.color && <button className="link" onClick={() => up({ color: undefined })}>Reset colour</button>}
       </div>
+      {railing !== 'none' && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <label className="num">Rail colour<input type="color" value={stairRailColor(stair, homeRail)} onChange={(e) => up({ railColor: e.target.value })} /></label>
+          {stair.railColor && <button className="link" onClick={() => up({ railColor: undefined })}>Reset colour</button>}
+        </div>
+      )}
     </div>
   );
 }

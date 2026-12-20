@@ -136,7 +136,7 @@ Barn doors can't be told from ordinary doorways in a scan: tag them by hand. All
 
 **Clean** shows a model built only from the plan: walls cut round every door and window, glass, frames, door leaves, the barn door's rail, mirrors, railings, stairs, floor slabs between storeys, and ceilings. **Start blank** (Settings) draws a house from scratch with no scans at all.
 
-**Furniture**: pick a piece from the catalogue (stairs, sofas, beds, tables, chairs, storage, counters, a rug, plants…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, give it a finish (ebony, walnut, oak, maple, birch, glass, marble, steel or brass), turn, duplicate or delete; plants can change kind and pot colour. **Save to catalogue** keeps your own pieces. Stairs straight or with a corner landing are moved and turned the same way.
+**Furniture**: pick a piece from the catalogue (stairs, sofas, beds, tables, chairs, storage, counters, a rug, plants…) and tap the floor to place it. Drag to move it. Select it to rename, resize, recolour, give it a finish (ebony, walnut, oak, maple, birch, glass, marble, steel or brass), turn, duplicate or delete; plants can change kind and pot colour. **Save to catalogue** keeps your own pieces. Stairs straight or with a corner landing are moved and turned the same way, and stay inside rooms; their rails take their own colour (set apart from the treads), and a short flight of under 3 steps below a landing has no rails.
 
 **Presets** save the whole house (plan, tags, stairs, furniture, lamps, materials, time of day) on the device. Load one to start from it instead of from scratch, update it, or export it as a `.json` file to keep or move to another device, and import it again.
 

@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Stairs stay inside rooms**: a tap outside every room adds no stairs (you're told to place them inside a room), a tap near a wall moves the flight in until all of it fits, and dragging or nudging stairs stops at the wall. A turn or size change that wouldn't fit is ignored.
+- **Stair rail colour**: railings and handrails now always stand out from the treads (light metal on black or dark treads, dark metal otherwise), and each flight has its own **Rail colour**.
 - **Screen sizes at a tap**: TVs 32″ to 85″, monitors 22″ to 32″ plus 34″ wide and 49″ super-wide, laptops 13″ to 16″. The piece takes that size (a TV unit keeps its stand and gets the bigger or smaller TV; **Fit stand** goes back).
 - **Bedding**: beds have a duvet (its top turned back) and pillows, each with its own colour, a pattern (stripes, check, dots, grid, waves or floral, in a second colour) or a picture you upload, so they can match or not.
 - **Throw pillows** and a **lumbar pillow**, in any colour or pattern or with your own picture printed on the front; set them on a sofa, bed or chair.
@@ -43,6 +45,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- Corner stairs with fewer than 3 steps below the landing no longer get a railing on either side of that short flight.
 - A window over a door is now the door's transom: as wide as the door and in line with it, inside the door's frame and trim, instead of set back in the wall. It follows the door when the door is moved or resized, and its trim stays below the ceiling.
 - Walls, floors and ceilings no longer flicker while you turn, pan or zoom where two rooms share a wall or meet at a corner.
 - An uploaded picture now always shows in its frame (and a frameless canvas wraps the picture round its edges); a picked picture keeps its own colours.

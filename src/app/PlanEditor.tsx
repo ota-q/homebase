@@ -322,6 +322,7 @@ export function PlanEditor() {
         const stairs = STAIR_ENTRIES.find((x) => x.id === t3.armed);
         if (stairs) {
           const r = addStair(plan, level, [Math.round(w[0] * 100) / 100, Math.round(w[1] * 100) / 100], stairs.turn);
+          if (!r.id) return;
           commit(r.plan);
           t3.set({ armed: undefined });
           setSel({ kind: 'stair', id: r.id });
@@ -346,6 +347,7 @@ export function PlanEditor() {
         }
       } else if (tool === 'stair') {
         const r = addStair(plan, level, w);
+        if (!r.id) return;
         commit(r.plan);
         setSel({ kind: 'stair', id: r.id });
         setTool('select');

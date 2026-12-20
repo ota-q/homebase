@@ -378,9 +378,27 @@ export function stairWall(st: Stair, lvl: PlanLevel): 'left' | 'right' | 'none' 
  * Open: treads on two sloping stringers with nothing between the steps. Floating: thick treads alone, out
  * of the wall. Railings (glass, a handrail on posts, or bars) go on each side of a flight that isn't against a wall.
  */
-function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, railColor?: string) {
-  // the stairs' own paint goes on their treads; railings take the home's rail colour
-  const out = { push: (x: Solid) => solids.push(x.m === 'rail' && railColor ? { ...x, color: railColor } : x.m !== 'rail' && x.m !== 'glass' && x.m !== 'frosted' && st.color ? { ...x, color: st.color } : x) };
+/** The treads' own colour for each finish (as drawn), to keep the railings apart from them. */
+const TREAD: Record<StairFinish, string> = { wood: '#a58c6f', concrete: '#9c9c98', white: '#efefed', black: '#26282c' };
+const RAIL_DARK = '#2c2f34', RAIL_LIGHT = '#c9ccd0';
+
+const hexRgb = (h: string) => { const n = parseInt(h.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const luma = (h: string) => { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+const near = (a: string, b: string) => { const p = hexRgb(a), q = hexRgb(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 70; };
+
+/** A stair's railing colour: its own, else the home's rail colour, else dark metal; switched to a light metal
+ * when that would come out the same as the treads, so the rails always read apart from the steps. */
+export function stairRailColor(st: Stair, homeRail?: string): string {
+  if (st.railColor) return st.railColor;
+  const tread = st.color ?? TREAD[st.finish ?? 'wood'], want = homeRail ?? RAIL_DARK;
+  if (!near(want, tread)) return want;
+  return luma(tread) < 0.45 ? RAIL_LIGHT : RAIL_DARK;
+}
+
+function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail?: string) {
+  // the stairs' own paint goes on their treads; railings take their own colour, set apart from the treads
+  const railColor = stairRailColor(st, homeRail);
+  const out = { push: (x: Solid) => solids.push(x.m === 'rail' ? { ...x, color: railColor } : x.m !== 'glass' && x.m !== 'frosted' && st.color ? { ...x, color: st.color } : x) };
   const shape = stairShape(st), r = shape.riser;
   const style = st.style ?? 'solid', m = FINISH[st.finish ?? 'wood'];
   const railing = st.railing ?? (style === 'solid' ? 'rail' : 'glass');
@@ -411,6 +429,8 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, railColo
       if ((side === 1 && wall === 'right') || (side === -1 && wall === 'left')) continue;
       // a corner stair's short flight after the landing has no rail on the outer side: it only ever came out as a stub
       if (turnSide && fi === 1 && side === -turnSide) continue;
+      // fewer than 3 steps below the landing: no railing on either side of that short flight
+      if (turnSide && fi === 0 && n < 3) continue;
       const off = side * (f.width / 2 - 0.02), mid = base + (rise + r) / 2;
       if (railing === 'glass' || railing === 'frosted') {
         // one pane, or several along the flight with a small gap between, each tilted with the stairs

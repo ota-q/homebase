@@ -399,17 +399,74 @@ function withStairs(plan: Floorplan, level: number, f: (s: Stair[]) => Stair[]):
   return { ...plan, levels: plan.levels.map((l, i) => (i === level ? { ...l, stairs: f(l.stairs ?? []) } : l)) };
 }
 
-/** Add a straight flight centred at `at`, climbing along the plan's main direction to the next floor. */
+/**
+ * Does a stair's whole footprint stand inside the rooms of its level? Each corner (pulled in 2 cm so a
+ * flight can stand against a wall) must be inside a room. A level with no rooms takes stairs anywhere.
+ */
+export function stairFits(plan: Floorplan, level: number, st: Stair): boolean {
+  const rooms = plan.levels[level]?.rooms ?? [];
+  if (!rooms.length) return true;
+  const pts = stairShape(st).outline;
+  const c: Pt = [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+  const pulled = pts.map((p): Pt => {
+    const dx = c[0] - p[0], dz = c[1] - p[1], L = Math.hypot(dx, dz) || 1, k = Math.min(0.02, L / 2) / L;
+    return [p[0] + dx * k, p[1] + dz * k];
+  });
+  return pulled.every((p) => rooms.some((r) => inRoom(r, p)));
+}
+
+/** Add a straight flight centred at `at`, climbing along the plan's main direction to the next floor.
+ * It must stand inside a room: when it doesn't fit where tapped it moves to the nearest spot that fits,
+ * and when the tap is outside every room (or nothing fits) nothing is added and `id` is empty. */
 export function addStair(plan: Floorplan, level: number, at: Pt, turn?: Stair['turn']): { plan: Floorplan; id: string } {
   const lvl = plan.levels[level];
   if (!lvl) return { plan, id: '' };
   const rise = (plan.levels[level + 1]?.y ?? lvl.y + 2.8) - lvl.y;
   const steps = Math.max(3, Math.round(rise / 0.18));
   const st: Stair = { id: newItemId(), at, width: 0.9, length: Math.round((steps - 1) * 0.26 * 100) / 100, angle: plan.angle, rise, ...(turn ? { turn } : {}) };
+  if (lvl.rooms.length) {
+    if (!lvl.rooms.some((r) => inRoom(r, at))) return { plan, id: '' };
+    if (!stairFits(plan, level, st)) {
+      // look outwards ring by ring (10 cm steps, up to 6 m) for the nearest centre that fits
+      let found: Pt | undefined;
+      for (let ring = 1; ring <= 60 && !found; ring++) {
+        let best = Infinity;
+        for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++) {
+          if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+          const p: Pt = [Math.round((at[0] + i * 0.1) * 100) / 100, Math.round((at[1] + j * 0.1) * 100) / 100];
+          const d = Math.hypot(i, j);
+          if (d < best && stairFits(plan, level, { ...st, at: p })) { best = d; found = p; }
+        }
+      }
+      if (!found) return { plan, id: '' };
+      st.at = found;
+    }
+  }
   return { plan: withStairs(plan, level, (s) => [...s, st]), id: st.id };
 }
 
+/**
+ * Change a stair. A change that would take a flight (which stood inside the rooms) out of them is held
+ * back: a move stops at the last spot along the way that still fits, and other changes are refused.
+ */
 export function updateStair(plan: Floorplan, level: number, id: string, patch: Partial<Omit<Stair, 'id'>>): Floorplan {
+  const old = plan.levels[level]?.stairs?.find((x) => x.id === id);
+  if (old) {
+    const next: Stair = { ...old, ...patch };
+    if (!stairFits(plan, level, next) && stairFits(plan, level, old)) {
+      const moved = patch.at && (patch.at[0] !== old.at[0] || patch.at[1] !== old.at[1]);
+      if (!moved || !stairFits(plan, level, { ...next, at: old.at })) return plan;
+      // slide back along the move to the furthest point that fits
+      const a = old.at, b = patch.at!;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 20; i++) {
+        const m = (lo + hi) / 2;
+        if (stairFits(plan, level, { ...next, at: [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m] })) lo = m; else hi = m;
+      }
+      if (lo === 0) return plan;
+      patch = { ...patch, at: [Math.round((a[0] + (b[0] - a[0]) * lo) * 1000) / 1000, Math.round((a[1] + (b[1] - a[1]) * lo) * 1000) / 1000] };
+    }
+  }
   return withStairs(plan, level, (s) => s.map((x) => (x.id === id ? { ...x, ...patch, auto: false } : x)));
 }
 

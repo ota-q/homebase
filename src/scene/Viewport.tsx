@@ -668,6 +668,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (stairs) {
         const level = levelAt(plan, hit.point.y);
         const r = addStair(plan, level, [Math.round(hit.point.x * 100) / 100, Math.round(hit.point.z * 100) / 100], stairs.turn);
+        if (!r.id) return onMessage('Place the stairs inside a room, with room for the whole flight.');
         usePlan.getState().change(r.plan);
         t.set({ stair: { level, id: r.id }, selected: undefined, armed: undefined });
         return onMessage('Stairs placed. Drag them to move them; turn them on the chip or in the Furniture panel.');
