@@ -3,7 +3,7 @@ import type { Floorplan } from '../src/lib/floorplan';
 import { CATALOG, extent, furnitureParts, placeFurniture, powered } from '../src/lib/furniture';
 import { ikeaShape, ikeaType, type IkeaItem } from '../src/lib/ikea';
 import { ceilingLift, FIXTURES, LUNA_CLOUD, LUNA_FIRE, LUNA_SIZE, lunaColors, lunaMode, placeLamp } from '../src/lib/lamps';
-import { ikeaLight, lightRig, pieceLight, spotHeads } from '../src/lib/pieceLight';
+import { ikeaLight, lightRig, pieceLight, snapRig, spotHeads, type Surface } from '../src/lib/pieceLight';
 
 const plan: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
 const L = ['li001'];
@@ -118,5 +118,38 @@ describe('LIFX Luna', () => {
     expect(lunaColors({ lunaMode: 'fire', gradient: g })).toEqual(LUNA_FIRE);
     expect(lunaColors({ lunaMode: 'colour', color: '#ff0000' })).toEqual(['#ff0000', '#ff0000', '#ff0000']);
     expect(lunaColors({ lunaMode: 'colour' }, '#fff1dc')).toEqual(['#fff1dc', '#fff1dc', '#fff1dc']);
+  });
+});
+
+/** A model's surface made of square patches of tiny triangles: each patch is [x, y, z, half-size]. */
+function surface(patches: [number, number, number, number][]): Surface {
+  const c: number[] = [], a: number[] = [];
+  for (const [x, y, z, r] of patches) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { c.push(x + (i * r) / 2, y, z + (j * r) / 2); a.push((r * r) / 6); }
+  return { c: new Float32Array(c), a: new Float32Array(a) };
+}
+
+describe('lights sit in their lamp', () => {
+  it('moves an arc floor lamp’s light to where its shade hangs, not the middle of its box', () => {
+    // base at one end, shade out at the other, at the top
+    const s = surface([[-0.6, 0.01, 0, 0.15], [0.6, 1.8, 0, 0.18], [0.6, 1.7, 0, 0.18]]);
+    const rig = snapRig('floor', lightRig('floor', [1.6, 2, 0.4]), [1.6, 2, 0.4], s);
+    for (const e of rig) { expect(e.at[0]).toBeGreaterThan(0.45); expect(e.at[1]).toBeGreaterThan(1.5); }
+  });
+  it('keeps a pendant’s light down in its shade, not up its cord', () => {
+    const s = surface([[0, 0.1, 0, 0.15], [0.3, 0.05, 0, 0.15], [0, 1.2, 0, 0.05]]);
+    const rig = snapRig('pendant', lightRig('pendant', [0.7, 1.3, 0.3]), [0.7, 1.3, 0.3], s);
+    for (const e of rig) expect(e.at[1]).toBeLessThan(0.3);
+  });
+  it('gives each spot of a track its own head', () => {
+    const heads = [-0.45, -0.15, 0.15, 0.45];
+    const s = surface([[0, 0.17, 0, 0.6], ...heads.map((x) => [x + 0.05, 0.05, 0.02, 0.04] as [number, number, number, number])]);
+    const rig = snapRig('track', lightRig('track', [1.3, 0.2, 0.15], 4), [1.3, 0.2, 0.15], s);
+    rig.forEach((e, k) => { expect(e.at[0]).toBeCloseTo(heads[k] + 0.05, 1); expect(e.at[1]).toBeLessThan(0.1); });
+  });
+  it('leaves strips and lamps with nothing to go on as they are', () => {
+    const rig = lightRig('strip', [1, 0.1, 0.3]);
+    expect(snapRig('strip', rig, [1, 0.1, 0.3], surface([[0.4, 0.05, 0, 0.1]]))).toBe(rig);
+    const t = lightRig('table', [0.3, 0.5, 0.3]);
+    expect(snapRig('table', t, [0.3, 0.5, 0.3], { c: new Float32Array(), a: new Float32Array() })).toBe(t);
   });
 });

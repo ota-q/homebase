@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { kelvinToRGB } from '../lib/kelvin';
-import { lightRig, pieceLight, spotHeads, type Emitter } from '../lib/pieceLight';
+import { lightRig, pieceLight, snapRig, spotHeads, type Emitter, type Surface } from '../lib/pieceLight';
+import { useIkeaModel, type IkeaModel } from './ikeaModel';
 import type { Furniture } from '../lib/furniture';
 
 /** Warm white, like a 2700 K bulb. */
@@ -39,13 +40,52 @@ function Beam({ e, shadow, shown }: { e: Emitter; shadow: boolean; shown: boolea
   );
 }
 
+const surfaces = new WeakMap<IkeaModel, Surface>();
+/** An IKEA model's surface, as its triangles' centres (in its own frame, floor at y = 0) and areas: worked out once per model. */
+export function modelSurface(m: IkeaModel): Surface {
+  const hit = surfaces.get(m);
+  if (hit) return hit;
+  m.root.updateMatrixWorld(true);
+  const cs: number[] = [], as: number[] = [];
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  m.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const pos = mesh.geometry.getAttribute('position'), idx = mesh.geometry.getIndex(), mw = mesh.matrixWorld;
+    if (!pos) return;
+    const tris = idx ? idx.count / 3 : pos.count / 3;
+    for (let t = 0; t < tris; t++) {
+      const [i, j, k] = idx ? [idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)] : [t * 3, t * 3 + 1, t * 3 + 2];
+      A.fromBufferAttribute(pos, i).applyMatrix4(mw); B.fromBufferAttribute(pos, j).applyMatrix4(mw); C.fromBufferAttribute(pos, k).applyMatrix4(mw);
+      cs.push((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3, (A.z + B.z + C.z) / 3);
+      as.push(B.clone().sub(A).cross(C.clone().sub(A)).length() / 2);
+    }
+  });
+  const s = { c: new Float32Array(cs), a: new Float32Array(as) };
+  surfaces.set(m, s);
+  return s;
+}
+
+/** The surface stretched to the piece's size, as the model is drawn. */
+function fitted(m: IkeaModel, size: [number, number, number]): Surface {
+  const s = modelSurface(m), k = size.map((v, i) => v / Math.max(1e-3, m.size[i])), c = new Float32Array(s.c.length);
+  for (let i = 0; i < c.length; i++) c[i] = s.c[i] * k[i % 3];
+  return { c, a: s.a };
+}
+
 /**
  * The light a lamp placed as furniture gives while it's on: spotlights for its beams (each drawn as a faint cone
- * while the lamp is picked), a point light for light all round, and a small bright bulb at each source.
+ * while the lamp is picked), a point light for light all round, and (on the plain lamps) a small bright bulb at each source.
  */
 export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolean }) {
   const kind = pieceLight(f);
-  const rig = useMemo(() => (kind ? lightRig(kind, f.size, kind === 'spots' || kind === 'track' ? spotHeads(f) : 1) : []), [kind, f]);
+  const m = useIkeaModel(f.ikea);
+  // an IKEA lamp's lights go where its model has its shade or head, once the model is in
+  const rig = useMemo(() => {
+    if (!kind || !f.screenOn) return [];
+    const r = lightRig(kind, f.size, kind === 'spots' || kind === 'track' ? spotHeads(f) : 1);
+    return m ? snapRig(kind, r, f.size, fitted(m, f.size)) : r;
+  }, [kind, f.size, f.name, f.screenOn, m]);
   if (!kind || !f.screenOn) return null;
   return (
     <group>
@@ -54,7 +94,8 @@ export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolea
           {e.dir
             ? <Beam e={e} shadow={i === 0} shown={!!selected} />
             : <pointLight position={e.at} intensity={POWER * e.share} color={WARM} decay={2} castShadow={i === 0} shadow-mapSize={[512, 512]} shadow-bias={-0.003} shadow-normalBias={0.03} />}
-          {kind !== 'strip' && kind !== 'builtin' && (
+          {/* a small bright bulb at each source: IKEA's models have their own bulbs and shades, glowing */}
+          {kind !== 'strip' && kind !== 'builtin' && !f.ikea && (
             <mesh position={e.at} raycast={noHit}>
               <sphereGeometry args={[0.018, 12, 8]} />
               <meshBasicMaterial color="#fff3df" toneMapped={false} />

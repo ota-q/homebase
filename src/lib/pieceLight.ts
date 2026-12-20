@@ -114,3 +114,81 @@ export function lightRig(kind: PieceLight, size: [number, number, number], heads
     case 'builtin': return [{ at: [0, h * 0.6, d / 2 + 0.12], share: 0.45 }];
   }
 }
+
+/** A model's surface as triangles: each one's centre (x, y, z in the piece's frame, floor y = 0) and its area. */
+export interface Surface { c: Float32Array; a: Float32Array }
+
+/** Where in its height a lamp of this kind has its light: a hanging fitting low down (its model runs up the cord), a standing lamp up top. */
+function band(kind: PieceLight, h: number): [number, number] {
+  switch (kind) {
+    case 'pendant': case 'ceiling': case 'track': return [0, h * 0.6];
+    case 'chandelier': return [0, h * 0.75];
+    case 'table': case 'floor': case 'uplight': case 'spots': return [h * 0.4, h];
+    case 'work': return [h * 0.3, h];
+    default: return [0, h];
+  }
+}
+
+/**
+ * Moves a lamp's lights into its model: each goes to the middle of where the model has most surface (its shade, its
+ * head, its bowl) in the part of it where a lamp of its kind gives its light, near where the light was guessed to be.
+ * A bounding box can't say where an arc lamp's shade hangs or which way a work lamp's head reaches, but the model can.
+ * Strips and built-in lights stay where they are (under or in front of the piece).
+ */
+export function snapRig(kind: PieceLight, rig: Emitter[], size: [number, number, number], s: Surface): Emitter[] {
+  if (kind === 'strip' || kind === 'builtin' || !rig.length || !s.a.length) return rig;
+  const [w, h, d] = size, [y0, y1] = band(kind, h), cs = Math.max(0.03, Math.max(w, d) / 8);
+  const n = s.a.length, many = rig.length > 1 && (kind === 'track' || kind === 'spots');
+  const target = (): [number, number, number] | undefined => {
+    // add up the surface in each column of the model (within the band), and find the fullest
+    const cells = new Map<string, number>();
+    let best = '', most = 0;
+    for (let i = 0; i < n; i++) {
+      const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
+      if (y < y0 || y > y1) continue;
+      const k = `${Math.floor(x / cs)},${Math.floor(z / cs)}`, v = (cells.get(k) ?? 0) + s.a[i];
+      cells.set(k, v);
+      if (v > most) { most = v; best = k; }
+    }
+    if (!best) return undefined;
+    // the middle of the surface in that column and the ones round it
+    const [bx, bz] = best.split(',').map(Number);
+    let A = 0, X = 0, Y = 0, Z = 0;
+    for (let i = 0; i < n; i++) {
+      const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
+      if (y < y0 || y > y1 || Math.abs(Math.floor(x / cs) - bx) > 1 || Math.abs(Math.floor(z / cs) - bz) > 1) continue;
+      A += s.a[i]; X += x * s.a[i]; Y += y * s.a[i]; Z += z * s.a[i];
+    }
+    return A > 0 ? [X / A, Y / A, Z / A] : undefined;
+  };
+  if (many) {
+    // each head finds its own, near where it was put: the fullest small block of the model there (a head, not the
+    // rail or the pole it hangs from, whose middle could be in the air between them)
+    const R = w / (2 * rig.length) + 0.04, c3 = 0.04;
+    return rig.map((e) => {
+      const cells = new Map<string, number>();
+      let best = '', most = 0;
+      for (let i = 0; i < n; i++) {
+        const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
+        if (y < y0 || y > y1 || Math.hypot(x - e.at[0], z - e.at[2]) > R) continue;
+        const k = `${Math.floor(x / c3)},${Math.floor(y / c3)},${Math.floor(z / c3)}`, v = (cells.get(k) ?? 0) + s.a[i];
+        cells.set(k, v);
+        if (v > most) { most = v; best = k; }
+      }
+      if (!best) return e;
+      const [bx, by, bz] = best.split(',').map(Number);
+      let A = 0, X = 0, Y = 0, Z = 0;
+      for (let i = 0; i < n; i++) {
+        const x = s.c[i * 3], y = s.c[i * 3 + 1], z = s.c[i * 3 + 2];
+        if (y < y0 || y > y1 || Math.abs(Math.floor(x / c3) - bx) > 1 || Math.abs(Math.floor(y / c3) - by) > 1 || Math.abs(Math.floor(z / c3) - bz) > 1) continue;
+        A += s.a[i]; X += x * s.a[i]; Y += y * s.a[i]; Z += z * s.a[i];
+      }
+      return A > 0 ? { ...e, at: [X / A, Y / A, Z / A] as [number, number, number] } : e;
+    });
+  }
+  // one fitting: its lights move together, keeping how they sit to each other
+  const t = target();
+  if (!t) return rig;
+  const m = rig.reduce((p, e) => [p[0] + e.at[0] / rig.length, p[1] + e.at[1] / rig.length, p[2] + e.at[2] / rig.length], [0, 0, 0]);
+  return rig.map((e) => ({ ...e, at: [t[0] + e.at[0] - m[0], t[1] + e.at[1] - m[1], t[2] + e.at[2] - m[2]] as [number, number, number] }));
+}

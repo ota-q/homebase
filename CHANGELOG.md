@@ -93,6 +93,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **IKEA lamps’ light comes from inside them**: a bulb used to be drawn where a lamp of its kind would usually have its light, judged from its box, so on an arc lamp, a work lamp, a spotlight or a floor lamp with spots it could hang in the air beside the lamp. Now each light finds its place in the lamp itself: in the shade, the head or the bowl, and on a lamp with several spots, in each head. The bulb itself is no longer drawn on IKEA lamps; their own shades show where the light is.
 - IKEA products that only mention light are no longer placed as lamps: a duvet called "light warm", mirrors and cabinets with built-in lighting, a worktop.
 - **Tap a lamp to pick it again**: in the Lighting tab, with see-through walls, tapping a lamp did nothing once it had been let go (the faded wall in front took the tap). Now any part of a lamp picks it, wherever the walls are.
 - **Undo in the Lighting tab**: Cmd+Z (Ctrl+Z) in the Lighting tab now undoes lamp changes (adding, moving, turning, resizing, colours, removing, applying a look), and Shift+Cmd+Z (or Ctrl+Y) redoes. Before, it undid furniture you couldn't see. A whole drag, or a slider swept in one go, is one step; it remembers the last 30.
