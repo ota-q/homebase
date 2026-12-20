@@ -6,7 +6,8 @@ import type { Floorplan, Pt, WallLook } from '../lib/floorplan';
 import { lookKey, wallTexture } from './wallTextures';
 import { FLOOR_TYPES } from '../lib/floors';
 import { floorTexture } from './floorTextures';
-import { finishTexture } from './finishTextures';
+import { finishTexture, roomEnv } from './finishTextures';
+import { useThree } from '@react-three/fiber';
 import { houseModel, SLAB, type Material, type Surface } from '../lib/houseModel';
 
 const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
@@ -42,6 +43,8 @@ function shapeOf(outline: Pt[], holes: Pt[][]) {
  * mirrors and railings, stairs and balconies. Solids that share a look are merged into one mesh.
  */
 export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: Floorplan; faded?: boolean; seeThrough?: boolean }) {
+  // metal (door frames, rails, stair steel) needs a room to reflect, or it renders near-black
+  const gl = useThree((t) => t.gl), env = useMemo(() => roomEnv(gl), [gl]);
   const { meshes, surfaces, mirrors } = useMemo(() => {
     const { solids, surfaces } = houseModel(plan);
     // one mesh per look: material and paint
@@ -131,9 +134,10 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
         const look = wt ? { ...LOOK[m], map: wt.map, color: '#ffffff', roughness: wt.roughness } : { ...LOOK[m], ...(grain ? { map: grain, color: color || '#ffffff' } : color ? { color } : {}) };
         // see-through walls: still there for the light, but you can look through them
         const ghost = seeThrough && (m === 'wall' || m === 'trim');
+        const shine = (LOOK[m].metalness ?? 0) >= 0.4 ? { envMap: env } : {};
         return (
           <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass' && m !== 'frosted'} receiveShadow={!ghost} userData={{ material: m, ghost }}>
-            <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
+            <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, ...shine, transparent: true, opacity: 0.16, depthWrite: false } : { ...look, ...shine })} />
           </mesh>
         );
       })}

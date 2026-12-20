@@ -57,7 +57,9 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
   const art = useArt(parts.some((p) => p.art) ? f.art ?? '' : undefined);
-  const env = useMemo(() => (parts.some((p) => p.mirror || p.dark || p.screen || p.metal || p.glass) ? roomEnv(gl) : null), [parts, gl]);
+  // shiny parts need a room to reflect: a metal's colour is nearly all reflection, so without one it renders black
+  const shiny = look?.kind === 'metal' || look?.kind === 'glass';
+  const env = useMemo(() => (shiny || parts.some((p) => p.mirror || p.dark || p.screen || p.metal || p.glass) ? roomEnv(gl) : null), [parts, gl, shiny]);
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
   const shown = useScreen(f.media, on);
@@ -145,7 +147,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush) : torusGeometry(p.s[0], p.s[1], p.s[2]);
           return (
             <mesh key={i} geometry={geometry} scale={p.kind === 'lathe' ? p.s : [1, 1, 1]} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen} receiveShadow dispose={null}>
-              {own ?? <meshStandardMaterial color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} {...lit} />}
+              {own ?? <meshStandardMaterial color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} envMap={fin?.kind === 'metal' || glass ? env : null} {...lit} />}
             </mesh>
           );
         }
@@ -160,6 +162,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
             bumpScale={cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1}
             roughness={glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
             metalness={fin?.kind === 'metal' ? 0.85 : 0}
+            envMap={fin?.kind === 'metal' || glass ? env : null}
             transparent={glass}
             opacity={glass ? 0.32 : 1}
             depthWrite={!glass}
