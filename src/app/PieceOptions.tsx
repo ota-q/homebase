@@ -306,6 +306,10 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
       {piece.shape === 'rug' && <RugOptions piece={piece} edit={edit} compact={compact} />}
       {piece.shape === 'glasspanel' && <GlassOptions piece={piece} edit={edit} />}
+      {piece.shape === 'wallshelf' && (
+        <Seg label="Style" value={piece.variant === 'floating' ? 'floating' : piece.variant === 'channel' ? 'channel' : 'brackets'} options={{ brackets: 'Brackets', floating: 'Floating', channel: 'C-shaped' }}
+          onPick={(k) => edit({ variant: k === 'brackets' ? undefined : k })} />
+      )}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
       {piece.shape === 'projector' && (

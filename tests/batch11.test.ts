@@ -101,3 +101,14 @@ describe('platform bed', () => {
     expect(e.max[2]).toBeLessThanOrEqual(f.size[2] / 2 + 0.06);
   });
 });
+
+describe('wall shelves', () => {
+  it('come plain (no brackets) and C-shaped (a back, a shelf and a lip)', () => {
+    const plain = furnitureParts(piece('Floating wall shelf'));
+    expect(plain).toHaveLength(1);
+    const c = piece('C-shaped wall shelf'), parts = furnitureParts(c).filter((p) => p.kind === 'box');
+    expect(parts).toHaveLength(3);
+    expect(parts.some((p) => p.s[1] === c.size[1] && p.s[2] < 0.01)).toBe(true);
+    expect(furnitureParts(piece('Wall shelf')).length).toBeGreaterThan(1);
+  });
+});

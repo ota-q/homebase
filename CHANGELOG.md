@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Floating wall shelf**: a plain board on the wall, no brackets.
+- **C-shaped wall shelf**: one bent steel sheet (black to start): a back screwed to the wall, a shelf along the bottom and a lip along the top. Any wall shelf can switch between **Brackets**, **Floating** and **C-shaped**.
 - **Platform bed, upholstered headboard**: a mid-century bed with a thin wooden deck (rounded corners, wider than the mattress) on four splayed square legs, and a fabric headboard cushion held between two wooden arms that lean back. The wood takes the finish; the **Headboard** has its own colour, pattern or picture, like the duvet and pillows.
 - **Acacia** wood finish: warm, reddish brown with dark grain.
 - **Number of doors**: cabinets and wardrobes, wall cabinets, kitchen counters, kitchen and bathroom sink units, consoles and TV units can have as many doors across as you like (− and +; Auto goes back to what the width gives). Doors pair up with their handles where they meet. Dressers take **drawers across** and **rows of drawers**.

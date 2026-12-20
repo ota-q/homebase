@@ -36,7 +36,7 @@ export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'w
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform';
+export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -248,6 +248,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'console', name: 'Low console', shape: 'console', size: [1.6, 0.5, 0.4], color: '#8a6a4f' },
   { id: 'record', name: 'Record player & vinyl', shape: 'record', size: [0.6, 0.62, 0.42], color: '#a07f5f' },
   { id: 'wallshelf', name: 'Wall shelf', shape: 'wallshelf', size: [0.8, 0.04, 0.22], color: '#b39572', lift: 1.4 },
+  { id: 'floatshelf', name: 'Floating wall shelf', shape: 'wallshelf', variant: 'floating', size: [0.8, 0.04, 0.22], color: '#b39572', lift: 1.4 },
+  { id: 'cshelf', name: 'C-shaped wall shelf', shape: 'wallshelf', variant: 'channel', size: [0.6, 0.18, 0.15], color: '#1e1f22', lift: 1.3 },
   { id: 'wallshelves', name: 'Wall shelves (3)', shape: 'wallshelf', size: [0.9, 0.74, 0.24], color: '#b39572', lift: 1.0 },
   { id: 'wallcab', name: 'Wall cabinet', shape: 'wallcab', size: [0.8, 0.7, 0.35], color: '#e4e1da', lift: 1.45 },
   { id: 'rail', name: 'Clothes rail', shape: 'rail', size: [1.2, 1.6, 0.5], color: '#2f3237' },
@@ -776,6 +778,21 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
     }
     case 'wallshelf': {
+      // a plain board on the wall, its fixings hidden inside it
+      if (f.variant === 'floating') return [{ ...box(0, h / 2, 0, w, h, d), round: Math.min(0.004, h / 4) }];
+      if (f.variant === 'channel') {
+        // one bent steel sheet: a back screwed to the wall, and a shelf along the bottom and a lip along the top
+        const t = 0.003, holes: Part[] = [];
+        for (const x of [-w / 2 + 0.06, 0, w / 2 - 0.06]) for (const y of [0.025, h - 0.025]) {
+          holes.push({ kind: 'cyl', c: [x, y, -d / 2 + t + 0.0005], s: [0.004, 0.001, 0.004], tone: 1, color: '#d8d8d4', rot: [Math.PI / 2, 0, 0] });
+        }
+        return [
+          box(0, h / 2, -d / 2 + t / 2, w, h, t),
+          box(0, t / 2, 0, w, t, d),
+          box(0, h - t / 2, 0, w, t, d),
+          ...holes,
+        ];
+      }
       const n = Math.max(1, Math.round(h / 0.3) + 1), parts: Part[] = [];
       for (let k = 0; k < n; k++) parts.push(box(0, n > 1 ? 0.015 + ((h - 0.03) * k) / (n - 1) : h / 2, 0, w, n > 1 ? 0.03 : h, d));
       const x = w / 2 - Math.min(0.12, w * 0.15), tall = Math.max(h, 0.12);
