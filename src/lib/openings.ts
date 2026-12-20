@@ -9,6 +9,10 @@ export type WallItemKind = 'window' | 'door' | 'sliding' | 'barn' | 'mirror' | '
 
 /** Something in or on a wall: placed by its centre, `d` metres from the wall's start. */
 export interface WallItem {
+  /** Worked out when walls are built, never stored: a window that is the transom over door `over`, and a door's
+   *  top when a transom sits above it (`topped`, m from the floor). */
+  over?: string;
+  topped?: number;
   id: string;
   kind: WallItemKind;
   /** -1 = the room's outline, 0, 1… = one of its holes. */
@@ -125,7 +129,7 @@ export const isDoorway = (k: WallItemKind) => k === 'door' || k === 'sliding' ||
 const isUpper = (k: WallItemKind) => k === 'window' || k === 'mirror';
 
 /** Gap between a door's top and a window above it, m. */
-export const OVER_DOOR = 0.06;
+export const OVER_DOOR = 0.05;
 
 /**
  * A window (or mirror) that overlaps a door on the same wall goes above it instead, like a transom:
@@ -133,16 +137,30 @@ export const OVER_DOOR = 0.06;
  * height of the wall an item is on. Items that don't overlap are left alone.
  */
 export function stackItems(items: WallItem[], wallH: (it: WallItem) => number): WallItem[] {
-  return items.map((it) => {
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  // which window is whose transom is worked out afresh each time (a stored plan may carry an old answer)
+  items = items.map(({ over: _o, topped: _t, ...it }) => it);
+  const out = items.map((it) => {
     if (!isUpper(it.kind)) return it;
     const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2;
+    // under it: a doorway it overlaps, or one whose top it rests on (so it follows the door when the door moves)
     const under = items.filter((o) => o !== it && isDoorway(o.kind) && o.loop === it.loop && o.edge === it.edge
       && Math.min(t1, o.d + o.width / 2) - Math.max(t0, o.d - o.width / 2) > 0.02
-      && Math.min(it.sill + it.height, o.sill + o.height) - Math.max(it.sill, o.sill) > 0.005);
+      && (Math.min(it.sill + it.height, o.sill + o.height) - Math.max(it.sill, o.sill) > 0.005
+        || Math.abs(it.sill - (o.sill + o.height + OVER_DOOR)) < 0.03));
     if (!under.length) return it;
-    const sill = Math.max(...under.map((o) => o.sill + o.height)) + OVER_DOOR, top = wallH(it) - 0.04;
+    // it rests on the door's head and stays under the door's top trim, below the ceiling
+    const sill = Math.max(...under.map((o) => o.sill + o.height)) + OVER_DOOR, top = wallH(it) - OVER_DOOR - 0.08;
     const height = Math.max(0.1, Math.min(it.height, top - sill));
-    return { ...it, sill: Math.round(sill * 1000) / 1000, height: Math.round(height * 1000) / 1000 };
+    // a window over one door is its transom: exactly as wide as the door and in line with it
+    const door = under.length === 1 && it.kind === 'window' ? under[0] : undefined;
+    return { ...it, sill: r(sill), height: r(height), ...(door ? { d: door.d, width: door.width, over: door.id } : {}) };
+  });
+  // a door with a transom: its frame and trim run on up round the window
+  return out.map((it) => {
+    if (!isDoorway(it.kind)) return it;
+    const tr = out.find((o) => o.over === it.id);
+    return tr ? { ...it, topped: r(tr.sill + tr.height) } : it;
   });
 }
 

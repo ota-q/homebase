@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
-  type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
+  FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
 import { PAINTS } from '../lib/paints';
@@ -193,6 +193,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           {(piece.hang ?? 'clothes') !== 'none' && <SecondColour label={(piece.hang ?? 'clothes') === 'plants' ? 'Pots' : 'Their colour'} piece={piece} edit={edit} clear />}
         </>
       )}
+      {(FABRIC_PARTS[piece.shape] ?? []).map((k) => <FabricOptions key={k} part={k} piece={piece} edit={edit} compact={compact} />)}
       {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
@@ -211,6 +212,53 @@ function SecondColour({ label, piece, edit, clear }: { label: string; piece: Fur
         ))}
         <label className="sw custom" title="Any colour"><input type="color" aria-label={`${label} colour`} value={piece.pot ?? '#b8664a'} onChange={(e) => edit({ pot: e.target.value })} /></label>
       </div>
+    </>
+  );
+}
+
+const TEXTILES: [string, string][] = [
+  ['White', '#f3f1ec'], ['Linen', '#e2d8c6'], ['Sand', '#c9a27a'], ['Rust', '#b0563a'], ['Blush', '#e2b8ae'], ['Sage', '#a3b18f'],
+  ['Forest', '#3f5a45'], ['Sky', '#a9c2d6'], ['Navy', '#2f3d58'], ['Mustard', '#d2a23a'], ['Charcoal', '#45474c'],
+];
+
+/** One textile (a duvet, the pillows, a cushion cover): its colour, a pattern in a second colour, or a picture on its face. */
+function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean }) {
+  const [busy, setBusy] = useState('');
+  const tx: Textile = piece.fabrics?.[part] ?? {}, color = fabricColor(piece, part), motif = tx.motif ?? 'plain';
+  const set = (patch: Partial<Textile>) => edit({ fabrics: { ...(piece.fabrics ?? {}), [part]: { ...tx, ...patch } } });
+  const name = FABRICS[part].label;
+  return (
+    <>
+      <div className="seglabel">{name}</div>
+      <div className="swatches">
+        {TEXTILES.map(([n, c]) => <button key={c} className={'sw' + (color === c ? ' active' : '')} style={{ background: c }} title={n} aria-label={`${n} ${name.toLowerCase()}`} onClick={() => set({ color: c })} />)}
+        <label className="sw custom" title="Any colour"><input type="color" aria-label={`${name} colour`} value={color} onChange={(e) => set({ color: e.target.value })} /></label>
+      </div>
+      <div className="row" style={{ marginTop: 6, gap: 6 }}>
+        <select aria-label={`${name} pattern`} value={motif} onChange={(e) => set({ motif: e.target.value as Motif })}>
+          {(Object.keys(MOTIFS) as Motif[]).map((m) => <option key={m} value={m}>{MOTIFS[m]}</option>)}
+        </select>
+        {motif !== 'plain' && <label className="sw custom" title="Pattern colour" style={{ background: tx.ink ?? '#2b2d31' }}><input type="color" aria-label={`${name} pattern colour`} value={tx.ink ?? '#2b2d31'} onChange={(e) => set({ ink: e.target.value })} /></label>}
+      </div>
+      <div className="row" style={{ marginTop: 6 }}>
+        <label className="pill filepick">
+          {tx.image ? 'Change picture' : 'Add a picture'}
+          <input type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setBusy('Reading…');
+            try {
+              set({ image: (await smallImage(file, 768)).url });
+              setBusy('');
+            } catch {
+              setBusy('Could not read that picture. Try a JPEG or PNG.');
+            }
+          }} />
+        </label>
+        {tx.image && <button className="link" onClick={() => set({ image: undefined })}>Remove picture</button>}
+      </div>
+      {busy ? <p className="note">{busy}</p> : !compact && tx.image && <p className="note">The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</p>}
     </>
   );
 }

@@ -77,8 +77,8 @@ describe('walls with depth, flips and stacking', () => {
     p = updateItem(p, 0, win.id, { sill: 2.1, height: 0.3, width: 0.82 });
     const s = houseModel(p).solids;
     const front = s.filter((w) => w.m === 'wall' && Math.abs(w.c[2] + 0.05) < 1e-6 && Math.abs(w.c[0] - 2) < 0.3);
-    // between door head and window sill, and over the window: wall; nothing at the floor
-    expect(front.map((w) => +(w.c[1] - w.s[1] / 2).toFixed(2)).sort()).toEqual([2.04, 2.4]);
+    // between door head and window sill, and over the window (kept under the door's top trim, below the ceiling): wall; nothing at the floor
+    expect(front.map((w) => +(w.c[1] - w.s[1] / 2).toFixed(2)).sort()).toEqual([2.04, 2.37]);
     expect(s.filter((w) => w.m === 'glass')).toHaveLength(1);
     expect(s.filter((w) => w.m === 'door')).toHaveLength(1);
   });

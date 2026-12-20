@@ -5,6 +5,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Bedding**: beds have a duvet (its top turned back) and pillows, each with its own colour, a pattern (stripes, check, dots, grid, waves or floral, in a second colour) or a picture you upload, so they can match or not.
+- **Throw pillows** and a **lumbar pillow**, in any colour or pattern or with your own picture printed on the front; set them on a sofa, bed or chair.
+- **Standing desk, oak top**: on a standing desk the finish now goes on the top only, and the colour is the frame's (legs, feet and crossbar).
 - **Wall surfaces**: face walls with **concrete** (smooth or board-formed), **tile** (square, subway, hexagon, herringbone or fish scale, with tile width, colour and grout), **wallpaper** (upload a picture; it repeats across the wall at the width you set) or **wood** (vertical, horizontal or slats). One wall or the whole room, in the Walls tab.
 - **Deck tile floors**: squares of four slats laid in a basketweave, each turned a quarter from its neighbours (Floors tab, Deck tiles).
 - **Lamps as a picture grid** in the Lighting tab, like the furniture: pick one, then tap where it goes.
@@ -39,6 +42,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- A window over a door is now the door's transom: as wide as the door and in line with it, inside the door's frame and trim, instead of set back in the wall. It follows the door when the door is moved or resized, and its trim stays below the ceiling.
 - Walls, floors and ceilings no longer flicker while you turn, pan or zoom where two rooms share a wall or meet at a corner.
 - An uploaded picture now always shows in its frame (and a frameless canvas wraps the picture round its edges); a picked picture keeps its own colours.
 

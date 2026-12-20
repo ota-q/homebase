@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { FINISHES } from '../lib/finishes';
-import { furnitureParts, type FurnitureType } from '../lib/furniture';
+import { fabricColor, furnitureParts, type FurnitureType } from '../lib/furniture';
 import { finishTexture, roomEnv } from './finishTextures';
 import { finishedParts, tint } from './FurnitureModel';
 import { latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
@@ -16,7 +16,7 @@ const cache = new Map<string, string>();
 const waiting = new Map<string, { type: FurnitureType; done: Set<(url: string) => void> }>();
 let renderer: THREE.WebGLRenderer | null = null, busy = false;
 
-const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang]);
+const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang, t.fabrics ? JSON.stringify(t.fabrics).length : 0, t.fabrics?.duvet?.color, t.fabrics?.pillows?.color, t.fabrics?.cushion?.color]);
 
 function draw(type: FurnitureType): string {
   if (!renderer) {
@@ -36,7 +36,7 @@ function draw(type: FurnitureType): string {
   const group = new THREE.Group();
   parts.forEach((p, i) => {
     const fin = look && takes[i] ? look : undefined;
-    const color = p.pot && type.pot ? tint(type.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
+    const color = p.fabric ? tint(fabricColor(type, p.fabric), p.tone) : p.pot && type.pot ? tint(type.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
     const glass = fin?.kind === 'glass';
     const side = p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide;
     const mat = p.metal ? new THREE.MeshStandardMaterial({ color: '#d4d8dd', metalness: 1, roughness: 0.18, envMap: env, side })

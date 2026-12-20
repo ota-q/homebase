@@ -1,5 +1,5 @@
 import { rot, type Floorplan, type Pt, type Side } from './floorplan';
-import { furnitureParts, type Furniture } from './furniture';
+import { fabricColor, furnitureParts, type Furniture } from './furniture';
 import { FINISHES } from './finishes';
 import { stackItems, type WallItem } from './openings';
 import { inRoom } from './planEdit';
@@ -117,7 +117,7 @@ function pieceShapes(f: Furniture, y: number, across: (p: Pt) => number, depth: 
       const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => world(p.c[0] + x, p.c[2] + z));
       const ax = corners.map(across), xa = Math.min(...ax), xb = Math.max(...ax), ya = lift + p.c[1] - hy, yb = lift + p.c[1] + hy;
       const fin = f.finish && takes[i] ? FINISHES[f.finish] : undefined;
-      const fill = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      const fill = p.fabric ? tint(fabricColor(f, p.fabric), p.tone) : p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
       const sh: ElevShape = { kind: 'part', what: f.name, fill, pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball' || (p.kind === 'lathe' && (p.sq ?? 2) <= 2 && !!p.rot), ...(p.round ? { round: p.round } : {}) };
       return { d: depth(world(p.c[0], p.c[2])), sh };
     })

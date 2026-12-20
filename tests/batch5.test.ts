@@ -87,7 +87,10 @@ describe('furniture', () => {
     expect(sofa.filter((p) => p.round).length).toBeGreaterThan(4);
     expect(sofa.some((p) => !p.soft)).toBe(true);
     const bed = furnitureParts({ shape: 'bed', size: [1.6, 0.55, 2.1] });
+    // mattress, duvet and its turned-back top are rounded boxes; the two pillows are plump, pinched at the seam
     expect(bed.filter((p) => p.soft && p.round)).toHaveLength(3);
+    expect(bed.filter((p) => p.soft && p.kind === 'lathe')).toHaveLength(2);
+    expect(bed.filter((p) => p.fabric === 'pillows')).toHaveLength(2);
   });
   it('a new piece keeps its catalogue finish, plant and pot', () => {
     const t = CATALOG.find((c) => c.id === 'monstera')!;

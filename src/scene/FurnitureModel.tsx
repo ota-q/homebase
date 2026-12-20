@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { furnitureParts, type Furniture, type Part } from '../lib/furniture';
+import { fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
+import { motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
@@ -18,7 +19,7 @@ export function tint(color: string, tone: number) {
 
 /** Which parts take the finish: the hard ones, or all of them when a piece is soft all over (a rug, a pouf). */
 export function finishedParts(parts: Part[]): boolean[] {
-  const own = (p: Part) => p.pot || p.mirror || p.art || p.dark || p.screen || p.metal || !!p.color;
+  const own = (p: Part) => p.pot || p.mirror || p.art || p.dark || p.screen || p.metal || !!p.color || p.base || !!p.fabric;
   const hard = parts.some((p) => !p.soft && !own(p));
   return parts.map((p) => !own(p) && (hard ? !p.soft : true));
 }
@@ -40,6 +41,10 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
   const shown = useScreen(f.media, on);
+  // pictures printed on textiles (a duvet's top, a pillow's face)
+  const prints: Record<FabricPart, THREE.Texture | null> = {
+    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined),
+  };
   return (
     <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
@@ -72,6 +77,28 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
+        if (p.fabric) {
+          // a textile: its own colour, a pattern woven in, and a picture on its face if one was uploaded
+          const tx = f.fabrics?.[p.fabric], base = fabricColor(f, p.fabric), motif = tx?.motif && tx.motif !== 'plain' ? tx.motif : undefined;
+          const r = Math.max(0.001, Math.min(p.round ?? 0.001, Math.min(...p.s) / 2 - 1e-3)), print = tx?.image ? prints[p.fabric] : null;
+          // a pillow (a lathe) is `s` = half-width, thickness, half-length; the picture goes on the middle of its face
+          const pil = p.kind === 'lathe';
+          const face = pil ? { pos: [0, p.s[1] / 2 + 0.003, 0], rot: [-Math.PI / 2, 0, 0], w: p.s[0] * 1.1, h: p.s[2] * 1.1 }
+            : p.face === 'top' ? { pos: [0, p.s[1] / 2 + 0.002, 0], rot: [-Math.PI / 2, 0, 0], w: p.s[0] - 2 * r, h: p.s[2] - 2 * r } : { pos: [0, 0, p.s[2] / 2 + 0.002], rot: [0, 0, 0], w: p.s[0] - 2 * r, h: p.s[1] - 2 * r };
+          const cloth = <meshStandardMaterial key={motif ?? 'plain'} color={motif ? tint('#ffffff', p.tone) : tint(base, p.tone)} map={motif ? motifTexture(motif, base, tx?.ink ?? '#2b2d31') : null} roughness={0.95} {...lit} />;
+          return (
+            <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
+              {pil
+                ? <mesh geometry={latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
+                : <RoundedBox args={p.s} radius={r} smoothness={4} castShadow receiveShadow>{cloth}</RoundedBox>}
+              {print && p.face && (
+                <mesh geometry={plateGeometry(Math.max(0.02, face.w), Math.max(0.02, face.h), 0.001, Math.min(face.w, face.h) * 0.06)} position={face.pos as [number, number, number]} rotation={face.rot as [number, number, number]} dispose={null}>
+                  <meshStandardMaterial key={print.uuid} map={print} color={tint('#ffffff', p.tone)} roughness={0.95} {...lit} />
+                </mesh>
+              )}
+            </group>
+          );
+        }
         if (p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus') {
           const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq) : torusGeometry(p.s[0], p.s[1], p.s[2]);
           return (

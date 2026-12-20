@@ -224,6 +224,14 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
   };
   switch (it.kind) {
     case 'window': {
+      if (it.over) {
+        // a transom: in the door's own frame (the door draws the frame and trim round both), its glass in the
+        // middle of the wall and its bars at the frame's depth, so it lines up with the door face for face
+        box(t0, t1, y0, y1, 'glass', WALL / 2 - 0.006, 0.012);
+        const pc = paneCounts(it), bar = 0.03;
+        for (let k = 1; k < pc.cols; k++) { const t = t0 + ((t1 - t0) * k) / pc.cols; box(t - bar / 2, t + bar / 2, y0, y1, 'frame', -0.01, WALL + 0.02, col); }
+        break;
+      }
       const fr = (a: number, b: number, c: number, d: number) => box(a, b, c, d, 'frame', WALL / 2 - 0.03, 0.06, col);
       // the frame sits in the middle of the wall's depth, with the opening's sides showing round it
       fr(t0, t1, y0, y0 + f); fr(t0, t1, y1 - f, y1); fr(t0, t0 + f, y0, y1); fr(t1 - f, t1, y0, y1);
@@ -244,11 +252,18 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
     case 'opening':
     case 'sliding':
     case 'barn': {
-      // frame round the opening
-      box(t0 - f, t0, y0, y1, 'frame', -0.01, WALL + 0.02, col);
-      box(t1, t1 + f, y0, y1, 'frame', -0.01, WALL + 0.02, col);
+      // frame round the opening; with a transom above, the frame and trim run on up round it too, and the
+      // head over the door becomes the bar between door and window
+      const top = it.topped ?? y1;
+      box(t0 - f, t0, y0, top, 'frame', -0.01, WALL + 0.02, col);
+      box(t1, t1 + f, y0, top, 'frame', -0.01, WALL + 0.02, col);
       box(t0 - f, t1 + f, y1, y1 + f, 'frame', -0.01, WALL + 0.02, col);
-      if (it.kind !== 'barn') casing(true, false);
+      if (it.topped) box(t0 - f, t1 + f, top, top + f, 'frame', -0.01, WALL + 0.02, col);
+      if (it.kind !== 'barn' && indoor) {
+        box(t0 - CASING, t0, y0, top + CASING, 'trim', -0.018, 0.018);
+        box(t1, t1 + CASING, y0, top + CASING, 'trim', -0.018, 0.018);
+        box(t0 - CASING, t1 + CASING, top, top + CASING, 'trim', -0.018, 0.018);
+      }
       if (it.kind === 'door') {
         // drawn a little open, so which way it swings shows
         const end = !!it.hingeEnd, side = it.outward ? WALL : 0, ang = (Math.max(0, Math.min(110, it.swing ?? DOOR_SWING)) * Math.PI) / 180;

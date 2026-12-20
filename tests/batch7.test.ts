@@ -50,3 +50,33 @@ describe('new pieces and options', () => {
     expect(new Set(legs.map((p) => Math.sign(p.c[0]))).size).toBe(2);
   });
 });
+
+import { addItem } from '../src/lib/planEdit';
+import { updateItem } from '../src/lib/planEdit';
+
+describe('a window over a door (a transom)', () => {
+  const ref = { level: 0, room: 0, loop: -1 };
+  it('stays in line with the door after the door moves, and sits in the door frame, not behind it', () => {
+    const d = addItem(plan(), ref, 0, 1.2, 'door');
+    let p = addItem(d.plan, ref, 0, 1.25, 'window').plan;
+    const door = p.levels[0].rooms[0].items!.find((x) => x.kind === 'door')!;
+    p = updateItem(p, 0, door.id, { d: 1.5, width: 1 });
+    const s = houseModel(p).solids;
+    const glass = s.filter((x) => x.m === 'glass' && x.c[1] > 2.04);
+    expect(glass).toHaveLength(1);
+    expect(glass[0].c[0]).toBeCloseTo(1.5, 2);
+    expect(glass[0].s[0]).toBeCloseTo(1, 2);
+    // no window frame set back in the wall's middle: the bars round it are the door's, the wall's full depth
+    expect(s.some((x) => x.m === 'frame' && x.c[1] > 2.04 && x.s[2] < 0.1)).toBe(false);
+    // nothing pokes out above the wall
+    expect(Math.max(...s.map((x) => x.c[1] + x.s[1] / 2))).toBeLessThanOrEqual(2.6 + 1e-6);
+  });
+});
+
+describe('standing desk', () => {
+  it('a finish goes on the top; the frame keeps the colour', () => {
+    const parts = furnitureParts(piece('Standing desk, oak top'));
+    expect(parts.filter((p) => p.base).length).toBeGreaterThanOrEqual(4);
+    expect(parts.filter((p) => !p.base && !p.color)).toHaveLength(1);
+  });
+});

@@ -9,7 +9,7 @@ export type Shape =
   | 'sofa' | 'sectional' | 'armchair' | 'bed' | 'table' | 'chair' | 'stool' | 'bench' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'lamp' | 'box' | 'tv' | 'counter'
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
-  | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier';
+  | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -23,7 +23,7 @@ export const SHAPES: Record<Shape, string> = {
   mirror: 'Mirror (wall or floor)', picture: 'Picture frame, painting or poster', stove: 'Stove, range or cooker with oven', oven: 'Built-in wall oven',
   bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
   monitor: 'Computer monitor or all-in-one computer', laptop: 'Laptop (open)', walltv: 'Wall-mounted TV', dishwasher: 'Dishwasher',
-  wallrail: 'Wall-mounted rail or towel bar', humidifier: 'Humidifier or diffuser',
+  wallrail: 'Wall-mounted rail or towel bar', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
@@ -73,7 +73,25 @@ export interface Furniture {
   handle?: HandleStyle;
   /** Wall rails: what hangs on them. */
   hang?: HangStyle;
+  /** Beds and throw pillows: each textile's colour, pattern or picture (a bed's duvet and pillows apart). */
+  fabrics?: Fabrics;
 }
+
+/** The textiles of a piece: a bed's duvet and its pillows, or a throw pillow's cover. */
+export type FabricPart = 'duvet' | 'pillows' | 'cushion';
+export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
+export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
+/** One textile: its colour, a pattern in a second colour, or a picture printed on its face. */
+export interface Textile { color?: string; motif?: Motif; ink?: string; image?: string }
+export type Fabrics = Partial<Record<FabricPart, Textile>>;
+/** What each textile is called, and its colour before it's changed. */
+export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
+  duvet: { label: 'Duvet', color: '#ddd6c9' }, pillows: { label: 'Pillows', color: '#f3f1ec' }, cushion: { label: 'Cover', color: '#c9a27a' },
+};
+/** A textile part's colour: what was picked for it, else its usual colour (a cushion's is the piece's colour). */
+export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' ? f.color : FABRICS[k].color);
+/** The textiles each kind of piece has. */
+export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'] };
 
 export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent' | 'peperomia' | 'fern' | 'umbrella' | 'hoya';
 export const PLANTS: Record<PlantKind, string> = {
@@ -105,6 +123,7 @@ export interface FurnitureType {
   faucet?: FaucetStyle;
   handle?: HandleStyle;
   hang?: HangStyle;
+  fabrics?: Fabrics;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -113,6 +132,9 @@ export const CATALOG: FurnitureType[] = [
   { id: 'armchair', name: 'Armchair', shape: 'armchair', size: [0.85, 0.85, 0.85], color: '#8f8a82' },
   { id: 'bedq', name: 'Queen bed', shape: 'bed', size: [1.6, 0.55, 2.1], color: '#d9d6cf' },
   { id: 'bedd', name: 'Double bed', shape: 'bed', size: [1.4, 0.55, 2.0], color: '#d9d6cf' },
+  { id: 'cushion', name: 'Throw pillow', shape: 'cushion', size: [0.45, 0.45, 0.16], color: '#c9a27a' },
+  { id: 'lumbar', name: 'Lumbar pillow', shape: 'cushion', size: [0.55, 0.32, 0.14], color: '#8e9a84', fabrics: { cushion: { color: '#8e9a84', motif: 'stripes', ink: '#f1efe9' } } },
+  { id: 'standdeskoak', name: 'Standing desk, oak top', shape: 'standdesk', size: [1.4, 0.75, 0.7], color: '#2b2d31', finish: 'oak' },
   { id: 'beds', name: 'Single bed', shape: 'bed', size: [0.95, 0.5, 2.0], color: '#d9d6cf' },
   { id: 'dining', name: 'Dining table', shape: 'table', size: [1.8, 0.75, 0.9], color: '#9b7b5c' },
   { id: 'coffee', name: 'Coffee table', shape: 'table', size: [1.1, 0.42, 0.6], color: '#9b7b5c' },
@@ -178,7 +200,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'vanitycurved', name: 'Bathroom sink, curved tap', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb', faucet: 'curved' },
   { id: 'bathtub', name: 'Bathtub', shape: 'bathtub', size: [1.7, 0.58, 0.75], color: '#f4f4f2' },
   { id: 'box', name: 'Box', shape: 'box', size: [0.6, 0.6, 0.6], color: '#a0a4ab' },
-].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: Variant }).variant, hang: (t as { hang?: HangStyle }).hang, faucet: (t as { faucet?: FaucetStyle }).faucet, builtIn: true }));
+].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: Variant }).variant, hang: (t as { hang?: HangStyle }).hang, faucet: (t as { faucet?: FaucetStyle }).faucet, finish: (t as { finish?: Finish }).finish, fabrics: (t as { fabrics?: Fabrics }).fabrics, builtIn: true }));
 
 /** Catalogue entries that put stairs in rather than furniture. */
 export const STAIR_ENTRIES: { id: string; name: string; turn?: 'left' | 'right' }[] = [
@@ -195,7 +217,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.pot ? { pot: type.pot } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
   };
@@ -229,6 +251,11 @@ export interface Part {
   metal?: boolean;
   /** where a humidifier's mist comes out */
   fog?: boolean;
+  /** keeps the piece's colour when it has a finish (a standing desk's frame under a wooden top) */
+  base?: boolean;
+  /** a textile (duvet, pillows, a cushion's cover): takes that textile's colour and pattern; `face` is where a picture goes */
+  fabric?: FabricPart;
+  face?: 'top' | 'front';
   /** a colour of its own (towels, leaves on a rail), unless the piece's second colour (`pot`) is set */
   color?: string;
   c: [number, number, number];
@@ -330,15 +357,29 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
     }
     case 'bed': {
-      const base = h * 0.55;
-      return [
+      // the frame and headboard take the piece's colour and finish; the mattress is white; the duvet and the
+      // pillows are textiles of their own (each its own colour, pattern or picture)
+      const base = h * 0.55, z0 = -d / 2 + 0.06, n = w < 1.2 ? 1 : 2, pw = Math.min(0.68, (w - 0.16) / n - 0.04);
+      const dz = -d / 2 + 0.55, dd = d / 2 + 0.03 - dz;
+      const parts: Part[] = [
         box(0, base / 2, 0, w, base, d, 0.8),
-        pad(0, base + (h - base) / 2, 0.02, w - 0.04, h - base, d - 0.08, 1.15, 0.07),
+        { ...pad(0, base + (h - base) / 2, 0.02, w - 0.04, h - base, d - 0.08, 1, 0.07), color: '#f1efe9' },
         // headboard: about 40 cm above the mattress
         box(0, (h + 0.4) / 2, -d / 2 + 0.03, w + 0.04, h + 0.4, 0.06, 0.7),
-        pad(-w / 4 + 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.13, 0.36, 1.25, 0.06),
-        pad(w / 4 - 0.02, h + 0.06, -d / 2 + 0.3, w / 2 - 0.12, 0.13, 0.36, 1.25, 0.06),
+        // the duvet: over the mattress from below the pillows to the foot, hanging a little down the sides, its top turned back
+        { ...pad(0, (h + 0.045 + base * 0.95) / 2, dz + dd / 2, w + 0.03, h + 0.045 - base * 0.95, dd, 1, 0.05), fabric: 'duvet', face: 'top' },
+        { ...pad(0, h + 0.05, dz + 0.06, w + 0.02, 0.05, 0.16, 0.94, 0.025), fabric: 'duvet' },
       ];
+      for (let k = 0; k < n; k++) {
+        const x = n === 1 ? 0 : (k ? 1 : -1) * (pw / 2 + 0.03);
+        // propped a little against the headboard
+        parts.push({ ...pillow(x, h + 0.09, z0 + 0.2, pw, 0.15, 0.4), rot: [-0.3, 0, 0], fabric: 'pillows', face: 'top' });
+      }
+      return parts;
+    }
+    case 'cushion': {
+      // a throw pillow standing up: plump in the middle, pinched thin at its seam all round
+      return [{ ...pillow(0, h / 2, 0, w, Math.min(d, 0.2), h), rot: [Math.PI / 2, 0, 0], fabric: 'cushion', face: 'top' }];
     }
     case 'table':
     case 'desk':
@@ -498,11 +539,14 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'standdesk': {
       const x = w / 2 - Math.min(0.15, w * 0.12), top = 0.025;
       return [
+        // the top takes the finish; the frame (legs, feet, crossbar) keeps the piece's colour
         box(0, h - top / 2, 0, w, top, d),
-        box(-x, (h - top) / 2, 0, 0.07, h - top, 0.07, 0.45), box(x, (h - top) / 2, 0, 0.07, h - top, 0.07, 0.45),
-        box(-x, 0.015, 0, 0.07, 0.03, d - 0.06, 0.45), box(x, 0.015, 0, 0.07, 0.03, d - 0.06, 0.45),
-        box(0, h - top - 0.03, 0, 2 * x, 0.04, 0.05, 0.45),
-        box(w / 2 - 0.2, h - top - 0.015, d / 2 - 0.04, 0.12, 0.02, 0.05, 0.3),
+        ...[
+          box(-x, (h - top) / 2, 0, 0.07, h - top, 0.07, 1), box(x, (h - top) / 2, 0, 0.07, h - top, 0.07, 1),
+          box(-x, 0.015, 0, 0.07, 0.03, d - 0.06, 1), box(x, 0.015, 0, 0.07, 0.03, d - 0.06, 1),
+          box(0, h - top - 0.03, 0, 2 * x, 0.04, 0.05, 0.9),
+        ].map((p) => ({ ...p, base: true })),
+        { ...box(w / 2 - 0.2, h - top - 0.015, d / 2 - 0.04, 0.12, 0.02, 0.05, 0.3), color: '#2b2d31' },
       ];
     }
     case 'wallshelf': {
@@ -813,6 +857,12 @@ function seatsOf(f: { seats?: number; name?: string }): number | undefined {
 }
 
 /** A cylinder from a to b (stems, branches, cactus arms). */
+/** A pillow lying flat: `w` wide, `t` thick, `l` long, plump in the middle and pinched to a seam at its edge. */
+function pillow(x: number, y: number, z: number, w: number, t: number, l: number): Part {
+  return { kind: 'lathe', c: [x, y, z], s: [w / 2, t, l / 2], tone: 1, sq: 5, soft: true, profile: PILLOW };
+}
+const PILLOW: [number, number][] = [[0, 0], [0.5, 0.012], [0.75, 0.05], [0.9, 0.18], [0.97, 0.35], [1, 0.5], [0.97, 0.65], [0.9, 0.82], [0.75, 0.95], [0.5, 0.988], [0, 1]];
+
 function seg(a: [number, number, number], b: [number, number, number], r: number, tone: number): Part {
   const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(v[0], v[1], v[2]) || 1e-6;
   const t = Math.acos(Math.max(-1, Math.min(1, v[1] / L))), phi = Math.atan2(v[2], v[0]);
