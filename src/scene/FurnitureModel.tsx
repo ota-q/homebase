@@ -62,7 +62,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const projecting = f.shape === 'projector' && !!f.screenOn;
   // pictures printed on textiles (a duvet's top, a pillow's face)
   const prints: Record<FabricPart, THREE.Texture | null> = {
-    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined),
+    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined),
   };
   return (
     <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>

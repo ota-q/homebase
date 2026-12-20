@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Platform bed, upholstered headboard**: a mid-century bed with a thin wooden deck (rounded corners, wider than the mattress) on four splayed square legs, and a fabric headboard cushion held between two wooden arms that lean back. The wood takes the finish; the **Headboard** has its own colour, pattern or picture, like the duvet and pillows.
+- **Acacia** wood finish: warm, reddish brown with dark grain.
 - **Number of doors**: cabinets and wardrobes, wall cabinets, kitchen counters, kitchen and bathroom sink units, consoles and TV units can have as many doors across as you like (− and +; Auto goes back to what the width gives). Doors pair up with their handles where they meet. Dressers take **drawers across** and **rows of drawers**.
 - **Projector**: a small round projector tipped up on a stand (frosted foot, orange pivot knob). Switch it on and it throws its picture onto the wall it faces, as wide as the distance allows (83 cm per metre), with a faint cone of light from the lens. Show a picture or a GIF on it like any screen. **Tilt** tips the lens up 0–45°; turn it to aim it. Set it on a table by tapping the table.
 - **Countertop sink**: a boxy basin with straight sides and a flat rim, and a tall tap behind it (straight or curved). Tap a counter to stand it on top; elsewhere it stands at counter height.

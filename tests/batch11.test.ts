@@ -81,3 +81,23 @@ describe('door counts', () => {
     expect(drawerRows(f)).toBe(4);
   });
 });
+
+import { fabricPartsOf } from '../src/lib/furniture';
+
+describe('platform bed', () => {
+  it('has an acacia frame, splayed legs, and an upholstered headboard of its own colour', () => {
+    const f = piece('Platform bed, upholstered headboard');
+    expect(f.finish).toBe('acacia');
+    expect(fabricPartsOf(f)).toEqual(['headboard', 'duvet', 'pillows']);
+    expect(fabricPartsOf(piece('Queen bed'))).toEqual(['duvet', 'pillows']);
+    const parts = furnitureParts(f);
+    const head = parts.find((p) => p.fabric === 'headboard')!;
+    expect(head.c[1]).toBeGreaterThan(f.size[1]);
+    // four legs, each turned out
+    expect(parts.filter((p) => p.kind === 'box' && p.rot && Math.abs(p.rot[2]) > 0.1).length).toBe(4);
+    // nothing reaches past the deck across the floor
+    const e = extent(f);
+    expect(e.min[0]).toBeGreaterThanOrEqual(-f.size[0] / 2 - 0.06);
+    expect(e.max[2]).toBeLessThanOrEqual(f.size[2] / 2 + 0.06);
+  });
+});

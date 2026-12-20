@@ -36,7 +36,7 @@ export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'w
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open';
+export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -144,7 +144,7 @@ export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): 
 }
 
 /** The textiles of a piece: a bed's duvet and its pillows, or a throw pillow's cover. */
-export type FabricPart = 'duvet' | 'pillows' | 'cushion';
+export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard';
 export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
 export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
 /** One textile: its colour, a pattern in a second colour, or a picture printed on its face. */
@@ -153,11 +153,15 @@ export type Fabrics = Partial<Record<FabricPart, Textile>>;
 /** What each textile is called, and its colour before it's changed. */
 export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
   duvet: { label: 'Duvet', color: '#ddd6c9' }, pillows: { label: 'Pillows', color: '#f3f1ec' }, cushion: { label: 'Cover', color: '#c9a27a' },
+  headboard: { label: 'Headboard', color: '#d9cfbe' },
 };
 /** A textile part's colour: what was picked for it, else its usual colour (a cushion's is the piece's colour). */
 export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' ? f.color : FABRICS[k].color);
 /** The textiles each kind of piece has. */
 export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'] };
+/** The textiles a piece has: a platform bed's upholstered headboard as well as its bedding. */
+export const fabricPartsOf = (f: { shape: Shape; variant?: Variant }): FabricPart[] =>
+  f.shape === 'bed' && f.variant === 'platform' ? ['headboard', 'duvet', 'pillows'] : FABRIC_PARTS[f.shape] ?? [];
 
 export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent' | 'peperomia' | 'fern' | 'umbrella' | 'hoya';
 export const PLANTS: Record<PlantKind, string> = {
@@ -201,6 +205,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'sofa2', name: '2-seat sofa', shape: 'sofa', size: [1.6, 0.85, 0.9], color: '#7d8590', seats: 2 },
   { id: 'armchair', name: 'Armchair', shape: 'armchair', size: [0.85, 0.85, 0.85], color: '#8f8a82' },
   { id: 'bedq', name: 'Queen bed', shape: 'bed', size: [1.6, 0.55, 2.1], color: '#d9d6cf' },
+  { id: 'bedplatform', name: 'Platform bed, upholstered headboard', shape: 'bed', variant: 'platform', size: [1.72, 0.52, 2.2], color: '#7b4a2d', finish: 'acacia' },
   { id: 'bedd', name: 'Double bed', shape: 'bed', size: [1.4, 0.55, 2.0], color: '#d9d6cf' },
   { id: 'cushion', name: 'Throw pillow', shape: 'cushion', size: [0.45, 0.45, 0.16], color: '#c9a27a' },
   { id: 'lumbar', name: 'Lumbar pillow', shape: 'cushion', size: [0.55, 0.32, 0.14], color: '#8e9a84', fabrics: { cushion: { color: '#8e9a84', motif: 'stripes', ink: '#f1efe9' } } },
@@ -496,16 +501,20 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'bed': {
       // the frame and headboard take the piece's colour and finish; the mattress is white; the duvet and the
       // pillows are textiles of their own (each its own colour, pattern or picture)
-      const base = h * 0.55, z0 = -d / 2 + 0.06, n = w < 1.2 ? 1 : 2, pw = Math.min(0.68, (w - 0.16) / n - 0.04);
-      const dz = -d / 2 + 0.55, dd = d / 2 + 0.03 - dz;
+      const platform = f.variant === 'platform', frame = platform ? platformBed(w, h, d) : undefined;
+      const base = frame ? frame.top : h * 0.55, z0 = -d / 2 + (frame ? 0.1 : 0.06), n = w < 1.2 ? 1 : 2, pw = Math.min(0.68, (w - 0.16) / n - 0.04);
+      const mw = frame ? w - 0.09 : w - 0.04, md = frame ? d - 0.2 : d - 0.08, mz = frame ? 0.02 : 0.02;
+      const dz = -d / 2 + (frame ? 0.6 : 0.55), dd = (frame ? mz + md / 2 + 0.03 : d / 2 + 0.03) - dz;
       const parts: Part[] = [
-        box(0, base / 2, 0, w, base, d, 0.8),
-        { ...pad(0, base + (h - base) / 2, 0.02, w - 0.04, h - base, d - 0.08, 1, 0.07), color: '#f1efe9' },
-        // headboard: about 40 cm above the mattress
-        box(0, (h + 0.4) / 2, -d / 2 + 0.03, w + 0.04, h + 0.4, 0.06, 0.7),
+        ...(frame ? frame.parts : [
+          box(0, base / 2, 0, w, base, d, 0.8),
+          // headboard: about 40 cm above the mattress
+          box(0, (h + 0.4) / 2, -d / 2 + 0.03, w + 0.04, h + 0.4, 0.06, 0.7),
+        ]),
+        { ...pad(0, base + (h - base) / 2, mz, mw, h - base, md, 1, 0.07), color: '#f1efe9' },
         // the duvet: over the mattress from below the pillows to the foot, hanging a little down the sides, its top turned back
-        { ...pad(0, (h + 0.045 + base * 0.95) / 2, dz + dd / 2, w + 0.03, h + 0.045 - base * 0.95, dd, 1, 0.05), fabric: 'duvet', face: 'top' },
-        { ...pad(0, h + 0.05, dz + 0.06, w + 0.02, 0.05, 0.16, 0.94, 0.025), fabric: 'duvet' },
+        { ...pad(0, (h + 0.045 + base * 0.95) / 2, dz + dd / 2, mw + 0.07, h + 0.045 - base * 0.95, dd, 1, 0.05), fabric: 'duvet', face: 'top' },
+        { ...pad(0, h + 0.05, dz + 0.06, mw + 0.06, 0.05, 0.16, 0.94, 0.025), fabric: 'duvet' },
       ];
       for (let k = 0; k < n; k++) {
         const x = n === 1 ? 0 : (k ? 1 : -1) * (pw / 2 + 0.03);
@@ -1100,6 +1109,46 @@ function seatsOf(f: { seats?: number; name?: string }): number | undefined {
 }
 
 /** A cylinder from a to b (stems, branches, cactus arms). */
+/**
+ * A mid-century platform bed: a thin wooden deck with rounded front corners, wider and longer than the mattress,
+ * on four square legs that splay out; behind the mattress two wooden arms lean back and hold an upholstered
+ * headboard cushion. Its wood takes the piece's finish; the cushion is the 'headboard' textile.
+ */
+function platformBed(w: number, h: number, d: number): { top: number; parts: Part[] } {
+  const slab = 0.03, deck = Math.max(0.14, Math.min(0.26, h - 0.22)), top = deck + slab;
+  const wood = (p: Part): Part => p;
+  const parts: Part[] = [
+    // the deck, its front corners rounded off, and a rail under its edge all round
+    { kind: 'plate', c: [0, deck + slab / 2, 0], s: [w, d, slab], tone: 1, corner: 0.05, rot: [-Math.PI / 2, 0, 0] },
+    { kind: 'box', c: [0, deck - 0.03, 0], s: [w - 0.2, 0.06, d - 0.2], tone: 0.82 },
+    // a centre rail and slats under the mattress, seen only from low down
+    { kind: 'box', c: [0, deck - 0.03, 0], s: [0.05, 0.06, d - 0.24], tone: 0.78 },
+  ];
+  // four square legs, set in from the corners and splayed out (and a little forward and back)
+  const lt = 0.045, tz = 0.12, tx = 0.16;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const az = sx * 0.16, ax = -sz * 0.1, up = [-Math.sin(az), Math.cos(az) * Math.cos(ax), Math.cos(az) * Math.sin(ax)];
+    const L = deck / up[1], tp = [sx * (w / 2 - tx), deck, sz * (d / 2 - tz)];
+    parts.push(wood({ kind: 'box', c: [tp[0] - (up[0] * L) / 2, deck / 2, tp[2] - (up[2] * L) / 2], s: [lt, L, lt], tone: 0.95, rot: [ax, 0, az] }));
+  }
+  // the headboard: two arms from the deck's back corners leaning back, and the cushion held between them
+  const lean = -0.2, cw = w - 0.12, cushH = 0.42, cushT = 0.1;
+  const rise = Math.cos(lean), back = Math.sin(lean);
+  // the arms stop a little under the cushion's top edge, broad where they meet the deck and narrowing up
+  const armH = (h - 0.04 + cushH * rise - 0.07 - top) / rise;
+  for (const sx of [-1, 1]) {
+    const x = sx * (w / 2 - 0.035), z = -d / 2 + 0.07;
+    parts.push({ kind: 'box', c: [x, top + (armH * rise) / 2, z + (armH * back) / 2], s: [0.035, armH, 0.06], tone: 1, round: 0.008, rot: [lean, 0, 0] });
+    parts.push({ kind: 'box', c: [x, top + (armH * 0.3 * rise) / 2, z + (armH * 0.3 * back) / 2 + 0.03], s: [0.035, armH * 0.3, 0.06], tone: 1, round: 0.008, rot: [lean - 0.25, 0, 0] });
+  }
+  // the cushion sits from just above the mattress to the arms' tops, leaning with them
+  const cy = h - 0.04 + (cushH * rise) / 2, along = (cy - top) / rise, cz = -d / 2 + 0.06 + along * back + 0.015;
+  parts.push({ kind: 'box', c: [0, cy, cz], s: [cw, cushH, cushT], tone: 1, round: 0.045, soft: true, cloth: 'weave', fabric: 'headboard', face: 'front', rot: [lean, 0, 0] });
+  // a board behind the cushion between the arms
+  parts.push({ kind: 'box', c: [0, cy - 0.02, cz - cushT / 2 - 0.012], s: [cw, cushH - 0.04, 0.018], tone: 0.88, rot: [lean, 0, 0] });
+  return { top, parts };
+}
+
 /** Pieces whose doors (or drawers) can be counted, and how many they get from their width when not set. */
 export const DOORED: Partial<Record<Shape, (w: number) => number>> = {
   cabinet: (w) => (w > 0.7 ? 2 : 1), wallcab: (w) => (w < 0.5 ? 1 : 2), sink: (w) => (w > 0.6 ? 2 : 1), vanity: (w) => (w > 0.5 ? 2 : 1),
