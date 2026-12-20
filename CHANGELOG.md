@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Turn lamps**: any lamp can be turned to any angle. Use the **Turn** slider (1° steps) in its card or the Lighting tab, the ⟲ ⟳ buttons on its card, or R (Shift+R turns the other way), like furniture. A desk lamp swings its arm round, and an aimed light turns with its lamp.
+- **See past what's against the walls**: with **See-through** walls, furniture standing against a wall or hanging on one (wardrobes, shelves, TVs, pictures) fades with the wall, so you can look into the room past it. So do lamps on or beside a wall. The piece or lamp you've picked stays solid, and faded ones can still be tapped.
 - **Floating wall shelf**: a plain board on the wall, no brackets.
 - **C-shaped wall shelf**: one bent steel sheet (black to start): a back screwed to the wall, a shelf along the bottom and a lip along the top. Any wall shelf can switch between **Brackets**, **Floating** and **C-shaped**.
 - **Platform bed, upholstered headboard**: a mid-century bed with a thin wooden deck (rounded corners, wider than the mattress) on four splayed square legs, and a fabric headboard cushion held between two wooden arms that lean back. The wood takes the finish; the **Headboard** has its own colour, pattern or picture, like the duvet and pillows.

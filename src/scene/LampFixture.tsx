@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
 import { latheGeometry } from './partGeometry';
+import { useGhost } from './ghost';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
 
@@ -116,12 +117,15 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
  * One lamp: its fixture and its light, tagged so a tap can pick it. A picked lamp glows inside a bright box,
  * like a picked piece of furniture.
  */
-export function LampFixture({ l, selected }: { l: Lamp; selected: boolean }) {
+export function LampFixture({ l, selected, ghost = false }: { l: Lamp; selected: boolean; ghost?: boolean }) {
   const [c, size] = lampBounds(l);
+  // on or against a see-through wall it fades with the wall (unless it's the picked one)
+  const root = useRef<THREE.Group>(null);
+  useGhost(root, ghost && !selected);
   // a resized lamp grows from where it's fixed (the floor, table, wall or ceiling), not from its bulb
   const k = l.scale ?? 1, A: [number, number, number] = [l.position[0], l.mount ?? l.position[1], l.position[2]];
   return (
-    <group userData={{ lampId: l.id }} position={A} scale={k}>
+    <group ref={root} userData={{ lampId: l.id }} position={A} scale={k}>
       <group position={[-A[0], -A[1], -A[2]]}>
         <Fixture l={l} selected={false} />
         {selected && (
@@ -146,7 +150,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     case 'table': {
       const h = y - mount; // base to light
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {point(l, c)}
           <mesh position={[0, -h + 0.015, 0]} castShadow><cylinderGeometry args={[0.08, 0.09, 0.03, 20]} /><meshStandardMaterial color={METAL} roughness={0.4} metalness={0.5} /></mesh>
           <mesh position={[0, -h / 2, 0]}><cylinderGeometry args={[0.012, 0.012, h, 8]} /><meshStandardMaterial color={METAL} /></mesh>
@@ -179,7 +183,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     case 'floor': {
       const h = y - mount;
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {point(l, c)}
           <mesh position={[0, -h + 0.015, 0]} castShadow><cylinderGeometry args={[0.14, 0.15, 0.03, 24]} /><meshStandardMaterial color={METAL} roughness={0.4} metalness={0.5} /></mesh>
           <mesh position={[0, -h / 2, 0]} castShadow><cylinderGeometry args={[0.014, 0.014, h, 8]} /><meshStandardMaterial color={METAL} /></mesh>
@@ -192,7 +196,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     case 'paper': {
       const cord = Math.max(0.05, mount - y);
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {point(l, c)}
           <mesh position={[0, cord / 2, 0]}><cylinderGeometry args={[0.005, 0.005, cord, 6]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
           {f === 'paper' ? (
@@ -214,7 +218,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     }
     case 'pot':
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           <Down l={l} c={c} angle={0.62} sel={selected} />
           <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.055, 24]} />{glow}</mesh>
           <mesh position={[0, 0.022, 0]} rotation={[Math.PI / 2, 0, 0]}><ringGeometry args={[0.055, 0.075, 24]} /><meshStandardMaterial color="#f4f4f2" side={THREE.DoubleSide} /></mesh>
@@ -222,7 +226,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       );
     case 'puck':
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {(l.mount ?? y) > y ? <Down l={{ ...l, intensity: l.intensity * 0.6 }} c={c} angle={0.95} sel={selected} /> : point(l, c, 0.5)}
           <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" emissive={c} emissiveIntensity={1.2} /></mesh>
         </group>
@@ -273,7 +277,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     }
     default:
       return (
-        <group key={key} position={l.position}>
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {point(l, c)}
           <mesh><sphereGeometry args={[selected ? 0.09 : 0.07, 16, 12]} />{glow}</mesh>
         </group>

@@ -69,3 +69,28 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     default: return { position: [x + n[0] * 0.2, y + n[1] * 0.2, z + n[2] * 0.2] };
   }
 }
+
+const norm360 = (d: number) => ((Math.round(d) % 360) + 360) % 360;
+
+/** A lamp's turn measured from the plan's main walls, degrees 0–359 (three turns the other way to the plan). */
+export const lampTurn = (l: Pick<Lamp, 'yaw'>, planAngle: number) => norm360(((-(l.yaw ?? 0) - planAngle) * 180) / Math.PI);
+
+/**
+ * Turn a lamp to `degrees` from the main walls (snapped to `snap`, 0 = free), about its own light.
+ * An aimed light's target swings round with it.
+ */
+export function turnLamp(l: Pick<Lamp, 'yaw' | 'position' | 'target'>, degrees: number, planAngle: number, snap = 0): Pick<Lamp, 'yaw' | 'target'> {
+  const d = snap > 0 ? Math.round(degrees / snap) * snap : degrees;
+  const yaw = -((norm360(d) * Math.PI) / 180) - planAngle, by = yaw - (l.yaw ?? 0);
+  if (!l.target) return { yaw };
+  const [x, , z] = l.position, dx = l.target[0] - x, dz = l.target[2] - z, c = Math.cos(by), s = Math.sin(by);
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  // three's rotation.y: x' = x cos + z sin, z' = −x sin + z cos
+  return { yaw, target: [r(x + dx * c + dz * s), l.target[1], r(z - dx * s + dz * c)] };
+}
+
+/** Is the lamp fixed to a wall or standing against one (within 20 cm of its face)? */
+export function lampAgainstWall(plan: Floorplan, l: Pick<Lamp, 'position' | 'mount'>): boolean {
+  const [x, y, z] = l.position, level = levelAt(plan, Math.min(y, l.mount ?? y) + 0.01);
+  return !!nearestWall(plan, level, [x, z], 0.2);
+}

@@ -103,3 +103,9 @@ export function nearCentre(f: Furniture, p: Pt, share = 0.6): boolean {
   const hw = Math.max(0.12, (f.size[0] / 2) * share), hd = Math.max(0.12, (f.size[2] / 2) * share);
   return Math.abs(x) <= hw && Math.abs(z) <= hd;
 }
+
+/** Does the piece stand against a wall (or hang on one): within 5 cm of a wall of its room? */
+export function againstWall(plan: Floorplan, f: Furniture): boolean {
+  const g = wallGap(plan, f);
+  return g !== undefined && g <= 0.05;
+}

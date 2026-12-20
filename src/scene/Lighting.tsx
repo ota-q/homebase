@@ -7,6 +7,7 @@ import { sunAt, today } from '../lib/site';
 import { usePlan } from '../store/usePlan';
 import { useView } from '../store/useView';
 import { LampFixture } from './LampFixture';
+import { lampAgainstWall } from '../lib/lamps';
 import { useTool } from '../store/useTool';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
@@ -16,7 +17,9 @@ const NIGHT = new THREE.Color(0x07080a), DAY = new THREE.Color(0x1b1e23);
 export function Lighting({ target }: { target: [number, number, number] }) {
   const { timeOfDay, sunAzimuth, lamps, selectedLamp, site, date } = useView();
   const tab = useTool((s) => s.tool);
-  const planAngle = usePlan((s) => s.plan?.angle ?? 0);
+  const planAngle = usePlan((s) => s.plan?.angle ?? 0), plan = usePlan((s) => s.plan);
+  // lamps on or against see-through walls fade with them
+  const see = useView((s) => s.walls) === 'see';
   const sun = site ? sunAt(site, date ?? today(), timeOfDay, planAngle) : sunFor(timeOfDay, sunAzimuth);
   const scene = useThree((s) => s.scene); 
   scene.background = useMemo(() => NIGHT.clone().lerp(DAY, sun.elevation), [sun.elevation]);
@@ -52,7 +55,7 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         e.stopPropagation();
         useView.getState().set({ selectedLamp: o.userData.lampId as string });
       }}>
-        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'lighting' && l.id === selectedLamp} />)}
+        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'lighting' && l.id === selectedLamp} ghost={see && !!plan && lampAgainstWall(plan, l)} />)}
       </group>
     </>
   );

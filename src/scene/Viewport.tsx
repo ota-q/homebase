@@ -14,10 +14,10 @@ import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
 import { MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
 import { PieceOptions } from '../app/PieceOptions';
-import { FIXTURES, placeLamp } from '../lib/lamps';
+import { FIXTURES, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
 import { LampControls } from '../app/LightingPanel';
 import { lampBounds } from './LampFixture';
-import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
+import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { useView } from '../store/useView';
@@ -75,6 +75,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
   const { camera, gl, scene } = useThree();
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const tool = useTool((s) => s.tool), selected = useTool((s) => s.selected);
+  // with see-through walls, what stands against them fades too, so you can see into the room past it
+  const see = useView((s) => s.walls) === 'see';
   const [draft, setDraft] = useState<{ id: string; at: [number, number]; copy?: Furniture }>();
   const furniture = plan.furniture ?? [];
   const live = useRef({ plan, tool, controls });
@@ -273,7 +275,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     <group>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
-        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} />;
+        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} ghost={see && againstWall(plan, shown)} />;
       })}
       {draft?.copy && <FurniturePiece key={draft.copy.id} f={{ ...draft.copy, at: draft.at }} y={plan.levels[draft.copy.level]?.y ?? 0} selected />}
       {chip && <PieceChip plan={plan} f={chip} leaving={leaving} />}
@@ -358,6 +360,10 @@ function LampLayer() {
         const [x, y, z] = lamp.position, to = nudge(e, [x, z], p), dx = to[0] - x, dz = to[1] - z;
         const r = (n: number) => Math.round(n * 1000) / 1000;
         v.updateLamp(lamp.id, { position: [r(to[0]), y, r(to[1])], ...(lamp.target ? { target: [r(lamp.target[0] + dx), lamp.target[1], r(lamp.target[2] + dz)] as [number, number, number] } : {}) });
+      } else if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey) {
+        // R turns it (Shift+R the other way), like a piece of furniture
+        const a = p?.angle ?? 0, snap = v.snap || 15;
+        v.updateLamp(lamp.id, turnLamp(lamp, lampTurn(lamp, a) + (e.shiftKey ? snap : -snap), a, snap));
       } else if (e.key === 'Escape') {
         v.set({ selectedLamp: undefined });
       }
@@ -374,17 +380,21 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const [more, setMore] = useState(false);
   const placing = useTool((s) => s.lampPlacing);
   const [c, size] = lampBounds(l), k = l.scale ?? 1, base = l.mount ?? l.position[1];
+  const planAngle = usePlan((s) => s.plan?.angle ?? 0), snap = useView((s) => s.snap) || 15;
+  const turn = (by: number) => useView.getState().updateLamp(l.id, turnLamp(l, lampTurn(l, planAngle) + by, planAngle, snap));
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="row"><b>{l.name}</b><span className="mute">{FIXTURES[l.fixture ?? 'bulb'].label}</span></div>
+        <div className="row"><b>{l.name}</b><span className="mute">{FIXTURES[l.fixture ?? 'bulb'].label} · {lampTurn(l, planAngle)}°</span></div>
         <div className="row" style={{ marginTop: 6 }}>
+          <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
+          <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
           <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${l.name}`} onClick={() => useView.getState().removeLamp(l.id)}>Delete</button>
         </div>
         {more && <div className="cardopts"><LampControls lamp={l} /></div>}
-        <small className="mute">Arrow keys slide it; Move puts it on a surface you tap</small>
+        <small className="mute">Arrow keys slide it, R turns it; Move puts it on a surface you tap</small>
       </div>
     </Html>
   );

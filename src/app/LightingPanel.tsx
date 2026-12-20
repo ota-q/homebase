@@ -2,7 +2,7 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { FIXTURES, LIGHT_COLORS, placeLamp } from '../lib/lamps';
+import { FIXTURES, LIGHT_COLORS, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { LampThumb } from './LampThumb';
@@ -41,6 +41,11 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
         <label htmlFor={'lsize' + lamp.id}>Size</label>
         <input id={'lsize' + lamp.id} type="range" min={0.4} max={2.5} step={0.05} value={lamp.scale ?? 1} onChange={(e) => up({ scale: +e.target.value === 1 ? undefined : +e.target.value })} />
         <output>{Math.round((lamp.scale ?? 1) * 100)}%</output>
+      </div>
+      <div className="row">
+        <label htmlFor={'lturn' + lamp.id}>Turn</label>
+        <input id={'lturn' + lamp.id} type="range" min={0} max={359} step={1} value={lampTurn(lamp, plan?.angle ?? 0)} onChange={(e) => up(turnLamp(lamp, +e.target.value, plan?.angle ?? 0))} />
+        <output>{lampTurn(lamp, plan?.angle ?? 0)}°</output>
       </div>
       {(fixture === 'strip' || fixture === 'track') && (
         <div className="row">

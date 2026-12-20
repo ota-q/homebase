@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import type { Floorplan } from '../src/lib/floorplan';
+import type { Furniture } from '../src/lib/furniture';
+import { againstWall } from '../src/lib/furnitureMove';
+import { lampAgainstWall, lampTurn, turnLamp } from '../src/lib/lamps';
+import { applyGhost, GHOST_OPACITY } from '../src/scene/ghost';
+
+const plan: Floorplan = { angle: 0.3, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
+const flat: Floorplan = { ...plan, angle: 0 };
+
+describe('turning lamps', () => {
+  it('turns to any angle from the main walls, or snapped', () => {
+    const l = { position: [1, 1, 1] as [number, number, number], yaw: -plan.angle };
+    expect(lampTurn(l, plan.angle)).toBe(0);
+    expect(lampTurn({ ...l, ...turnLamp(l, 37, plan.angle) }, plan.angle)).toBe(37);
+    expect(lampTurn({ ...l, ...turnLamp(l, 37, plan.angle, 15) }, plan.angle)).toBe(30);
+    expect(lampTurn({ ...l, ...turnLamp(l, -10, plan.angle) }, plan.angle)).toBe(350);
+  });
+  it('swings an aimed light round with it', () => {
+    const l = { position: [0, 2, 0] as [number, number, number], yaw: 0, target: [1, 0, 0] as [number, number, number] };
+    const t = turnLamp(l, -90, 0).target!; // three's +90° about y takes +x to −z
+    expect(t[0]).toBeCloseTo(0); expect(t[1]).toBe(0); expect(t[2]).toBeCloseTo(-1);
+  });
+});
+
+describe('against the wall', () => {
+  const desk: Furniture = { id: 'd', name: 'Desk', shape: 'desk', level: 0, at: [2, 0.31], angle: 0, size: [1.2, 0.75, 0.6], color: '#888' };
+  it('finds pieces touching a wall, not ones out in the room', () => {
+    expect(againstWall(flat, desk)).toBe(true);
+    expect(againstWall(flat, { ...desk, at: [2, 1.5] })).toBe(false);
+    expect(againstWall(flat, { ...desk, at: [20, 20] })).toBe(false);
+  });
+  it('finds lamps on or by a wall', () => {
+    expect(lampAgainstWall(flat, { position: [2, 1.6, 0.12] })).toBe(true);
+    expect(lampAgainstWall(flat, { position: [2, 1.6, 1.5], mount: 0 })).toBe(false);
+  });
+});
+
+describe('ghosting', () => {
+  it('fades every material and puts each back as it was', () => {
+    const g = new THREE.Group();
+    const a = new THREE.MeshStandardMaterial(), b = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, depthWrite: false });
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(), a), new THREE.Mesh(new THREE.BoxGeometry(), b));
+    applyGhost(g, true); applyGhost(g, true);
+    expect(a.transparent).toBe(true); expect(a.opacity).toBeCloseTo(GHOST_OPACITY); expect(a.depthWrite).toBe(false);
+    expect(b.opacity).toBeCloseTo(0.5 * GHOST_OPACITY);
+    applyGhost(g, false);
+    expect(a.transparent).toBe(false); expect(a.opacity).toBe(1); expect(a.depthWrite).toBe(true);
+    expect(b.transparent).toBe(true); expect(b.opacity).toBe(0.5); expect(b.depthWrite).toBe(false);
+  });
+});

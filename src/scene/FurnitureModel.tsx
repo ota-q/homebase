@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { extent, fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
@@ -13,6 +13,7 @@ import { RugModel } from './RugModel';
 import { MirrorGlass } from './MirrorGlass';
 import { usePillow } from './pillowModel';
 import { ProjectedPicture } from './ProjectedPicture';
+import { useGhost } from './ghost';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -44,7 +45,10 @@ function spanned(t: THREE.Texture, span: [number, number]): THREE.Texture {
 const SCREEN_GLOW = 0.05;
 
 /** One piece of furniture on its floor. */
-export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; selected?: boolean }) {
+/** `ghost`: it stands against a see-through wall, so it's faded too (unless it's the picked piece). */
+export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture; y: number; selected?: boolean; ghost?: boolean }) {
+  const root = useRef<THREE.Group>(null);
+  useGhost(root, ghost && !selected);
   const parts = useMemo(() => furnitureParts(f), [f]);
   const takes = useMemo(() => finishedParts(parts), [parts]);
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
@@ -65,7 +69,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
     duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined),
   };
   return (
-    <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
+    <group ref={root} position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
       {selected && (
         <mesh position={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]} raycast={() => null}>
