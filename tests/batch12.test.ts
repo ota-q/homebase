@@ -155,3 +155,12 @@ describe('laying pieces down', () => {
     expect(f.lie).toBe('side');
   });
 });
+
+import { FINISHES } from '../src/lib/finishes';
+describe('brushed steel', () => {
+  it('is a grained metal', () => {
+    expect(FINISHES.brushed.kind).toBe('metal');
+    expect(FINISHES.brushed.grain).toBeTruthy();
+    expect(FINISHES.metal.grain).toBeFalsy();
+  });
+});

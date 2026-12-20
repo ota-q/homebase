@@ -103,8 +103,11 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
       {f.shape !== 'rug' && parts.map((p, i) => {
         if (p.seam && pillow) return null;
         const fin = look && takes[i] ? look : undefined;
-        const color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+        const color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || (fin.kind === 'metal' && !fin.grain) ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
         const glass = fin?.kind === 'glass';
+        // three builds a material's shader once: a finish that brings a reflection or a grain picture needs a new
+        // material (just setting envMap or map on the old one leaves it unreflective, and metal then renders black)
+        const shaderKey = `|${fin?.kind ?? ''}|${fin && map ? map.uuid : ''}`;
         // lathes (basins, bowls, bins) are open: both sides of their surface show
         const lit = { emissive: selected ? '#ffb45c' : '#000000', emissiveIntensity: selected ? 0.35 : 0, side: p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide };
         // mirror glass, the picture, and dark glass have looks of their own
@@ -162,7 +165,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush) : torusGeometry(p.s[0], p.s[1], p.s[2]);
           return (
             <mesh key={i} geometry={geometry} scale={p.kind === 'lathe' ? p.s : [1, 1, 1]} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen} receiveShadow dispose={null}>
-              {own ?? <meshStandardMaterial color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} envMap={fin?.kind === 'metal' || glass ? env : null} {...lit} />}
+              {own ?? <meshStandardMaterial key={shaderKey} color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} envMap={fin?.kind === 'metal' || glass ? env : null} {...lit} />}
             </mesh>
           );
         }
@@ -170,12 +173,12 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
         const cl = p.cloth && !fin ? clothMaps(p.cloth, p.cloth === 'weave' ? [30, 30] : p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]) : null;
         const material = own ?? (
           <meshStandardMaterial
-            key={cl ? 'cloth' : 'plain'}
+            key={(cl ? 'cloth' : 'plain') + shaderKey}
             color={color}
             map={cl ? cl.map : fin && map ? map : null}
             bumpMap={cl?.bump ?? null}
             bumpScale={cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1}
-            roughness={glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
+            roughness={glass ? 0.05 : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
             metalness={fin?.kind === 'metal' ? 0.85 : 0}
             envMap={fin?.kind === 'metal' || glass ? env : null}
             transparent={glass}

@@ -5,10 +5,14 @@ import { FINISHES, type Finish } from '../lib/finishes';
 
 const cache = new Map<Finish, THREE.Texture | null>();
 
-/** A small repeating picture of a finish: wood grain or marble veins (glass and metal have none). */
+/**
+ * A small repeating picture of a finish: wood grain, marble veins, or brushed steel's fine streaks (glass and
+ * polished metal have none).
+ */
 export function finishTexture(f: Finish): THREE.Texture | null {
   if (cache.has(f)) return cache.get(f)!;
   const look = FINISHES[f];
+  if (look.kind === 'metal' && look.grain && typeof document !== 'undefined') return brushed(f);
   if ((look.kind !== 'wood' && look.kind !== 'stone') || typeof document === 'undefined') {
     cache.set(f, null);
     return null;
@@ -61,13 +65,53 @@ export function finishTexture(f: Finish): THREE.Texture | null {
   return tex;
 }
 
-let env: THREE.Texture | null = null;
-/** A soft, generic room for mirrors and dark glass to reflect (made once, no download). */
+/**
+ * Brushed metal: hundreds of hair-fine streaks all running one way, a little lighter or darker than the metal, so
+ * reflections smear along them the way they do on a stainless fridge door.
+ */
+function brushed(f: Finish): THREE.Texture {
+  const look = FINISHES[f], S = 512, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = look.base;
+  g.fillRect(0, 0, S, S);
+  let seed = 7919;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 1400; k++) {
+    const y = rnd() * S, x = rnd() * S, len = S * (0.2 + rnd() * 0.8), light = rnd() > 0.5;
+    g.globalAlpha = 0.05 + rnd() * 0.12;
+    g.strokeStyle = light ? '#e8ebee' : look.grain!;
+    g.lineWidth = 0.5 + rnd() * 0.9;
+    g.beginPath();
+    g.moveTo(x - len / 2, y);
+    g.lineTo(x + len / 2, y + (rnd() - 0.5) * 0.6);
+    g.stroke();
+    // streaks run off one side and on at the other, so the picture repeats without a seam
+    if (x - len / 2 < 0 || x + len / 2 > S) {
+      const shift = x - len / 2 < 0 ? S : -S;
+      g.beginPath(); g.moveTo(x - len / 2 + shift, y); g.lineTo(x + len / 2 + shift, y); g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  cache.set(f, tex);
+  return tex;
+}
+
+const envs = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+/** A soft, generic room for mirrors, metal and dark glass to reflect (made once per renderer, no download).
+ *  One per renderer: a texture made in the thumbnail renderer's GL context is empty in the main view's,
+ *  which rendered steel black whenever a thumbnail had made it first. */
 export function roomEnv(gl: THREE.WebGLRenderer): THREE.Texture {
-  if (env) return env;
+  const hit = envs.get(gl);
+  if (hit) return hit;
   const pm = new THREE.PMREMGenerator(gl);
-  env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   pm.dispose();
+  envs.set(gl, env);
   return env;
 }
 

@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Brushed steel** finish: satin steel with fine lengthwise streaks, next to Steel in the finishes.
 - **Lay pieces down**: any piece (furniture or IKEA) can stand **Upright**, lie **On its side** (a tall bookcase laid long and low, its shelves turned into upright dividers) or lie **On its back** (front facing up). Pick it under **Stands** in Edit. Its footprint, selection box, height and what can stand on top all follow, and Width/Height/Depth stay as the piece is made.
 - **IKEA catalogue**: the Furniture tab has a second catalogue, **IKEA**, with about 36,000 IKEA products. Search by name (BILLY, KIVIK), by what it is (bookcase, sofa) or by colour, or browse a category. Each product shows its photo and size, with a link to its IKEA page. Pick one and its 3D model downloads (usually a few hundred KB), then tap the floor or a wall to place it. It's drawn with IKEA's own model, colours and materials, at its real size, and moves, turns, resizes and saves like any piece. The list and every model you've used are kept in your browser, so placed IKEA pieces still show offline. The models and photos come from a public dataset on Hugging Face and aren't part of the app; they're IKEA's.
 - **Sunset lamp**: a round projection lamp on a thin stand that throws a glowing circle of colour onto the wall (or ceiling) it faces, larger the further it throws, with its colour washing back into the room. Tap a floor or table to stand it: it shines up, tipped towards the nearest wall. Tap a wall to fix it sideways so it shines straight across the room. Its **Gradient** has three colours (**Centre**, **Middle**, **Edge**), each with its own picker, plus presets: Rainbow, Sunset, Sunset red, Golden, Ocean and Moon. **Tilt** tips the head from straight up (0°) to level (90°); turn it to aim it.
@@ -77,6 +78,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Steel no longer turns black**: a piece switched to Steel (or any metal) could show black shelves and tops until the page was reloaded. The reflection the metal shows was sometimes made for the catalogue thumbnails and was empty in the 3D view; each view now gets its own.
 - **Picking furniture on the plan no longer crashes the app**: with the plan view showing, choosing a piece to place in the Furniture tab made the page go blank (since the IKEA catalogue was added).
 - **GIFs play in every browser**, on projectors and screens alike. Browsers without a built-in GIF frame decoder (Safari, Firefox) used to show only the first frame; the GIF is now decoded in the app there.
 - **Umbrella plants** always fit with their middle 25 cm from a wall. Each plant grows its leaves a little differently, and about 1 in 20 used to spread too wide to go that close.

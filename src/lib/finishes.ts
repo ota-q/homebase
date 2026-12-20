@@ -1,5 +1,5 @@
 /** What a piece's hard parts (frames, legs, tops, doors) are made of. Upholstery keeps the piece's colour. */
-export type Finish = 'ebony' | 'walnut' | 'acacia' | 'teak' | 'oak' | 'maple' | 'birch' | 'glass' | 'marble' | 'metal' | 'brass';
+export type Finish = 'ebony' | 'walnut' | 'acacia' | 'teak' | 'oak' | 'maple' | 'birch' | 'glass' | 'marble' | 'metal' | 'brushed' | 'brass';
 
 export interface FinishLook {
   label: string;
@@ -20,6 +20,8 @@ export const FINISHES: Record<Finish, FinishLook> = {
   glass: { label: 'Glass', kind: 'glass', base: '#dbe8ec' },
   marble: { label: 'Marble', kind: 'stone', base: '#efefec', grain: '#9b9b98' },
   metal: { label: 'Steel', kind: 'metal', base: '#a3a8ad' },
+  /** stainless steel with a fine satin grain running one way, as on appliances, sinks and steel furniture */
+  brushed: { label: 'Brushed steel', kind: 'metal', base: '#b3b7bb', grain: '#8d9196' },
   brass: { label: 'Brass', kind: 'metal', base: '#c2a160' },
 };
 
