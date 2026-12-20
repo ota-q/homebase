@@ -80,10 +80,12 @@ export function ViewPanel() {
           </div>
           <p className="note">Hides everything above this height, so you can look into the rooms.</p>
           <div className="seglabel">Walls</div>
-          <div className="seg seg2" role="group" aria-label="Walls">
+          <div className="seg seg3" role="group" aria-label="Walls">
             <button className={walls === 'solid' ? 'active' : ''} aria-pressed={walls === 'solid'} onClick={() => set({ walls: 'solid' })}>Solid</button>
+            <button className={walls === 'near' ? 'active' : ''} aria-pressed={walls === 'near'} disabled={!plan} onClick={() => set({ walls: 'near' })}>Nearest</button>
             <button className={walls === 'see' ? 'active' : ''} aria-pressed={walls === 'see'} disabled={!plan} onClick={() => set({ walls: 'see' })}>See-through</button>
           </div>
+          {walls === 'near' && <p className="note">Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</p>}
           <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
         </>
       )}

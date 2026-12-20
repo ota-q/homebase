@@ -42,7 +42,12 @@ function shapeOf(outline: Pt[], holes: Pt[][]) {
  * The clean house, built from the plan alone: floors, ceilings, walls with their doors, windows,
  * mirrors and railings, stairs and balconies. Solids that share a look are merged into one mesh.
  */
-export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: Floorplan; faded?: boolean; seeThrough?: boolean }) {
+/**
+ * `seeThrough`: every main wall, or only those listed in `near` (the side of the house nearest the camera): their
+ * walls are kept apart so each can fade on its own.
+ */
+export function CleanModel({ plan, faded = false, seeThrough = false, near }: { plan: Floorplan; faded?: boolean; seeThrough?: boolean; near?: string[] }) {
+  const split = !!near;
   // metal (door frames, rails, stair steel) needs a room to reflect, or it renders near-black
   const gl = useThree((t) => t.gl), env = useMemo(() => roomEnv(gl), [gl]);
   const { meshes, surfaces, mirrors } = useMemo(() => {
@@ -53,7 +58,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
     for (const s of solids) {
       const g = new THREE.BoxGeometry(...s.s);
       g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
-      let key = s.m + '|' + (s.color ?? '');
+      let key = s.m + '|' + (s.color ?? '') + '|' + (split && s.edge ? s.edge : '');
       if (s.look) {
         // a faced wall: UVs in metres, u along each face (left to right as you look at it), v up it
         key += '|' + lookKey(s.look);
@@ -70,8 +75,8 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
     const meshes = [...byMat].map(([mat, gs]) => {
       const merged = mergeGeometries(gs, false);
       gs.forEach((g) => g.dispose());
-      const [m0, color] = mat.split('|') as [Material, string];
-      return { mat, m: m0, color, geometry: merged, look: looks.get(mat) };
+      const [m0, color, edge] = mat.split('|') as [Material, string, string];
+      return { mat, m: m0, color, edge, geometry: merged, look: looks.get(mat) };
     });
     const surf = surfaces.map((s) => {
       const shape = shapeOf(s.outline, s.holes);
@@ -83,7 +88,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
     // mirrors hung on walls: real reflecting glass on the face toward the room
     const mirrors = solids.filter((x) => x.m === 'mirror' && x.face && !x.rz);
     return { meshes, surfaces: surf, mirrors };
-  }, [plan]);
+  }, [plan, split]);
   useEffect(() => () => {
     meshes.forEach((x) => x.geometry.dispose());
     surfaces.forEach((x) => { x.geometry.dispose(); x.top.dispose(); });
@@ -135,13 +140,13 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
           </group>
         );
       })}
-      {meshes.map(({ mat, m, color, geometry, look: faced }) => {
+      {meshes.map(({ mat, m, color, edge, geometry, look: faced }) => {
         // a wooden door shows grain; its paint (if any) tints it; a faced wall shows its concrete, tile, paper or wood
         const wt = faced ? wallTexture(faced) : null;
         const grain = m === 'doorWood' ? finishTexture('oak') : wt?.map ?? null;
         const look = wt ? { ...LOOK[m], map: wt.map, color: '#ffffff', roughness: wt.roughness } : { ...LOOK[m], ...(grain ? { map: grain, color: color || '#ffffff' } : color ? { color } : {}) };
         // see-through walls: still there for the light, but you can look through them
-        const ghost = seeThrough && (m === 'wall' || m === 'trim');
+        const ghost = (m === 'wall' || m === 'trim') && (near ? !!edge && near.includes(edge) : seeThrough);
         const shine = (LOOK[m].metalness ?? 0) >= 0.4 ? { envMap: env } : {};
         return (
           <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass' && m !== 'frosted'} receiveShadow={!ghost} userData={{ material: m, ghost }}>

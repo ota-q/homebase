@@ -12,7 +12,10 @@ import { BAR_GAP, cutsWall, paneCounts, slideOf, stackItems, type Stair, type St
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1 }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
+
+/** One wall of a room, as drawn: from a to b along the room's outline, `out` the way out of the room, from y0 up to y1. */
+export interface WallEdge { key: string; a: Pt; b: Pt; out: Pt; y0: number; y1: number }
 
 export interface Surface {
   /** outline and holes, world x/z */
@@ -65,8 +68,8 @@ export function offsetLoop(loop: Pt[], d: number): Pt[] {
   });
 }
 
-export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surface[] } {
-  const solids: Solid[] = [], surfaces: Surface[] = [];
+export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surface[]; edges: WallEdge[] } {
+  const solids: Solid[] = [], surfaces: Surface[] = [], edges: WallEdge[] = [];
   const below: Edge[] = [];
   const style = plan.style ?? {};
   const through = openingsOf(plan);
@@ -74,7 +77,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   plan.levels.forEach((lvl, li) => {
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
-    lvl.rooms.forEach((room) => {
+    lvl.rooms.forEach((room, ri) => {
       // each room's walls and floor sit a hair apart from the next room's, so where two rooms' walls or
       // floors overlap (a shared wall, a doorway) no two faces share a plane and flicker as the view moves
       const hair = JITTER * (nth++ % 6);
@@ -90,7 +93,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair });
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair, key: `${li}:${ri}:${k}`, edges });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
@@ -99,10 +102,10 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
     for (const st of lvl.stairs ?? []) stairs(st, yL, solids, lvl, style.rail);
     below.push(...mine);
   });
-  return { solids, surfaces };
+  return { solids, surfaces, edges };
 }
 
-interface Paints { paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number }
+interface Paints { paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number; /** this loop's walls: their keys start with this, and each is listed in `edges` */ key?: string; edges?: WallEdge[] }
 /** Step between neighbouring rooms' wall faces, m (see `hair`). */
 const JITTER = 0.0008;
 
@@ -167,7 +170,8 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     const ux = dx / L, uz = dz / L;
     // outward = right of the direction for a counter-clockwise loop
     const ox = ccw ? uz : -uz, oz = ccw ? -ux : ux;
-    const ry = Math.atan2(-dz, dx);
+    const ry = Math.atan2(-dz, dx), edge = paints.key !== undefined ? `${paints.key}:${i}` : undefined;
+    if (edge) paints.edges?.push({ key: edge, a, b, out: [ox, oz], y0: yL, y1: yL + H });
     const colorOf = (m: Material, own?: string) => own ?? (m === 'wall' ? paints.edge?.(i) ?? paints.paint : m === 'trim' ? paints.trim : m === 'frame' ? paints.frame : m === 'door' ? paints.door : m === 'doorWood' ? undefined : m === 'doorMetal' ? undefined : m === 'rail' ? paints.rail : undefined);
     /** a box on this wall: along t0..t1, heights y0..y1, from `off` to `off + depth` outward (negative = into the room) */
     const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color) => {
@@ -176,7 +180,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       const look = m === 'wall' && !color ? paints.look?.(i) : undefined;
       // the room is against `outward`; a solid's local +z points (−uz, ux) in the world
       const face = m === 'mirror' ? ((-ox * -uz + -oz * ux) >= 0 ? 1 : -1) : undefined;
-      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}) });
+      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}), ...(edge && (m === 'wall' || m === 'trim') ? { edge } : {}) });
     };
     // a leaf turned about a vertical hinge on this wall (an open door)
     const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color) => {
@@ -463,4 +467,34 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
     const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
     out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m });
   }
+}
+
+/**
+ * The walls between the camera and the house nearest it: of the walls the camera is outside, the nearest one, and
+ * every other wall on the same line facing the same way (the rest of that side of the house, on every floor). Empty
+ * when the camera is inside every wall it's near (looking round inside a room).
+ */
+export function wallsFacing(edges: WallEdge[], cam: [number, number, number], plan?: Floorplan): string[] {
+  const x = cam[0], z = cam[2];
+  // standing in a room, there's no wall between you and it
+  if (plan?.levels.some((l) => cam[1] >= l.y && cam[1] <= l.y + l.height && l.rooms.some((r) => inside(r.outline, [x, z]) && !r.holes.some((h) => inside(h, [x, z]))))) return [];
+  const outside = (e: WallEdge) => (x - e.a[0]) * e.out[0] + (z - e.a[1]) * e.out[1] > 0.02;
+  let best: WallEdge | undefined, near = Infinity;
+  for (const e of edges) {
+    if (!outside(e)) continue;
+    const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], L2 = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - e.a[0]) * dx + (z - e.a[1]) * dz) / L2));
+    const d = Math.hypot(x - (e.a[0] + t * dx), z - (e.a[1] + t * dz));
+    if (d < near) { near = d; best = e; }
+  }
+  if (!best) return [];
+  const b = best;
+  return edges.filter((e) => e.out[0] * b.out[0] + e.out[1] * b.out[1] > 0.98 && Math.abs((e.a[0] - b.a[0]) * b.out[0] + (e.a[1] - b.a[1]) * b.out[1]) < 0.15 && outside(e)).map((e) => e.key);
+}
+
+/** How far a point (x, z) is from a wall, and whether it's alongside it (not off past an end). */
+export function offWall(e: WallEdge, [x, z]: Pt): { d: number; along: boolean } {
+  const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], L2 = dx * dx + dz * dz || 1e-9;
+  const t = ((x - e.a[0]) * dx + (z - e.a[1]) * dz) / L2;
+  return { d: Math.abs((x - e.a[0]) * e.out[0] + (z - e.a[1]) * e.out[1]), along: t > -0.02 && t < 1.02 };
 }

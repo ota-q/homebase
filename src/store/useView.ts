@@ -28,8 +28,8 @@ interface ViewState {
   itemSizes: ItemSizes;
   setItemSize: (kind: WallItemKind, size: { width: number; height: number; sill: number } | undefined) => void;
   cutaway: number;
-  /** Main walls solid, or see-through (they still shade the light). */
-  walls: 'solid' | 'see';
+  /** Main walls solid, see-through (they still shade the light), or only the side of the house nearest the camera see-through. */
+  walls: 'solid' | 'see' | 'near';
   /** Show the baseline grid (it follows the plan's walls). */
   grid: boolean;
   /** Angle snap for turning furniture, degrees (0 = free). */
