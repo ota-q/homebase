@@ -39,7 +39,7 @@ export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'w
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
+export type Variant = PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -350,6 +350,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'humidifier', name: 'Humidifier', shape: 'humidifier', size: [0.22, 0.32, 0.22], color: '#f1f1ef', screenOn: true },
   { id: 'wallrail', name: 'Wall rail', shape: 'wallrail', size: [0.9, 1.0, 0.3], color: '#2f3237', lift: 0.95, hang: 'clothes' },
   { id: 'towelrail', name: 'Towel rail', shape: 'wallrail', size: [0.6, 0.55, 0.14], color: '#c9cbce', lift: 0.75, hang: 'towels' },
+  { id: 'plantrail', name: 'Rail of hanging plants', shape: 'wallrail', size: [1.05, 0.75, 0.3], color: '#2f3237', lift: 1.35, hang: 'plants', variant: 'mixed' },
   { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da', faucet: 'curved' },
   { id: 'fridge', name: 'Fridge', shape: 'fridge', size: [0.7, 1.85, 0.7], color: '#cfd1d4' },
   { id: 'fridgepanel', name: 'Fridge and freezer, behind cabinet doors', shape: 'fridge', variant: 'panel', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
@@ -521,6 +522,10 @@ export type HangStyle = 'clothes' | 'towels' | 'plants' | 'none';
 export const FAUCETS: Record<FaucetStyle, string> = { straight: 'Straight', curved: 'Curved' };
 export const HANDLES: Record<HandleStyle, string> = { knob: 'Knobs', pull: 'Pulls', none: 'None' };
 export const HANGS: Record<HangStyle, string> = { clothes: 'Clothes', towels: 'Towels', plants: 'Plants', none: 'Nothing' };
+/** Which plants hang from a wall rail (kept as the rail's variant): one kind in every pot, or a different one in each. */
+export type HangPlant = 'trailing' | 'pearls' | 'fern' | 'spider' | 'hoya' | 'mixed';
+export const HANG_PLANTS: Record<HangPlant, string> = { mixed: 'Mixed', trailing: 'Pothos', pearls: 'String of pearls', fern: 'Boston fern', spider: 'Spider plant', hoya: 'Hoya' };
+const MIX: Exclude<HangPlant, 'mixed'>[] = ['trailing', 'fern', 'pearls', 'hoya', 'spider'];
 /** Pieces with a tap, and pieces with doors or drawers (and the handle they come with). */
 export const TAPPED: Shape[] = ['sink', 'vanity', 'basin'];
 export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
@@ -1084,7 +1089,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'wallrail':
-      return wallRail(f.hang ?? 'clothes', w, h, d);
+      return wallRail(f.hang ?? 'clothes', w, h, d, f.variant as HangPlant | undefined);
     case 'printer': {
       // the body set back, with the paper tray and a fresh print sliding out of the front
       const bd = d * 0.72, zc = -d / 2 + bd / 2, zf = zc + bd / 2, top = h - 0.024;
@@ -1269,7 +1274,7 @@ function tap(style: FaucetStyle, x: number, y: number, z: number, yaw: number, r
 }
 
 /** A rail on two brackets off the wall (its back at −z), and what hangs on it. */
-function wallRail(hang: HangStyle, w: number, h: number, d: number): Part[] {
+function wallRail(hang: HangStyle, w: number, h: number, d: number, plants?: HangPlant): Part[] {
   const by = h - 0.03, bz = hang === 'clothes' ? 0 : -d / 2 + Math.min(0.07, d * 0.6), x0 = w / 2 - 0.03;
   const parts: Part[] = [
     { kind: 'cyl', c: [0, by, bz], s: [0.012, w, 0.012], tone: 1, rot: [0, 0, Math.PI / 2] },
@@ -1302,8 +1307,8 @@ function wallRail(hang: HangStyle, w: number, h: number, d: number): Part[] {
       );
     }
   } else if (hang === 'plants') {
-    // small pots on three strings each, with trailing leaves spilling over
-    const n = Math.max(1, Math.round(w / 0.35)), drop = Math.min(0.3, h * 0.45);
+    // small pots on three strings each, and in each a plant spilling over: one kind, or a different one in each pot
+    const n = Math.max(1, Math.round(w / 0.35)), drop = Math.min(0.3, h * 0.45), room = Math.max(0.1, h - drop - 0.05);
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + (w * (k + 0.5)) / n, py = by - drop, pr = 0.065;
       for (let j = 0; j < 3; j++) {
@@ -1311,17 +1316,100 @@ function wallRail(hang: HangStyle, w: number, h: number, d: number): Part[] {
         parts.push({ ...seg([x, by - 0.01, bz], [x + Math.cos(a) * pr * 0.9, py + 0.07, bz + Math.sin(a) * pr * 0.9], 0.0015, 1), color: '#c2a878' });
       }
       parts.push({ kind: 'lathe', c: [x, py + 0.035, bz], s: [pr, 0.07, pr], tone: 1, sq: 2, pot: true, color: '#efede8', profile: [[0, 0], [0.7, 0], [0.9, 0.3], [1, 1], [0.92, 1], [0.86, 0.5], [0, 0.4]] });
-      parts.push({ kind: 'ball', c: [x, py + 0.08, bz], s: [pr * 1.05, 0.04, pr * 1.05], tone: 1, soft: true, color: '#4f7a46' });
-      for (let j = 0; j < 6; j++) {
-        const a = (j / 6) * Math.PI * 2 + k, vine = Math.min(h - drop - 0.05, 0.12 + 0.1 * ((j * 7 + k * 3) % 5) / 4);
-        for (let q = 0; q < 4; q++) {
-          const f = q / 4;
-          parts.push({ kind: 'ball', c: [x + Math.cos(a) * pr * 1.05, py + 0.06 - vine * f, bz + Math.sin(a) * pr * 1.05], s: [0.018, 0.016, 0.008], tone: q % 2 ? 0.85 : 1.1, soft: true, color: '#4f7a46', rot: [0, -a + Math.PI / 2, 0] });
-        }
-      }
+      const kind = !plants || plants === 'mixed' ? MIX[k % MIX.length] : plants;
+      parts.push(...hangingPlant(kind, [x, py + 0.07, bz], pr, room, k));
     }
   }
   return parts;
+}
+
+/** A flat leaf (or a fern's frond, its leaflets run together) from a to b, `wide` across, lying face-up along its length. */
+function blade(a: [number, number, number], b: [number, number, number], wide: number, color: string, tone = 1): Part {
+  const s0 = seg(a, b, 0.002, tone);
+  // a cylinder's turn stands its length along a→b; its x stays in the upright plane through a→b, its z lies level across it
+  return { kind: 'box', c: s0.c, s: [0.0025, s0.s[1], wide], tone, soft: true, color, rot: s0.rot };
+}
+
+/**
+ * A plant in a hanging pot, its soil at `top`: pothos vines with heart-shaped leaves, strings of pearls, the arching
+ * fronds of a Boston fern, a spider plant's striped leaves with babies on runners, or hoya's waxy leaves and pink
+ * flowers. Hangs no further than `room` below the pot's rim.
+ */
+function hangingPlant(kind: Exclude<HangPlant, 'mixed'>, [x, top, z]: [number, number, number], pr: number, room: number, k: number): Part[] {
+  const out: Part[] = [], leaf = (c: [number, number, number], s: [number, number, number], color: string, tone = 1, ry = 0, rx = 0): Part => ({ kind: 'ball', c, s, tone, soft: true, color, rot: [rx, ry, 0] });
+  const rand = (i: number) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  if (kind === 'trailing' || kind === 'hoya') {
+    // vines over the rim and down, leaves in pairs along them (hoya's thicker, darker and glossy, with a few flowers)
+    const green = kind === 'hoya' ? '#3e6a3a' : '#4f7a46', ls: [number, number, number] = kind === 'hoya' ? [0.02, 0.012, 0.009] : [0.018, 0.016, 0.008];
+    out.push(leaf([x, top + 0.01, z], [pr * 1.05, 0.04, pr * 1.05], green));
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * Math.PI * 2 + k, vine = Math.min(room, 0.14 + 0.22 * rand(j)), steps = Math.max(3, Math.round(vine / 0.035));
+      for (let q = 0; q < steps; q++) {
+        const f = q / (steps - 1), r = pr * (1.05 + 0.15 * Math.sin(f * 3));
+        out.push(leaf([x + Math.cos(a) * r, top - vine * f, z + Math.sin(a) * r], ls, green, q % 2 ? 0.85 : 1.1, -a + Math.PI / 2 + (q % 2 ? 0.5 : -0.5)));
+      }
+      if (kind === 'hoya' && j % 2 === 0) {
+        // a round head of small pale pink star flowers, each with a red eye, standing out from the vine
+        const fy = top - vine * 0.55, fx = x + Math.cos(a) * pr * 1.55, fz = z + Math.sin(a) * pr * 1.55;
+        for (let q = 0; q < 12; q++) {
+          const b = (q / 12) * Math.PI * 2, r = q % 2 ? 0.02 : 0.012, p: [number, number, number] = [fx + Math.cos(b) * r * Math.cos(a + Math.PI / 2), fy + Math.sin(b) * r, fz + Math.cos(b) * r * Math.sin(a + Math.PI / 2)];
+          out.push(leaf(p, [0.008, 0.008, 0.006], '#f3d2da'));
+          out.push(leaf([p[0] + Math.cos(a) * 0.005, p[1], p[2] + Math.sin(a) * 0.005], [0.0028, 0.0028, 0.0028], '#a8253f'));
+        }
+      }
+    }
+  } else if (kind === 'pearls') {
+    // strands of small round beads hanging straight down over the rim, swaying a little
+    out.push(leaf([x, top + 0.005, z], [pr * 0.95, 0.02, pr * 0.95], '#7da463'));
+    for (let j = 0; j < 12; j++) {
+      const a = (j / 12) * Math.PI * 2 + rand(j), r = pr * (0.7 + 0.35 * rand(j + 20)), len = Math.min(room, 0.12 + 0.3 * rand(j + 40)), beads = Math.round(len / 0.016);
+      for (let q = 0; q < beads; q++) {
+        const f = q / beads, sway = Math.sin(f * 4 + j) * 0.01, out1 = q < 2 ? 0.01 * (2 - q) : 0;
+        out.push(leaf([x + Math.cos(a) * (r + out1) + sway, top - len * f, z + Math.sin(a) * (r + out1)], [0.0065, 0.0065, 0.0065], '#86ad6b', q % 3 ? 1 : 1.12));
+      }
+    }
+  } else if (kind === 'fern') {
+    // a crown of fronds arching up and out of the pot and falling over its edge, thick with leaflets down both sides
+    out.push(leaf([x, top + 0.01, z], [pr * 0.95, 0.035, pr * 0.95], '#557d36'));
+    for (let j = 0; j < 16; j++) {
+      const a = (j / 16) * Math.PI * 2 + rand(j) * 0.4, reach = 0.13 + 0.07 * rand(j + 9), fall = Math.min(room, 0.08 + 0.16 * rand(j + 3)), up = j % 2 ? 0.08 : 0.04;
+      const at = (f: number): [number, number, number] => [x + Math.cos(a) * reach * Math.min(1, f * 1.4), top + up * Math.sin(Math.PI * Math.min(1, f * 1.6)) - fall * Math.max(0, f - 0.45) / 0.55, z + Math.sin(a) * reach * Math.min(1, f * 1.4)];
+      for (let q = 0; q < 8; q++) {
+        // the stem, and a leaflet out to each side of it, shorter towards the tip, drooping a little
+        const p0 = at(q / 8), p1 = at((q + 1) / 8), len = 0.055 * (1 - q / 10), m: [number, number, number] = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2];
+        out.push(blade(p0, p1, 0.004, '#4f7432'));
+        for (const side of [-1, 1]) out.push(blade(m, [m[0] - Math.sin(a) * side * len + Math.cos(a) * len * 0.3, m[1] - len * 0.25, m[2] + Math.cos(a) * side * len + Math.sin(a) * len * 0.3], 0.014, '#5e8c3f', (q + (side > 0 ? 1 : 0)) % 2 ? 0.9 : 1.1));
+      }
+    }
+  } else {
+    // spider plant: long arching leaves, green edged with cream, and runners with small plantlets dangling below
+    for (let j = 0; j < 18; j++) {
+      // up out of the pot and over in a smooth arch, the tip falling a little below the rim
+      const a = (j / 18) * Math.PI * 2 + rand(j) * 0.5, reach = 0.13 + 0.08 * rand(j + 5), rise = 0.05 + 0.06 * rand(j + 2), fall = Math.min(room * 0.5, 0.04 + 0.1 * rand(j + 7));
+      const at = (f: number): [number, number, number] => [x + Math.cos(a) * (pr * 0.5 + reach * f), top + (rise + fall) * Math.sin(Math.PI * 0.75 * f) / Math.sin(Math.PI * 0.75 * 0.66) - fall * f * f * 1.6, z + Math.sin(a) * (pr * 0.5 + reach * f)];
+      for (let q = 0; q < 6; q++) {
+        const p0 = at(q / 6), p1 = at((q + 1) / 6), wide = 0.018 * (1 - q / 7);
+        // green edges, a cream stripe down the middle
+        out.push(blade(p0, p1, wide, '#5f8f3e'));
+        out.push(blade([p0[0], p0[1] + 0.0015, p0[2]], [p1[0], p1[1] + 0.0015, p1[2]], wide * 0.4, '#e4e6c2'));
+      }
+    }
+    for (let j = 0; j < 2; j++) {
+      // a runner arching out over the rim and down, a small rosette of leaves at its end
+      const a = k + j * Math.PI + 0.6, len = Math.min(room, 0.25 + 0.1 * j), out0 = pr * 1.1, out1 = pr * 1.9;
+      const run = (f: number): [number, number, number] => { const r = out0 + (out1 - out0) * Math.min(1, f * 2); return [x + Math.cos(a) * r, top + 0.03 * Math.sin(Math.PI * Math.min(1, f * 2)) - len * Math.max(0, f - 0.3) / 0.7, z + Math.sin(a) * r]; };
+      for (let q = 0; q < 5; q++) out.push({ ...seg(run(q / 5), run((q + 1) / 5), 0.0015, 1), color: '#c9c9a0' });
+      const end = run(1);
+      for (let q = 0; q < 8; q++) {
+        // each leaf up and out, then over and down
+        const b = (q / 8) * Math.PI * 2 + 0.3, l = 0.04 + 0.012 * (q % 3), c = Math.cos(b), d = Math.sin(b);
+        const mid: [number, number, number] = [end[0] + c * l * 0.55, end[1] + l * 0.45, end[2] + d * l * 0.55];
+        out.push(blade(end, mid, 0.011, '#6a9a45'));
+        out.push(blade(mid, [end[0] + c * l, end[1] + l * 0.15, end[2] + d * l], 0.008, '#6a9a45', 1.1));
+      }
+    }
+  }
+  return out;
 }
 
 /** A sofa's seat count: set on it, or read from a name like '2-seat sofa' (pieces placed before seats were kept). */

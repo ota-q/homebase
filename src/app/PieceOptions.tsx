@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -402,6 +402,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'wallrail' && (
         <>
           <Seg<HangStyle> label="Hanging on it" value={piece.hang ?? 'clothes'} options={HANGS} onPick={(k) => edit({ hang: k })} />
+          {piece.hang === 'plants' && <Seg<HangPlant> label="Plants" value={(piece.variant as HangPlant | undefined) ?? 'mixed'} options={HANG_PLANTS} onPick={(k) => edit({ variant: k })} />}
           {(piece.hang ?? 'clothes') !== 'none' && <SecondColour label={(piece.hang ?? 'clothes') === 'plants' ? 'Pots' : 'Their colour'} piece={piece} edit={edit} clear />}
         </>
       )}
