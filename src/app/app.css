@@ -374,3 +374,5 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
    box: let presses through the wrapper so they reach the lamp or piece underneath */
 div:has(> .card3d), div:has(> .chip3d) { pointer-events: none; }
 .card3d, .chip3d { pointer-events: auto; }
+.ezone path { fill: #7fb3ff; fill-opacity: .14; stroke: #9cc4ff; stroke-width: 1.5; stroke-dasharray: 7 5; }
+.ezone.sel path { fill-opacity: .26; stroke-width: 2; }

@@ -29,7 +29,7 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
 };
 /** Depth of a floor's finish layer, m (half an inch): only this much of a floor takes its wood, tile or carpet. */
 const INLAY = 0.0127;
-const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4' };
+const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4', zone: '#bfae96' };
 
 function shapeOf(outline: Pt[], holes: Pt[][]) {
   // the shape lies in x/y; it's turned flat below, which maps shape (x, y) to world (x, −y)
@@ -102,6 +102,14 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
               receiveShadow castShadow visible={!seeThrough} userData={{ surface: 'ceiling' }}
             >
               <meshStandardMaterial {...fade({ color: ceilingColor, roughness: 0.9 })} side={THREE.DoubleSide} />
+            </mesh>
+          );
+        }
+        // a floor zone: just its finish, lying on the room's floor
+        if (s.kind === 'zone') {
+          return (
+            <mesh key={i} geometry={s.top} rotation={[-Math.PI / 2, 0, 0]} position={[0, s.y + 0.002, 0]} receiveShadow userData={{ surface: 'zone' }}>
+              <meshStandardMaterial key="tex" dispose={null} {...fade({ color: '#ffffff', map: floorTexture(s.finish!, angle).map, roughness: FLOOR_TYPES[s.finish!.type].roughness, polygonOffset: true, polygonOffsetFactor: -2 })} side={THREE.FrontSide} />
             </mesh>
           );
         }

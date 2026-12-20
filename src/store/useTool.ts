@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_FLOOR, type FloorFinish } from '../lib/floors';
+import type { WallItemKind } from '../lib/openings';
 
 /**
  * The tab picked on the rail. In View, dragging turns the 3D view; with the others, one finger (or the
@@ -29,6 +30,8 @@ interface ToolState {
   stairDraft?: { level: number; id: string; at: [number, number] };
   /** Walls tab: the wall picked in the scene. */
   wall?: WallSel;
+  /** Walls tab: a door, window… waiting to go in the next wall tapped in the 3D view. */
+  wallKind?: WallItemKind;
   /** A door, window, opening, mirror or railing picked in the scene (any tab that picks). */
   item?: { level: number; id: string };
   /** Lighting: the next tap on a surface puts the selected lamp there (after + Add lamp, or Move on its card). */
@@ -40,7 +43,7 @@ interface ToolState {
   /** Floors tab: a tap on a wall paints just that wall, or all the room's walls. */
   paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing' | 'wallKind'>>) => void;
 }
 
 export const useTool = create<ToolState>()(
@@ -51,7 +54,7 @@ export const useTool = create<ToolState>()(
       floor: DEFAULT_FLOOR,
       paint: '#d9d2c5',
       paintScope: 'wall',
-      pick: (t) => set(get().tool === t ? { panel: !get().panel } : { tool: t, panel: true, armed: undefined }),
+      pick: (t) => set(get().tool === t ? { panel: !get().panel } : { tool: t, panel: true, armed: undefined, wallKind: undefined }),
       // one thing is picked at a time: a piece, some stairs, or a door or window
       set: (patch) => set(
         patch.selected || patch.stair ? { item: undefined, ...patch }

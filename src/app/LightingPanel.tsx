@@ -2,7 +2,7 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { ceilingFixed, FIXTURES, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
+import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -40,6 +40,19 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
         ))}
       </div>
       <p className="note">{FIXTURES[fixture].hint}.</p>
+      {fixture === 'puck' && (
+        <>
+          <div className="seglabel">Shines</div>
+          <div className="seg seg3" role="group" aria-label="Puck shines">
+            {([['down', 'Down'], ['up', 'Up'], ['wall', 'Out of a wall']] as [PuckFacing, string][]).map(([k, label]) => (
+              <button key={k} className={puckFacing(lamp) === k ? 'active' : ''} aria-pressed={puckFacing(lamp) === k} onClick={() => {
+                const patch = facePuck(plan, lamp, k);
+                if (patch) up(patch);
+              }}>{label}</button>
+            ))}
+          </div>
+        </>
+      )}
       {!card && !ceilingFixed(lamp) && <div className="row" style={{ marginTop: 8 }}><LampLift lamp={lamp} /></div>}
       <div className="row" style={{ marginTop: 8 }}>
         <label htmlFor="power">Brightness</label>

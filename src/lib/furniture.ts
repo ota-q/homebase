@@ -11,7 +11,7 @@ export type Shape =
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
-  | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker';
+  | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -29,6 +29,7 @@ export const SHAPES: Record<Shape, string> = {
   basin: 'Countertop sink or vessel basin (stands on a counter)', projector: 'Projector (throws a picture on the wall it faces)',
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
   printer: 'Printer or all-in-one printer and scanner', espresso: 'Espresso machine', coffeemaker: 'Filter (drip) coffee maker',
+  standtv: 'TV on its own feet (stands on a cabinet, console or table)',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
@@ -161,12 +162,15 @@ export function laidSize(f: { size: [number, number, number]; lie?: Lie }): [num
   return f.lie === 'side' ? [h, w, d] : f.lie === 'back' ? [w, d, h] : [w, h, d];
 }
 
+/** How far a TV on legs stands its screen up off what it stands on, m. */
+const TV_FEET = 0.1;
+
 /** A common screen size: its diagonal (inches) and shape (width over height). */
 export interface ScreenSize { key: string; label: string; inches: number; aspect: number }
 const tvs = [32, 43, 50, 55, 65, 75, 85].map((n) => ({ key: String(n), label: `${n}″`, inches: n, aspect: 16 / 9 }));
 /** Popular sizes for each kind of screen. */
 export const SCREEN_SIZES: Partial<Record<Shape, ScreenSize[]>> = {
-  tv: tvs, walltv: tvs,
+  tv: tvs, walltv: tvs, standtv: tvs,
   monitor: [
     ...[22, 24, 27, 32].map((n) => ({ key: String(n), label: `${n}″`, inches: n, aspect: 16 / 9 })),
     { key: '34w', label: '34″ wide', inches: 34, aspect: 21 / 9 }, { key: '49w', label: '49″ super-wide', inches: 49, aspect: 32 / 9 },
@@ -186,6 +190,7 @@ export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): 
   const [, , d] = f.size;
   switch (f.shape) {
     case 'walltv': return { inches: key, size: [r(sw + 0.016), r(sh + 0.016), d] };
+    case 'standtv': return { inches: key, size: [r(sw + 0.016), r(sh + 0.016 + TV_FEET), d] };
     case 'monitor': {
       // the panel (picture plus its bezel), on a stand that lifts it a little: the panel is 78% of the height
       const w = sw + 0.02, ph = sh + 0.032;
@@ -337,6 +342,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'studiodisplay', name: 'Studio Display (27-inch)', shape: 'monitor', variant: 'studio', size: [0.623, 0.478, 0.168], color: '#c9cbce', lift: 0.75 },
   { id: 'monitorwide', name: 'Wide monitor', shape: 'monitor', size: [0.86, 0.48, 0.24], color: '#26282c', lift: 0.75 },
   { id: 'laptop', name: 'Laptop', shape: 'laptop', size: [0.34, 0.23, 0.24], color: '#b9bcc0', lift: 0.75 },
+  // a TV standing on its own two V-shaped feet, without a unit under it: tap a console or table to stand it there
+  { id: 'standtv', name: 'TV on legs', shape: 'standtv', size: [1.455, 0.925, 0.3], color: '#1f2124' },
   { id: 'walltv', name: 'Wall-mounted TV', shape: 'walltv', size: [1.45, 0.84, 0.05], color: '#1f2124', lift: 1.0 },
   { id: 'bin', name: 'Trash bin', shape: 'bin', size: [0.3, 0.65, 0.3], color: '#b9bcc0' },
   { id: 'binopen', name: 'Open bin', shape: 'bin', variant: 'open', size: [0.28, 0.36, 0.28], color: '#2f3237' },
@@ -658,6 +665,22 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         }),
         box(0, h + 0.1 + th / 2, z, tw, th, 0.04, 0.15),
         { kind: 'plate', c: [0, h + 0.1 + th / 2, z + 0.021], s: [tw - 0.02, th - 0.02, 0.002], tone: 1, screen: true },
+      ];
+    }
+    case 'standtv': {
+      // the TV on its two feet: a short post up into its bottom edge near each end, splitting into a V of legs
+      const z = -d / 2 + Math.min(0.1, d * 0.35), th = Math.max(0.1, h - TV_FEET);
+      return [
+        ...[-1, 1].flatMap((sx) => {
+          const x = sx * (w / 2 - 0.09), top = TV_FEET, knee = TV_FEET - 0.04;
+          return [
+            box(x, (top + knee) / 2 + 0.01, z, 0.026, top - knee + 0.02, 0.018, 0.2),
+            seg([x, knee, z], [x + sx * 0.11, 0.008, Math.min(d / 2 - 0.01, z + 0.12)], 0.011, 0.2),
+            seg([x, knee, z], [x + sx * 0.08, 0.008, Math.max(-d / 2 + 0.01, z - 0.09)], 0.011, 0.2),
+          ];
+        }),
+        box(0, TV_FEET + th / 2, z, w, th, 0.04, 0.15),
+        { kind: 'plate', c: [0, TV_FEET + th / 2, z + 0.021], s: [w - 0.02, th - 0.02, 0.002], tone: 1, screen: true },
       ];
     }
     case 'walltv':

@@ -31,7 +31,7 @@ export function FloorsPanel() {
       <section>
         <h2>Floors</h2>
         <p className="note">
-          Choose a finish, then tap a room to lay it{mode === 'plan' ? ' (here on the plan, or in 3D)' : ' (in the 3D view, or on the plan in View → Plan)'}.
+          Choose a finish, then tap a room (or a floor zone) to lay it{mode === 'plan' ? ' (here on the plan, or in 3D)' : ' (in the 3D view, or on the plan in View → Plan)'}.
         </p>
         <div className="seg seg3" role="group" aria-label="Floor type">
           {(Object.keys(FLOOR_TYPES) as FloorType[]).map((t) => (

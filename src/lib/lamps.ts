@@ -1,6 +1,6 @@
 import type { Lamp, LampFixture } from '../db/schema';
 import type { Floorplan, Pt } from './floorplan';
-import { roomCeiling } from './houseModel';
+import { roomCeiling, WALL } from './houseModel';
 import { inRoom, levelAt, nearestWall } from './planEdit';
 
 export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
@@ -11,7 +11,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
   paper: { label: 'Paper lantern', hint: 'Hangs from the ceiling over where you tap' },
   strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
-  puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf, or a floor spot' },
+  puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf (shines down), a floor or shelf top (shines up), or a wall (shines out of it)' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
   sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
@@ -63,7 +63,10 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       // on its stand, the head 32 cm up, tipped towards the nearest wall so the circle lands on it
       return { position: [x, y + SUNSET_STAND, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: SUNSET_TILT };
     }
-    case 'puck': return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y } : { position: [x, y + 0.02, z], mount: y };
+    case 'puck':
+      // on a wall it lies flat against it, shining straight out
+      if (onWall) return { position: [x + n[0] * 0.008, y, z + n[2] * 0.008], yaw: facing, sideways: true, mount: undefined };
+      return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y, sideways: false } : { position: [x, y + 0.02, z], mount: y, sideways: false };
     case 'sconce': {
       if (onWall) return { position: [x + n[0] * 0.12, Math.min(Math.max(y, (plan?.levels[level]?.y ?? 0) + 1.6), ceil - 0.3), z + n[2] * 0.12], yaw: facing };
       const w = plan ? nearestWall(plan, level, p, 3) : undefined;
@@ -147,12 +150,45 @@ function towardsWall(plan: Floorplan, level: number, p: Pt): number {
   return Math.atan2(q[0] - p[0], q[1] - p[1]);
 }
 
+// ---- LED pucks
+
+export type PuckFacing = 'down' | 'up' | 'wall';
+/** Which way a puck shines: down from under a cabinet, up from a floor or shelf, or out of a wall it's fixed to. */
+export function puckFacing(l: Pick<Lamp, 'sideways' | 'mount' | 'position'>): PuckFacing {
+  if (l.sideways) return 'wall';
+  return (l.mount ?? l.position[1]) > l.position[1] ? 'down' : 'up';
+}
+/**
+ * Turn a puck to shine another way, where it is: under the surface it's on (down), on top of it (up), or onto the
+ * nearest wall's face, shining out (wall). Undefined when there's no wall near enough to fix it to.
+ */
+export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing): Partial<Lamp> | undefined {
+  const [x, y, z] = l.position;
+  if (way === 'down') return { sideways: false, mount: Math.round((y + 0.015) * 1000) / 1000 };
+  if (way === 'up') return { sideways: false, mount: Math.round((y - 0.02) * 1000) / 1000 };
+  if (!plan) return undefined;
+  const level = levelAt(plan, y), w = nearestWall(plan, level, [x, z], 1.5);
+  if (!w) return undefined;
+  const room = plan.levels[level].rooms[w.ref.room], loop = w.ref.loop < 0 ? room.outline : room.holes[w.ref.loop];
+  const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q: Pt = [a[0] + u[0] * w.d, a[1] + u[1] * w.d];
+  // the plan's line is the wall's inside face, and the wall is built outwards from it: a puck in the room goes on
+  // that face, one outside it on the wall's outer face, a wall's thickness further out
+  let n: Pt = [-u[1], u[0]];
+  if (!inRoom(room, [q[0] + n[0] * 0.05, q[1] + n[1] * 0.05])) n = [-n[0], -n[1]];
+  const out = !inRoom(room, [x, z]) && w.ref.loop < 0, k = out ? WALL + 0.008 : 0.008;
+  if (out) n = [-n[0], -n[1]];
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  // flat on the wall, 8 mm off its face, shining out of it
+  return { sideways: true, mount: undefined, yaw: Math.atan2(n[0], n[1]), position: [r(q[0] + n[0] * k), y, r(q[1] + n[1] * k)] };
+}
+
 // ---- moving lamps
 
 /** Fixed to a wall: sconces, sunset lamps fixed sideways, and light strips run along a wall's face. */
 export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways' | 'position' | 'mount'>): boolean {
   const f = l.fixture ?? 'bulb';
-  if (f === 'sconce' || (f === 'sunset' && l.sideways)) return true;
+  if (f === 'sconce' || ((f === 'sunset' || f === 'puck') && l.sideways)) return true;
   if (f !== 'strip') return false;
   const [x, y, z] = l.position;
   return !!nearestWall(plan, levelAt(plan, Math.min(y, l.mount ?? y) + 0.01), [x, z], 0.06);

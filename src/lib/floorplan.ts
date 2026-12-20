@@ -92,6 +92,16 @@ export interface Evidence {
   data: Uint8Array;
 }
 
+/** An area of floor marked out without walls (a kitchen's tiles in an open-plan room, a reading corner). */
+export interface FloorZone {
+  id: string;
+  /** Outline, counter-clockwise like a room's. */
+  outline: Pt[];
+  name?: string;
+  /** What its floor is finished in, instead of the room's. */
+  floor?: FloorFinish;
+}
+
 export interface PlanLevel {
   /** Floor height, metres. */
   y: number;
@@ -100,6 +110,8 @@ export interface PlanLevel {
   rooms: PlanRoom[];
   /** Stairs climbing from this level. */
   stairs?: Stair[];
+  /** Floor zones: areas of floor marked out inside (or across) rooms without walls, each with its own name and floor. */
+  zones?: FloorZone[];
   evidence?: Evidence;
 }
 

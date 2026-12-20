@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ITEM_DEFAULTS, WALL_KINDS, type WallItemKind } from '../../lib/openings';
 import { addItem, deleteItem, edgeLength, findItem, loopOf, paintWall, setEdgeHeight, setEdgeLength } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
@@ -18,8 +19,15 @@ const roomName = (r: { name?: string; kind?: string }, i: number) => r.name ?? (
  */
 export function WallsPanel() {
   const plan = usePlan((s) => s.plan), change = usePlan((s) => s.change);
-  const wall = useTool((s) => s.wall), item = useTool((s) => s.item), set = useTool((s) => s.set);
+  const wall = useTool((s) => s.wall), item = useTool((s) => s.item), set = useTool((s) => s.set), armed = useTool((s) => s.wallKind);
   const units = useView((s) => s.units), mode = useView((s) => s.mode), setView = useView((s) => s.set);
+  // Esc stops putting a door or window in
+  useEffect(() => {
+    if (!armed) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') set({ wallKind: undefined }); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [armed, set]);
   if (!plan) return <section><h2>Walls</h2><p className="note">Upload scans (or start a plan) first: walls come from the plan.</p></section>;
   const found = item && findItem(plan, item.level, item.id);
   return (
@@ -30,6 +38,11 @@ export function WallsPanel() {
           Tap a wall, door, window or opening in the 3D view to change it. Drag to turn the view as usual.
           {mode !== '3d' && <> <button className="link" onClick={() => setView({ mode: '3d' })}>Show 3D</button></>}
         </p>
+        <div className="seglabel">Put in</div>
+        <div className="seg seg4" role="group" aria-label="Put in a door or window">
+          {WALL_KINDS.map((k) => <button key={k} className={armed === k ? 'active' : ''} aria-pressed={armed === k} onClick={() => set({ wallKind: armed === k ? undefined : k })}>{ITEM_DEFAULTS[k].label}</button>)}
+        </div>
+        {armed && <p className="note">Now tap a wall in the 3D view where the {ITEM_DEFAULTS[armed].label.toLowerCase()} goes{armed === 'window' ? ' (tap a door to put it above the door)' : ''}. Esc or tap it again to stop.</p>}
       </section>
       {found && item && (
         <section>

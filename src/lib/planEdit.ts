@@ -213,8 +213,10 @@ export function deleteRoom(plan: Floorplan, level: number, room: number): Floorp
 
 /**
  * Move a whole room by `by` (world x/z): its walls, columns and tags, the stairs standing in it,
- * and (on a plan with furniture) the pieces in it. A plain move: no clamping.
+ * its floor zones, and (on a plan with furniture) the pieces in it. A plain move: no clamping.
  */
+const mid = (o: Pt[]): Pt => [o.reduce((a, p) => a + p[0], 0) / o.length, o.reduce((a, p) => a + p[1], 0) / o.length];
+
 export function moveRoom<P extends Floorplan & { furniture?: { level: number; at: Pt }[] }>(plan: P, level: number, room: number, by: Pt): P {
   const r = plan.levels[level]?.rooms[room];
   if (!r || (!by[0] && !by[1])) return plan;
@@ -223,6 +225,8 @@ export function moveRoom<P extends Floorplan & { furniture?: { level: number; at
     ...l,
     rooms: l.rooms.map((x, k) => (k !== room ? x : { ...x, outline: x.outline.map(mv), holes: x.holes.map((h) => h.map(mv)) })),
     stairs: l.stairs?.map((st) => (inRoom(r, st.at) ? { ...st, at: mv(st.at) } : st)),
+    // floor zones whose middle is in the room go with it
+    zones: l.zones?.map((z) => (inRoom(r, mid(z.outline)) ? { ...z, outline: z.outline.map(mv) } : z)),
   }));
   const furniture = plan.furniture?.map((f) => (f.level === level && inRoom(r, f.at) ? { ...f, at: mv(f.at) } : f));
   return { ...plan, levels, ...(furniture ? { furniture } : {}) };
@@ -566,4 +570,30 @@ export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { ro
     }
   });
   return best && { room: best.room, item: best.item };
+}
+
+/**
+ * The door, window or opening a line of sight passes through before `maxT` (from `o` along the unit `dir`, in world
+ * x, y, z), nearest first: a tap through an open doorway lands on what's beyond, but it was the doorway that was aimed at.
+ */
+export function itemOnRay(plan: Floorplan, o: [number, number, number], dir: [number, number, number], maxT = Infinity): { level: number; room: number; item: WallItem } | undefined {
+  let best: { level: number; room: number; item: WallItem; t: number } | undefined;
+  plan.levels.forEach((lvl, li) => lvl.rooms.forEach((room, ri) => {
+    for (const it of room.items ?? []) {
+      const pts = it.loop < 0 ? room.outline : room.holes[it.loop], a = pts?.[it.edge], b = pts?.[(it.edge + 1) % pts.length];
+      if (!a || !b) continue;
+      const L = len(sub(b, a));
+      if (L < 1e-6) continue;
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux;
+      const den = dir[0] * nx + dir[2] * nz;
+      if (Math.abs(den) < 1e-6) continue;
+      const t = ((a[0] - o[0]) * nx + (a[1] - o[2]) * nz) / den;
+      if (t <= 0 || t >= maxT || (best && t >= best.t)) continue;
+      const x = o[0] + dir[0] * t, z = o[2] + dir[2] * t, y = o[1] + dir[1] * t - lvl.y;
+      const along = (x - a[0]) * ux + (z - a[1]) * uz;
+      const lo = it.kind === 'railing' ? 0 : it.sill, hi = it.kind === 'railing' ? it.height : it.sill + it.height;
+      if (Math.abs(along - it.d) <= it.width / 2 && y >= lo && y <= hi) best = { level: li, room: ri, item: it, t };
+    }
+  }));
+  return best && { level: best.level, room: best.room, item: best.item };
 }

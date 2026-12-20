@@ -3,6 +3,7 @@ import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
+import { puckFacing, type PuckFacing } from '../lib/lamps';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
@@ -97,6 +98,9 @@ const point = (l: Lamp, c: THREE.Color, scale = 1) => (
 
 const noHit = () => null;
 
+/** How a puck (drawn shining down) is tipped about x to shine down, up, or out of a wall (its front, +z). */
+const PUCK_TURN: Record<PuckFacing, number> = { down: 0, up: Math.PI, wall: -Math.PI / 2 };
+
 /** Roughly the space a lamp's fixture takes, from its light's position (in its own turned frame): centre and size. */
 export function lampBounds(l: Lamp): [[number, number, number], [number, number, number]] {
   const f = l.fixture ?? 'bulb', y = l.position[1], mount = l.mount ?? y, L = l.length ?? 1.5;
@@ -106,7 +110,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'floor': { const h = y - mount; return [[0, -h / 2 + 0.1, 0], [0.48, h + 0.28, 0.48]]; }
     case 'pendant': case 'paper': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
-    case 'puck': return [[0, 0, 0], [0.1, 0.03, 0.1]];
+    case 'puck': return l.sideways ? [[0, 0, 0], [0.1, 0.1, 0.03]] : [[0, 0, 0], [0.1, 0.03, 0.1]];
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
     case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
@@ -228,10 +232,13 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       );
     case 'puck':
       if (l.gradient) return <GradientPuck key={key} l={l} />;
+      // turned so its face (and beam) points down, up, or out of the wall it's fixed to
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
-          {(l.mount ?? y) > y ? <Down l={{ ...l, intensity: l.intensity * 0.6 }} c={c} angle={0.95} sel={selected} /> : point(l, c, 0.5)}
-          <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" emissive={c} emissiveIntensity={1.2} /></mesh>
+          <group rotation={[PUCK_TURN[puckFacing(l)], 0, 0]}>
+            <Down l={{ ...l, intensity: l.intensity * 0.6 }} c={c} angle={0.95} sel={selected} />
+            <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" emissive={c} emissiveIntensity={1.2} /></mesh>
+          </group>
         </group>
       );
     case 'sunset':
@@ -297,12 +304,14 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
 function GradientPuck({ l }: { l: Lamp }) {
   const lens = useRef<THREE.Group>(null);
   const colors = l.gradient!, tex = sunsetTexture(colors);
-  const down = (l.mount ?? l.position[1]) > l.position[1];
+  // drawn shining down, then turned to shine the way it faces
   return (
     <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
-      <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" /></mesh>
-      <mesh position={[0, down ? -0.0065 : 0.0065, 0]} rotation={[down ? Math.PI / 2 : -Math.PI / 2, 0, 0]}><circleGeometry args={[0.03, 24]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
-      <group ref={lens} position={[0, down ? -0.01 : 0.01, 0]} rotation={[down ? Math.PI : 0, 0, 0]} />
+      <group rotation={[PUCK_TURN[puckFacing(l)], 0, 0]}>
+        <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" /></mesh>
+        <mesh position={[0, -0.0065, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.03, 24]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+        <group ref={lens} position={[0, -0.01, 0]} rotation={[Math.PI, 0, 0]} />
+      </group>
       <ThrownGlow lens={lens} colors={colors} intensity={l.intensity} spread={1.1} furniture near={0.02} />
     </group>
   );

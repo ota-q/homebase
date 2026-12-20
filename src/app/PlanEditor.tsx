@@ -21,6 +21,8 @@ import { ItemEditor } from './ItemEditor';
 import { fmtArea, fmtLen } from '../lib/units';
 import { byName } from '../lib/catalogSearch';
 import { copyOf } from '../lib/clipboard';
+import { addZone, deleteZone, moveZone, moveZoneCorner, setZone, zoneArea, zoneAt } from '../lib/zones';
+import { FLOOR_TYPES } from '../lib/floors';
 
 type Sel =
   | { kind: 'vertex'; ref: LoopRef; i: number }
@@ -28,8 +30,9 @@ type Sel =
   | { kind: 'room'; level: number; room: number }
   | { kind: 'item'; id: string }
   | { kind: 'stair'; id: string }
-  | { kind: 'piece'; id: string };
-type Tool = 'select' | 'room' | 'column' | 'stair' | WallItemKind;
+  | { kind: 'piece'; id: string }
+  | { kind: 'zone'; id: string };
+type Tool = 'select' | 'room' | 'zone' | 'column' | 'stair' | WallItemKind;
 type View = { scale: number; ox: number; oy: number };
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; view: View; moved: boolean }
@@ -39,7 +42,9 @@ type Drag =
   | { kind: 'item'; id: string; base: Floorplan; moved: boolean; sx: number; sy: number }
   | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
   | { kind: 'room'; room: number; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
-  | { kind: 'piece'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number };
+  | { kind: 'piece'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
+  | { kind: 'zone'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
+  | { kind: 'zcorner'; id: string; i: number; base: House; moved: boolean; sx: number; sy: number };
 
 type House = Floorplan & { furniture?: Furniture[] };
 
@@ -162,6 +167,7 @@ export function PlanEditor() {
       useTool.getState().set({ selected: undefined });
     } else if (sel.kind === 'item') commit(deleteItem(plan, level, sel.id));
     else if (sel.kind === 'stair') commit(deleteStair(plan, level, sel.id));
+    else if (sel.kind === 'zone') commit(deleteZone(plan, level, sel.id));
     else if (sel.kind === 'vertex') commit(deleteVertex(plan, sel.ref, sel.i));
     else if (sel.kind === 'edge') {
       if (sel.ref.loop < 0) return; // a room's own wall: delete its corners or the room instead
@@ -215,6 +221,19 @@ export function PlanEditor() {
         setSel({ kind: 'piece', id });
         useTool.getState().set({ selected: id });
         drag.current = { kind: 'piece', id, base, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
+        holdCue(e.currentTarget as SVGSVGElement);
+        return;
+      }
+      if (kind === 'zv') {
+        setSel({ kind: 'zone', id: room });
+        drag.current = { kind: 'zcorner', id: room, i: +loop, base: plan, moved: false, sx: p.x, sy: p.y };
+        return;
+      }
+      const zi = kind === 'r' ? zoneAt(plan, level, toWorld(p.x, p.y)) : -1;
+      if (zi >= 0) {
+        // press inside a floor zone: a tap selects it; hold, then drag to move it
+        const id = plan.levels[level].zones![zi].id;
+        drag.current = { kind: 'zone', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
         holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
@@ -296,7 +315,15 @@ export function PlanEditor() {
       return;
     }
     d.moved = true;
-    if (d.kind === 'room' || d.kind === 'piece') {
+    if (d.kind === 'zone') {
+      const w = toWorld(p.x, p.y), step = grid ? 0.1 : 0.01;
+      const [tx, tz] = rot(w[0] - d.start[0], w[1] - d.start[1], -angle);
+      setDraft(moveZone(d.base, level, d.id, rot(Math.round(tx / step) * step, Math.round(tz / step) * step, angle)));
+    } else if (d.kind === 'zcorner') {
+      let q = toWorld(p.x, p.y);
+      if (grid) q = snapToGrid(q, d.base.angle, 0.1, gridOrigin(d.base));
+      setDraft(moveZoneCorner(d.base, level, d.id, d.i, q));
+    } else if (d.kind === 'room' || d.kind === 'piece') {
       // the move, in the plan's turned frame, rounded (to the grid's 10 cm when it's on)
       const w = toWorld(p.x, p.y), step = grid ? 0.1 : 0.01;
       if (d.kind === 'room') {
@@ -358,13 +385,16 @@ export function PlanEditor() {
       useTool.getState().set({ selected: was?.id });
     }
     if (d.kind === 'room' && !d.moved) setSel({ kind: 'room', level, room: d.room });
-    if ((d.kind === 'pan' || d.kind === 'room') && !d.moved) {
+    if (d.kind === 'zone' && !d.moved && useTool.getState().tool !== 'floors') setSel({ kind: 'zone', id: d.id });
+    if ((d.kind === 'pan' || d.kind === 'room' || d.kind === 'zone') && !d.moved) {
       const w = toWorld(d.sx, d.sy), rooms = plan.levels[level]?.rooms ?? [];
       const inside = rooms.findIndex((r) => inRoom(r, w));
       const t3 = useTool.getState();
       if (tool === 'select' && t3.tool === 'floors') {
-        // Floors tab: a tap lays the chosen floor
-        if (inside >= 0) commit(setRoom(plan, level, inside, { floor: t3.floor }));
+        // Floors tab: a tap lays the chosen floor, on the zone tapped if there is one, else the room
+        const zi = zoneAt(plan, level, w);
+        if (zi >= 0) commit(setZone(plan, level, plan.levels[level].zones![zi].id, { floor: t3.floor }));
+        else if (inside >= 0) commit(setRoom(plan, level, inside, { floor: t3.floor }));
       } else if (tool === 'select' && t3.tool === 'furniture' && t3.armed) {
         // Furniture tab: a tap places the chosen piece, square to the walls
         const type = armedType(t3.armed);
@@ -384,7 +414,7 @@ export function PlanEditor() {
           t3.set({ selected: f.id, armed: undefined });
           setSel({ kind: 'piece', id: f.id });
         }
-      } else if (d.kind === 'room') {
+      } else if (d.kind === 'room' || d.kind === 'zone') {
         // selected above
       } else if (isWallTool(tool)) {
         const hit = nearestWall(plan, level, w, Math.max(0.25, 30 / view.scale));
@@ -403,6 +433,10 @@ export function PlanEditor() {
       } else if (tool === 'room') {
         commit(addRoom(plan, level, w, 3, 3));
         setSel({ kind: 'room', level, room: rooms.length });
+        setTool('select');
+      } else if (tool === 'zone') {
+        const r = addZone(plan, level, w);
+        if (r.id) { commit(r.plan); setSel({ kind: 'zone', id: r.id }); }
         setTool('select');
       } else if (tool === 'column') {
         if (inside >= 0) {
@@ -464,6 +498,7 @@ export function PlanEditor() {
         </div>
         <span className="sep" />
         <button className={tool === 'room' ? 'on' : ''} onClick={() => setTool(tool === 'room' ? 'select' : 'room')}>Add room</button>
+        <button className={tool === 'zone' ? 'on' : ''} onClick={() => setTool(tool === 'zone' ? 'select' : 'zone')} title="An area of floor with its own name and floor finish, without walls">Add zone</button>
         <button className={tool === 'column' ? 'on' : ''} onClick={() => setTool(tool === 'column' ? 'select' : 'column')}>Add column</button>
         <select
           aria-label="Add a door, window or stairs" value={isWallTool(tool) || tool === 'stair' ? tool : ''}
@@ -567,6 +602,29 @@ export function PlanEditor() {
                 </g>
               );
             })}
+            {lvl?.zones?.map((z) => {
+              const zs = sel?.kind === 'zone' && sel.id === z.id, sp = z.outline.map((q) => toScreen(q));
+              // its label sits just inside its top edge, clear of the room's own label in the middle
+              const lx = sp.reduce((a, q) => a + q[0], 0) / sp.length, ly = Math.min(...sp.map((q) => q[1])) + (z.name ? 26 : 18);
+              return (
+                <g key={z.id} className={`ezone${zs ? ' sel' : ''}`}>
+                  <path d={path(z.outline)} pointerEvents="none" style={z.floor ? { fill: z.floor.color } : undefined} />
+                  <text x={lx} y={ly} className="earea" pointerEvents="none">
+                    {z.name && <tspan x={lx} dy="-0.6em">{z.name}</tspan>}
+                    <tspan x={lx} dy={z.name ? '1.3em' : 0} className="esub">{fmtArea(zoneArea(z.outline), useView.getState().units)} · zone</tspan>
+                  </text>
+                  {zs && tool === 'select' && z.outline.map((p, i) => {
+                    const [x, y] = toScreen(p);
+                    return (
+                      <g key={i} data-h={`zv:${z.id}:${i}`}>
+                        <circle cx={x} cy={y} r={18} className="ehitv" />
+                        <rect x={x - 6} y={y - 6} width={12} height={12} className="evert" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
             {shown.furniture?.filter((f) => f.level === level).map((f) => (
               <PieceShape key={f.id} f={f} at={toScreen} sel={sel?.kind === 'piece' && sel.id === f.id} />
             ))}
@@ -593,6 +651,7 @@ export function PlanEditor() {
         {tool !== 'select' && (
           <div className="ehint">
             {tool === 'room' ? 'Tap where the new room goes (3 × 3 m; drag its walls to size).'
+              : tool === 'zone' ? 'Tap where the zone goes (2 × 2 m; drag its corners to size). It needs no walls.'
               : tool === 'column' ? 'Tap inside a room to add a column.'
               : tool === 'stair' ? 'Tap where the stairs go; then drag, turn and size them.'
               : `Tap a wall to put a ${ITEM_DEFAULTS[tool].label.toLowerCase()} there.`}
@@ -668,6 +727,29 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           <button onClick={onDelete}>Delete</button>
         </div>
         <small className="mute">Hold it a moment, then drag to move it; it stays in its room. Size, colour and height off the floor are in the Furniture tab.</small>
+      </div>
+    );
+  }
+  if (sel.kind === 'zone') {
+    const z = lvl?.zones?.find((x) => x.id === sel.id);
+    if (!z) return null;
+    return (
+      <div className="esheet">
+        <div className="row">
+          <input
+            type="text" key={z.id} defaultValue={z.name ?? ''} placeholder="Zone name" aria-label="Zone name" style={{ width: 170 }}
+            onBlur={(e) => { const name = e.target.value.trim() || undefined; if (name !== z.name) onChange(setZone(plan, level, z.id, { name })); }}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+          <span className="mute">{fmtArea(zoneArea(z.outline), useView.getState().units)}{z.floor ? ` · ${FLOOR_TYPES[z.floor.type].label.toLowerCase()}` : ' · no floor of its own'}</span>
+          <span style={{ flex: 1 }} />
+          <button onClick={() => onSelect(null)}>Close</button>
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          {z.floor && <button onClick={() => onChange(setZone(plan, level, z.id, { floor: undefined }))}>Clear its floor</button>}
+          <button onClick={onDelete}>Delete zone</button>
+        </div>
+        <small className="mute">Drag its square corners to size it; hold its middle, then drag to move it. To give it its own floor, pick one in the Floors tab and tap the zone.</small>
       </div>
     );
   }
@@ -843,7 +925,7 @@ function PlaceHint() {
   const ours = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name);
   const ikea = useIkea((s) => (armed ? s.picked[armed]?.name : undefined));
   const name = ours ?? ikea ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
-  if (tool === 'floors') return <div className="ehint">Tap a room to lay the chosen floor.</div>;
+  if (tool === 'floors') return <div className="ehint">Tap a room or a floor zone to lay the chosen floor.</div>;
   if (tool === 'furniture' && name) return <div className="ehint">Tap where the {name.toLowerCase()} goes.</div>;
   return null;
 }

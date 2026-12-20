@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
-import { addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
-import { DOOR_SWING, ITEM_DEFAULTS } from '../lib/openings';
+import { setZone, zoneAt } from '../lib/zones';
+import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { DOOR_SWING, ITEM_DEFAULTS, type WallItemKind } from '../lib/openings';
 import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
@@ -707,6 +708,14 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     onMessage('Could not read a scan. Export it as GLB.');
   }, [onMessage]);
 
+  // Walls tab: the door or window waiting to go in goes in the wall tapped, where it was tapped, and is picked
+  const putIn = (p: Plan, level: number, ref: { level: number; room: number; loop: number }, edge: number, d: number, kind: WallItemKind) => {
+    const r = addItem(p, ref, edge, d, kind, useView.getState().itemSizes);
+    if (!r.id) return;
+    usePlan.getState().change(r.plan);
+    useTool.getState().set({ item: { level, id: r.id }, wall: undefined, wallKind: undefined });
+    onMessage(`${ITEM_DEFAULTS[kind].label} put in. Drag along the wall with ← →, or change it in the Walls panel.`);
+  };
   // A tap (not a drag) does the tool's job where it lands.
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -726,7 +735,18 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     if (tool === 'walls') {
       // a door, window and so on picks it; a wall picks that wall (the side you're looking from)
       const t = useTool.getState();
-      const item = itemHit();
+      // a tap through an open doorway (onto the floor beyond) still means the doorway
+      const through = () => {
+        if (!plan) return undefined;
+        const o = e.ray.origin, dv = e.ray.direction, f = itemOnRay(plan, [o.x, o.y, o.z], [dv.x, dv.y, dv.z], hit ? hit.distance : Infinity);
+        return f && { level: f.level, id: f.item.id };
+      };
+      const item = itemHit() ?? through();
+      if (item && t.wallKind && plan) {
+        // a door or window ready to go in, tapped onto one already there: on the same wall (a window over a door)
+        const f = findItem(plan, item.level, item.id)!;
+        return putIn(plan, item.level, { level: item.level, room: f.room, loop: f.item.loop }, f.item.edge, f.item.d, t.wallKind);
+      }
       if (item) return t.set({ item, wall: undefined });
       const m = hit?.object.userData.material as string | undefined;
       if (!hit || !plan || (m !== 'wall' && m !== 'trim')) return t.set({ item: undefined, wall: undefined });
@@ -739,6 +759,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const pts = e2.loop < 0 ? r.outline : r.holes[e2.loop], a = pts[e2.edge], b = pts[(e2.edge + 1) % pts.length];
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const d = Math.max(0, Math.min(L, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L));
+      if (t.wallKind) return putIn(plan, wl, { level: wl, room, loop: e2.loop }, e2.edge, Math.round(d * 100) / 100, t.wallKind);
       return t.set({ wall: { level: wl, room, loop: e2.loop, edge: e2.edge, d: Math.round(d * 100) / 100 }, item: undefined, selected: undefined, stair: undefined });
     }
     if (picks(tool) && tool !== 'furniture') {
@@ -826,6 +847,13 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const surf0 = hit.object.userData.surface as string | undefined;
       if (surf0 && surf0 !== 'ceiling') {
         const level = levelAt(plan, hit.point.y), p: [number, number] = [hit.point.x, hit.point.z];
+        // a floor zone tapped takes the floor itself; elsewhere, the whole room does
+        const zi = zoneAt(plan, level, p);
+        if (zi >= 0) {
+          const z = plan.levels[level].zones![zi];
+          usePlan.getState().change(setZone(plan, level, z.id, { floor: useTool.getState().floor }));
+          return onMessage(`${z.name ?? 'Zone'}: floor laid.`);
+        }
         const room = plan.levels[level]?.rooms.findIndex((r) => inRoom(r, p)) ?? -1;
         if (room < 0) return onMessage('Tap inside a room on the plan.');
         const r = plan.levels[level].rooms[room];

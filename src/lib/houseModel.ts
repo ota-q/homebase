@@ -19,7 +19,7 @@ export interface Surface {
   outline: Pt[];
   holes: Pt[][];
   y: number;
-  kind: 'floor' | 'deck' | 'slab' | 'ceiling';
+  kind: 'floor' | 'deck' | 'slab' | 'ceiling' | 'zone';
   /** the room's finish, for floors, decks and slabs */
   finish?: FloorFinish;
 }
@@ -94,6 +94,8 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
+    // floor zones lie on the room's floor, a few millimetres up, in their own finish (each later one over the last)
+    (lvl.zones ?? []).forEach((z, k) => { if (z.floor && z.outline.length >= 3) surfaces.push({ outline: z.outline, holes: [], y: yL + 0.003 + k * 0.0006, kind: 'zone', finish: z.floor }); });
     for (const st of lvl.stairs ?? []) stairs(st, yL, solids, lvl, style.rail);
     below.push(...mine);
   });
