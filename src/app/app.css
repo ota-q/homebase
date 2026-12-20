@@ -355,3 +355,10 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .sizes { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
 .sizes button { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
 .sizes button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* sunset lamp: the gradient strip, its three colour pickers and the preset dots */
+.sunset-bar { height: 14px; border-radius: 7px; margin: 4px 0 8px; }
+.sunset-picks { gap: 10px; }
+.sunset-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; opacity: 0.85; cursor: pointer; }
+.sunset-pick input { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: none; cursor: pointer; }
+.sunset-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -2px; }

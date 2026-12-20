@@ -52,9 +52,15 @@ export interface Lamp {
   length?: number;
   /** Track lights: how many spot heads along it. */
   heads?: number;
+  /** Sunset lamps: the three colours of the circle it throws, centre to edge (#rrggbb). */
+  gradient?: [string, string, string];
+  /** Sunset lamps on a stand: how far the head tips from straight up towards the way it faces, degrees. */
+  tilt?: number;
+  /** Sunset lamps: fixed to a wall, shining straight out of it, instead of standing on a floor or table. */
+  sideways?: boolean;
 }
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset';
 
 export interface LightingLook {
   id: Id;

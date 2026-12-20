@@ -40,6 +40,10 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
     case 'sconce':
       body = <>{glow(54, 44)}<rect x={18} y={10} width={10} height={80} fill="#8d8a84" /><rect x={28} y={42} width={12} height={4} {...metal} /><path d="M40 30 L66 30 L62 58 L44 58 Z" {...shade} /></>;
       break;
+    case 'sunset':
+      body = <><circle cx={58} cy={38} r={30} fill="url(#lgSun)" /><rect x={14} y={84} width={72} height={3} rx={1} fill="#8a6a4f" /><ellipse cx={30} cy={82} rx={9} ry={2.5} {...metal} />
+        <rect x={29} y={58} width={2.4} height={24} {...metal} /><g transform="rotate(40 30 56)"><rect x={23} y={51} width={14} height={9} rx={2} {...metal} /><rect x={24} y={49} width={12} height={2.5} fill="#ff7ad9" /></g></>;
+      break;
     case 'pot':
       body = <><rect x={12} y={18} width={76} height={6} fill="#d8d6d1" /><ellipse cx={50} cy={24} rx={11} ry={3} fill="#fff6dc" /><path d="M40 25 L22 86 L78 86 L60 25 Z" fill="url(#lgDown)" /></>;
       break;
@@ -52,6 +56,7 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
     <svg className="thumb" viewBox="0 0 100 100" aria-hidden>
       <defs>
         <radialGradient id="lg"><stop offset="0" stopColor="#ffd98a" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0" /></radialGradient>
+        <radialGradient id="lgSun"><stop offset="0" stopColor="#e6fdff" /><stop offset="0.45" stopColor="#3f6dff" /><stop offset="0.8" stopColor="#ff4fd8" /><stop offset="0.9" stopColor="#ffc89a" stopOpacity="0.8" /><stop offset="1" stopColor="#ffc89a" stopOpacity="0" /></radialGradient>
         <linearGradient id="lgDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>
       </defs>
       {body}

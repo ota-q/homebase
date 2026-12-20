@@ -2,7 +2,7 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { FIXTURES, LIGHT_COLORS, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
+import { FIXTURES, LIGHT_COLORS, lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { LampThumb } from './LampThumb';
@@ -61,6 +61,8 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
           <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
         </div>
       )}
+      {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : (
+        <>
       <div className="seg seg2" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
         <button className={!lamp.color ? 'active' : ''} onClick={() => up({ color: undefined })}>White</button>
         <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
@@ -79,7 +81,48 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
           <output>{lamp.kelvin} K</output>
         </div>
       )}
+        </>
+      )}
       <label className="check"><input type="checkbox" checked={lamp.castShadow} onChange={(e) => up({ castShadow: e.target.checked })} /> Casts shadows (slower)</label>
+    </>
+  );
+}
+
+/** A sunset lamp: its three colours (centre, middle, edge), presets, and how far its head tips on a stand. */
+function SunsetControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
+  const cols = sunsetColors(lamp), names = ['Centre', 'Middle', 'Edge'];
+  const set = (k: number, c: string) => up({ gradient: cols.map((x, i) => (i === k ? c : x)) as [string, string, string] });
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 10 }}>Gradient</div>
+      <div className="sunset-bar" style={{ background: `linear-gradient(90deg, ${cols[2]}, ${cols[1]}, ${cols[0]}, ${cols[1]}, ${cols[2]})` }} aria-hidden />
+      <div className="row sunset-picks">
+        {cols.map((c, k) => (
+          <label key={k} className="sunset-pick">
+            <input type="color" aria-label={`${names[k]} colour`} value={c} onChange={(e) => set(k, e.target.value)} />
+            <span>{names[k]}</span>
+          </label>
+        ))}
+      </div>
+      <div className="btnrow" role="group" aria-label="Gradient presets">
+        {SUNSET_PRESETS.map((p) => {
+          const on = p.colors.join() === cols.join();
+          return (
+            <button key={p.name} className={'pill mini' + (on ? ' active' : '')} aria-pressed={on} onClick={() => up({ gradient: [...p.colors] })}>
+              <span className="sunset-dot" style={{ background: `radial-gradient(circle, ${p.colors[0]} 0 25%, ${p.colors[1]} 55%, ${p.colors[2]} 85%)` }} />
+              {p.name}
+            </button>
+          );
+        })}
+      </div>
+      {!lamp.sideways && (
+        <div className="row">
+          <label htmlFor={'stilt' + lamp.id}>Tilt</label>
+          <input id={'stilt' + lamp.id} type="range" min={0} max={90} step={1} value={lamp.tilt ?? SUNSET_TILT} onChange={(e) => up({ tilt: +e.target.value })} />
+          <output>{lamp.tilt ?? SUNSET_TILT}°</output>
+        </div>
+      )}
+      <p className="note">{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</p>
     </>
   );
 }

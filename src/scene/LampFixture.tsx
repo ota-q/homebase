@@ -5,6 +5,7 @@ import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
+import { SunsetLamp } from './SunsetLamp';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
 
@@ -107,6 +108,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
     case 'puck': return [[0, 0, 0], [0.1, 0.03, 0.1]];
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
+    case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
     case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
     default: return [[0, 0, 0], [0.2, 0.2, 0.2]];
@@ -231,6 +233,8 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
           <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" emissive={c} emissiveIntensity={1.2} /></mesh>
         </group>
       );
+    case 'sunset':
+      return <SunsetLamp key={key} l={l} selected={selected} />;
     case 'sconce':
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>

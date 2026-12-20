@@ -14,6 +14,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf, or a floor spot' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
+  sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -37,7 +38,7 @@ export function ceilingOver(plan: Floorplan, level: number, p: Pt): number {
  * Where a lamp of this kind goes for a tap at `hit` on a surface facing `n` (unit, world):
  * the light's position plus what it's fixed to.
  */
-export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit: [number, number, number], n: [number, number, number]): Pick<Lamp, 'position' | 'mount' | 'yaw' | 'length'> {
+export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit: [number, number, number], n: [number, number, number]): Pick<Lamp, 'position' | 'mount' | 'yaw' | 'length' | 'sideways' | 'tilt'> {
   const [x, y, z] = hit, p: Pt = [x, z];
   const level = plan ? levelAt(plan, y) : 0;
   const ceil = plan ? ceilingOver(plan, level, p) : 2.5;
@@ -53,6 +54,15 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     case 'pot': return { position: [x, ceil - 0.03, z], mount: ceil };
     // a ceiling rail square to the main walls (three turns the other way to the plan)
     case 'track': return { position: [x, ceil - 0.02, z], mount: ceil, yaw: -(plan?.angle ?? 0), length: 1.5 };
+    case 'sunset': {
+      if (onWall) {
+        // fixed to the wall at the height tapped (kept off the floor and ceiling), shining straight out of it
+        const floorY = plan?.levels[level]?.y ?? 0, wy = Math.min(Math.max(y, floorY + 0.3), ceil - 0.25);
+        return { position: [x + n[0] * 0.1, wy, z + n[2] * 0.1], yaw: facing, sideways: true, mount: undefined };
+      }
+      // on its stand, the head 32 cm up, tipped towards the nearest wall so the circle lands on it
+      return { position: [x, y + SUNSET_STAND, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: SUNSET_TILT };
+    }
     case 'puck': return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y } : { position: [x, y + 0.02, z], mount: y };
     case 'sconce': {
       if (onWall) return { position: [x + n[0] * 0.12, Math.min(Math.max(y, (plan?.levels[level]?.y ?? 0) + 1.6), ceil - 0.3), z + n[2] * 0.12], yaw: facing };
@@ -93,4 +103,46 @@ export function turnLamp(l: Pick<Lamp, 'yaw' | 'position' | 'target'>, degrees: 
 export function lampAgainstWall(plan: Floorplan, l: Pick<Lamp, 'position' | 'mount'>): boolean {
   const [x, y, z] = l.position, level = levelAt(plan, Math.min(y, l.mount ?? y) + 0.01);
   return !!nearestWall(plan, level, [x, z], 0.2);
+}
+
+// ---- sunset lamps
+
+/** How high a sunset lamp's head stands above what it stands on, m. */
+export const SUNSET_STAND = 0.32;
+/** How far a new standing sunset lamp's head tips from straight up, degrees. */
+export const SUNSET_TILT = 40;
+/** The circle grows this much wider for every metre it's thrown. */
+export const SUNSET_SPREAD = 0.62;
+
+/** Gradients to start from, centre to edge. The first is the default. */
+export const SUNSET_PRESETS: { name: string; colors: [string, string, string] }[] = [
+  { name: 'Rainbow', colors: ['#e6fdff', '#3f6dff', '#ff4fd8'] },
+  { name: 'Sunset', colors: ['#ffe9a8', '#ff7b39', '#d6336c'] },
+  { name: 'Sunset red', colors: ['#ffd1a1', '#ff4b2b', '#8e1b3a'] },
+  { name: 'Golden', colors: ['#fff7da', '#ffc23d', '#ff7a1a'] },
+  { name: 'Ocean', colors: ['#e9fffb', '#21c7c7', '#2b3fd6'] },
+  { name: 'Moon', colors: ['#ffffff', '#eef1ff', '#b9c5ff'] },
+];
+
+export const sunsetColors = (l: Pick<Lamp, 'gradient'>): [string, string, string] => l.gradient ?? SUNSET_PRESETS[0].colors;
+
+/**
+ * Which way a sunset lamp's beam leaves its head, in the lamp's own (turned) frame: on its stand, up and tipped
+ * `tilt` degrees towards its front (+z); on a wall, straight out of it (+z).
+ */
+export function sunsetDir(l: Pick<Lamp, 'tilt' | 'sideways'>): [number, number, number] {
+  if (l.sideways) return [0, 0, 1];
+  const t = ((l.tilt ?? SUNSET_TILT) * Math.PI) / 180;
+  return [0, Math.cos(t), Math.sin(t)];
+}
+
+/** The yaw (three's rotation.y) that turns a lamp's front towards the nearest wall of the room it's in. */
+function towardsWall(plan: Floorplan, level: number, p: Pt): number {
+  const w = nearestWall(plan, level, p, 50);
+  if (!w) return -plan.angle;
+  const r = plan.levels[level].rooms[w.ref.room], loop = w.ref.loop < 0 ? r.outline : r.holes[w.ref.loop];
+  const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const q: Pt = [a[0] + ((b[0] - a[0]) * w.d) / L, a[1] + ((b[1] - a[1]) * w.d) / L];
+  // local +z turns to (sin yaw, cos yaw)
+  return Math.atan2(q[0] - p[0], q[1] - p[1]);
 }

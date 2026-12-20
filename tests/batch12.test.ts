@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Floorplan } from '../src/lib/floorplan';
 import type { Furniture } from '../src/lib/furniture';
 import { againstWall } from '../src/lib/furnitureMove';
-import { lampAgainstWall, lampTurn, turnLamp } from '../src/lib/lamps';
+import { lampAgainstWall, lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_STAND, SUNSET_TILT, sunsetColors, sunsetDir, turnLamp } from '../src/lib/lamps';
 import { applyGhost, GHOST_OPACITY } from '../src/scene/ghost';
 
 const plan: Floorplan = { angle: 0.3, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
@@ -89,5 +89,35 @@ describe('stocked mini fridge', () => {
     expect(d).toBeGreaterThan(0);
     // a plain fridge has no light to switch
     expect(powered(placeFurniture(CATALOG.find((c) => c.id === 'fridge')!, 0, [0, 0], 0))).toBe(false);
+  });
+});
+
+describe('sunset lamp', () => {
+  it('stands on a floor or table, tipped up towards the nearest wall', () => {
+    const r = placeLamp('sunset', flat, [2, 0, 0.5], [0, 1, 0]);
+    expect(r.position[1]).toBeCloseTo(SUNSET_STAND, 6);
+    expect(r.mount).toBe(0);
+    expect(r.sideways).toBe(false);
+    expect(r.tilt).toBe(SUNSET_TILT);
+    // nearest wall is z = 0: it faces -z
+    const d = sunsetDir(r);
+    const fz = Math.cos(r.yaw!) * d[2];
+    expect(fz).toBeLessThan(0);
+    expect(d[1]).toBeCloseTo(Math.cos((SUNSET_TILT * Math.PI) / 180), 6);
+  });
+  it('fixes to a wall sideways, shining straight out of it', () => {
+    const r = placeLamp('sunset', flat, [4, 1.2, 1.5], [-1, 0, 0]);
+    expect(r.sideways).toBe(true);
+    expect(r.position[0]).toBeCloseTo(3.9, 6);
+    expect(r.yaw).toBeCloseTo(Math.atan2(-1, 0), 6);
+    expect(sunsetDir(r)).toEqual([0, 0, 1]);
+    // kept clear of the floor and ceiling
+    expect(placeLamp('sunset', flat, [4, 0.05, 1.5], [-1, 0, 0]).position[1]).toBeCloseTo(0.3, 6);
+  });
+  it('has three colours, from a preset to start', () => {
+    expect(sunsetColors({})).toEqual(SUNSET_PRESETS[0].colors);
+    const own: [string, string, string] = ['#ffffff', '#00ff00', '#0000ff'];
+    expect(sunsetColors({ gradient: own })).toEqual(own);
+    for (const p of SUNSET_PRESETS) expect(p.colors).toHaveLength(3);
   });
 });

@@ -18,6 +18,20 @@ function surfaces(scene: THREE.Object3D) {
 }
 
 /**
+ * Where a beam from `from` along `dir` (world) first lands on the room (past 15 cm): the point, the surface's
+ * normal turned back towards the beam, and how far it went. Undefined when it lands on nothing within 20 m.
+ */
+export function landOnRoom(scene: THREE.Object3D, from: THREE.Vector3, dir: THREE.Vector3): { point: THREE.Vector3; n: THREE.Vector3; distance: number } | undefined {
+  ray.set(from, dir);
+  ray.far = 20;
+  const hit = ray.intersectObjects(surfaces(scene), true).find((h) => h.distance > 0.15 && h.face);
+  if (!hit) return undefined;
+  const n = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.dot(dir) > 0) n.negate();
+  return { point: hit.point, n, distance: hit.distance };
+}
+
+/**
  * A projector's picture, thrown along its beam onto the first wall (or ceiling, or floor) in front of it: as wide
  * as the throw allows for that distance, upright, showing what a screen would (a GIF plays), with a faint cone of
  * light from the lens. Mounted inside the piece; the picture itself is drawn in the room, where it lands.
@@ -41,12 +55,9 @@ export function ProjectedPicture({ f }: { f: Furniture }) {
     const m = lens.current.matrixWorld;
     const from = new THREE.Vector3().setFromMatrixPosition(m);
     const dir = new THREE.Vector3(...beam.dir).transformDirection(m);
-    ray.set(from, dir);
-    ray.far = 20;
-    const hit = ray.intersectObjects(surfaces(scene), true).find((h) => h.distance > 0.15 && h.face);
+    const hit = landOnRoom(scene, from, dir);
     if (!hit) { if (land) setLand(null); return; }
-    const n = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
-    if (n.dot(dir) > 0) n.negate();
+    const n = hit.n;
     // upright on a wall; on a ceiling or floor, the top of the picture is the far side
     const upHint = Math.abs(n.y) < 0.9 ? UP : dir.clone().setY(0).normalize();
     const right = upHint.clone().cross(n).normalize(), up = n.clone().cross(right).normalize();
