@@ -96,6 +96,13 @@ export function moveWithin(plan: Floorplan, f: Furniture, to: Pt, room: number):
   return [f.at[0] + (to[0] - f.at[0]) * lo, f.at[1] + (to[1] - f.at[1]) * lo];
 }
 
+/**
+ * How long a press on a piece, a room or stairs must be held still before dragging moves it (ms), and how far
+ * (px) it may wander meanwhile. Dragged sooner, it moves the view instead, so grabbing the floor never shoves furniture.
+ */
+export const HOLD_MS = 500;
+export const HOLD_SLOP = 6;
+
 /** Is a point (world x/z) near the middle of the piece: the inner part of its footprint? */
 export function nearCentre(f: Furniture, p: Pt, share = 0.6): boolean {
   const c = Math.cos(f.angle), s = Math.sin(f.angle), dx = p[0] - f.at[0], dz = p[1] - f.at[1];

@@ -13,6 +13,7 @@ import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
 import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
+import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
 import { PieceOptions } from '../app/PieceOptions';
 import { FIXTURES, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
 import { LampControls } from '../app/LightingPanel';
@@ -68,8 +69,8 @@ function ShareCamera() {
 }
 
 /**
- * Furniture. In View and Furniture, press anywhere on a piece and drag to move it (elsewhere, View still
- * turns the camera). It stays inside its room and snaps to the grid when the grid is on.
+ * Furniture. In View and Furniture, press and hold a piece (half a second), then drag to move it; a quick drag
+ * on it turns the view as anywhere else. It stays inside its room and snaps to the grid when the grid is on.
  */
 function FurnitureLayer({ plan }: { plan: Plan }) {
   const { camera, gl, scene } = useThree();
@@ -122,6 +123,32 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
     };
+    /**
+     * Waits for a press to be held still for HOLD_MS, then calls `grab` (to drag what was pressed). Moving first, a
+     * second finger, or letting go drops it, so a quick drag turns or pans the view as on empty floor, and a quick
+     * tap still just picks.
+     */
+    const holdThen = (ev: PointerEvent, grab: () => void) => {
+      const x0 = ev.clientX, y0 = ev.clientY, id = ev.pointerId;
+      const stop = () => {
+        clearTimeout(timer);
+        window.removeEventListener('pointermove', moved);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+      };
+      const go = () => { stop(); if (pointers === 1) { navigator.vibrate?.(12); grab(); } };
+      // judged by when the pointer moved (its event's time), so a busy page that's slow to run the timer can't
+      // turn a held press into a view drag, or a flick into a grab
+      const moved = (e: PointerEvent) => {
+        if (e.pointerId !== id || Math.hypot(e.clientX - x0, e.clientY - y0) <= HOLD_SLOP) return;
+        if (e.timeStamp - ev.timeStamp >= HOLD_MS) go();
+        else stop();
+      };
+      const timer = window.setTimeout(go, HOLD_MS);
+      window.addEventListener('pointermove', moved);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    };
     const down = (ev: PointerEvent) => {
       pointers++;
       const { plan, tool, controls } = live.current;
@@ -134,11 +161,15 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       const f = (plan.furniture ?? []).find((x) => x.id === o?.userData.furnitureId);
       if (!f) {
         const hitSt = first && !o && isStairPart(first.object) ? stairAt(plan, first.point) : undefined;
-        if (hitSt) dragStair(ev, plan, hitSt, controls);
+        if (hitSt) holdThen(ev, () => dragStair(ev, plan, hitSt, controls));
         return;
       }
-      ev.stopPropagation();
+      // a press only grabs the piece once it's held still a moment: a quick drag moves the view instead
+      holdThen(ev, () => grabPiece(ev, plan, f, controls));
+    };
+    const grabPiece = (ev: PointerEvent, plan: Plan, f: Furniture, controls: { enabled: boolean } | null) => {
       if (controls) controls.enabled = false;
+      gl.domElement.style.cursor = 'grabbing';
       // Option/Alt held: drag a copy away and leave the piece where it is
       const dup = ev.altKey ? copyOf(plan, f) : undefined;
       useTool.getState().set({ selected: f.id, stair: undefined });
@@ -169,6 +200,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         window.removeEventListener('pointercancel', up);
         // after the controls have seen this pointer go up
         setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        gl.domElement.style.cursor = '';
         setDraft(undefined);
         if (!last) return;
         const now = usePlan.getState().plan;
@@ -184,8 +216,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     // stairs drag the same way, on their own floor; the plan only changes when they're let go
     const dragStair = (ev: PointerEvent, plan: Plan, hitSt: { level: number; st: Stair }, controls: { enabled: boolean } | null) => {
       const { level, st } = hitSt;
-      ev.stopPropagation();
       if (controls) controls.enabled = false;
+      gl.domElement.style.cursor = 'grabbing';
       useTool.getState().set({ stair: { level, id: st.id }, selected: undefined });
       const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(plan.levels[level]?.y ?? 0));
       const at = (e: PointerEvent) => {
@@ -208,6 +240,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
         setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        gl.domElement.style.cursor = '';
         useTool.getState().set({ stairDraft: undefined });
         const now = usePlan.getState().plan;
         if (last && now) usePlan.getState().change(updateStair(now, level, st.id, { at: last }));
@@ -428,7 +461,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>
         {more && <div className="cardopts"><PieceOptions piece={f} edit={set} compact /></div>}
-        <small className="mute">Drag or use the arrow keys to move it</small>
+        <small className="mute">Hold it a moment, then drag to move it, or use the arrow keys</small>
       </div>
     </Html>
   );
@@ -688,7 +721,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         if (!r.id) return onMessage('Place the stairs inside a room, with room for the whole flight.');
         usePlan.getState().change(r.plan);
         t.set({ stair: { level, id: r.id }, selected: undefined, armed: undefined });
-        return onMessage('Stairs placed. Drag them to move them; turn them on the chip or in the Furniture panel.');
+        return onMessage('Stairs placed. Hold them a moment, then drag to move them; turn them on the chip or in the Furniture panel.');
       }
       if (!t.armed && isStairPart(hit.object)) {
         const st = stairAt(plan, hit.point);
@@ -723,7 +756,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       f = { ...f, at: inside };
       usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });
       t.set({ selected: f.id, armed: undefined });
-      onMessage(`${type.name} placed. Drag it to move it; turn it in the Furniture panel.`);
+      onMessage(`${type.name} placed. Hold it a moment, then drag to move it; turn it in the Furniture panel.`);
       return;
     }
     if (tool === 'floors') {

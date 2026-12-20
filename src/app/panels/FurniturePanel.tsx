@@ -46,7 +46,7 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
         <button className="pill" onClick={() => to(deg - (snap || 15))}>⟳ {snap || 15}°</button>
         <button className="pill" onClick={() => to(Math.round(deg / 90) * 90)}>Square to walls</button>
       </div>
-      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. Drag a piece to move it, in 3D or on the plan.</p>
+      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. Hold a piece a moment, then drag to move it, in 3D or on the plan; a quick drag moves the view.</p>
     </>
   );
 }
@@ -93,7 +93,7 @@ export function FurniturePanel() {
       {!plan ? (
         <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one, in Settings.</p>
       ) : (
-        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Drag a placed piece to move it.'}</p>
+        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Hold a placed piece a moment, then drag to move it.'}</p>
       )}
       <div className="seg" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
         <button className={source === 'ours' ? 'active' : ''} aria-pressed={source === 'ours'} onClick={() => setSource('ours')}>Furniture</button>

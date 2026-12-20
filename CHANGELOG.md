@@ -64,6 +64,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **Hold to move**: a piece, a room on the plan, or stairs only move once you've pressed and held them still for half a second (the cursor changes to a closed hand, and a phone gives a little buzz). A quick drag that starts on them moves the view instead, as on empty floor, so you no longer shove furniture when you meant to turn or pan. A quick tap still picks.
 - **Lists are A–Z**: the furniture catalogue, lamp kinds, placed pieces and lamps, plants, patterns and wall items are in alphabetical order (stairs stay first in the catalogue).
 - **Tighter boxes round pieces**: a piece's box now hugs its real shape, so a plant's pot (not the square its widest leaves span) decides how close it can stand to a wall, and the glow box round a picked piece fits it. This goes for every piece.
 - The bathtub no longer has a deck faucet option.
@@ -76,6 +77,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Picking furniture on the plan no longer crashes the app**: with the plan view showing, choosing a piece to place in the Furniture tab made the page go blank (since the IKEA catalogue was added).
 - **GIFs play in every browser**, on projectors and screens alike. Browsers without a built-in GIF frame decoder (Safari, Firefox) used to show only the first frame; the GIF is now decoded in the app there.
 - **Umbrella plants** always fit with their middle 25 cm from a wall. Each plant grows its leaves a little differently, and about 1 in 20 used to spread too wide to go that close.
 - **Bathtub fittings** are on the wall at the tub's short end (the drain end), centred across it: the spout over the end of the bath, the mixer above it, and the shower arm reaching in from the same wall. They used to come out of the long back wall.

@@ -64,7 +64,7 @@ export function ViewPanel() {
 
       {mode === '3d' && (
         <>
-          <p className="note">Drag to look around; drag a piece of furniture to move it. Two fingers (or right-drag) pan; pinch or scroll to zoom.</p>
+          <p className="note">Drag to look around; hold a piece of furniture a moment, then drag to move it (a quick drag on it turns the view). Two fingers (or right-drag) pan; pinch or scroll to zoom.</p>
           <div className="seglabel">Show</div>
           <div className="seg seg3" role="group" aria-label="Show in 3D">
             {VIEWS.map(([v, label]) => (

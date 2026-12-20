@@ -14,7 +14,7 @@ import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
 import { armedType, useIkea } from '../store/useIkea';
 import { footprint, laidSize, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
-import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
+import { angleFor, HOLD_MS, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import { StairOptions } from './StairOptions';
 import { NumberField } from './NumberField';
 import { ItemEditor } from './ItemEditor';
@@ -37,9 +37,9 @@ type Drag =
   | { kind: 'vertex'; ref: LoopRef; i: number; base: Floorplan; moved: boolean; sx: number; sy: number }
   | { kind: 'edge'; ref: LoopRef; i: number; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number }
   | { kind: 'item'; id: string; base: Floorplan; moved: boolean; sx: number; sy: number }
-  | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number }
-  | { kind: 'room'; room: number; base: House; start: Pt; moved: boolean; sx: number; sy: number }
-  | { kind: 'piece'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number };
+  | { kind: 'stair'; id: string; base: Floorplan; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
+  | { kind: 'room'; room: number; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number }
+  | { kind: 'piece'; id: string; base: House; start: Pt; moved: boolean; sx: number; sy: number; t0?: number };
 
 type House = Floorplan & { furniture?: Furniture[] };
 
@@ -174,6 +174,15 @@ export function PlanEditor() {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
+  // once a press on a piece, room or stairs has been held long enough to drag it, the cursor (and a phone) says so
+  const cue = useRef<number>(undefined);
+  const holdCue = (svg: SVGSVGElement) => {
+    window.clearTimeout(cue.current);
+    const d = drag.current;
+    cue.current = window.setTimeout(() => {
+      if (d && drag.current === d && 'moved' in d && !d.moved) { svg.style.cursor = 'grabbing'; navigator.vibrate?.(12); }
+    }, HOLD_MS);
+  };
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!view) return;
     const p = local(e);
@@ -203,12 +212,14 @@ export function PlanEditor() {
         const id = dup ? dup.id : room, base = dup ? { ...plan, furniture: [...(plan.furniture ?? []), dup] } : plan;
         setSel({ kind: 'piece', id });
         useTool.getState().set({ selected: id });
-        drag.current = { kind: 'piece', id, base, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        drag.current = { kind: 'piece', id, base, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
+        holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
       if (kind === 'r') {
-        // press inside a room: drag to move the whole room (a tap selects it)
-        drag.current = { kind: 'room', room: +room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        // press inside a room: hold, then drag to move the whole room (a tap selects it; a quick drag pans)
+        drag.current = { kind: 'room', room: +room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
+        holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
       if (kind === 'i' || kind === 's') {
@@ -216,7 +227,8 @@ export function PlanEditor() {
         setSel({ kind: kind === 'i' ? 'item' : 'stair', id });
         drag.current = kind === 'i'
           ? { kind: 'item', id, base: plan, moved: false, sx: p.x, sy: p.y }
-          : { kind: 'stair', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+          : { kind: 'stair', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
+        if (kind === 's') holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
       const ref: LoopRef = { level, room: +room, loop: +loop };
@@ -268,6 +280,19 @@ export function PlanEditor() {
       return;
     }
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) < 4) return;
+    // a piece, room or stairs only follow once the press was held still a moment: dragged sooner, it's a pan
+    // (by when the events happened, not when they were handled, so a busy page can't turn a flick into a hold)
+    if (!d.moved && 't0' in d && d.t0 !== undefined && e.timeStamp - d.t0 < HOLD_MS) {
+      if (d.kind === 'piece' && !plan.furniture?.some((x) => x.id === d.id)) {
+        // an Option-press's copy was never made: nothing stays picked
+        setSel(null);
+        useTool.getState().set({ selected: undefined });
+      }
+      drag.current = { kind: 'pan', sx: d.sx, sy: d.sy, view, moved: true };
+      handMoved.current = true;
+      setView({ ...view, ox: view.ox + p.x - d.sx, oy: view.oy + p.y - d.sy });
+      return;
+    }
     d.moved = true;
     if (d.kind === 'room' || d.kind === 'piece') {
       // the move, in the plan's turned frame, rounded (to the grid's 10 cm when it's on)
@@ -310,6 +335,8 @@ export function PlanEditor() {
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    window.clearTimeout(cue.current);
+    (e.currentTarget as SVGSVGElement).style.cursor = '';
     const d = drag.current;
     pointers.current.delete(e.pointerId);
     if (d?.kind === 'pinch') {
@@ -638,7 +665,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           <button onClick={() => turn(-snap)} aria-label={`Turn right ${snap}°`}>⟳ {snap}°</button>
           <button onClick={onDelete}>Delete</button>
         </div>
-        <small className="mute">Drag it to move it; it stays in its room. Size, colour and height off the floor are in the Furniture tab.</small>
+        <small className="mute">Hold it a moment, then drag to move it; it stays in its room. Size, colour and height off the floor are in the Furniture tab.</small>
       </div>
     );
   }
@@ -810,7 +837,10 @@ function PieceShape({ f, at, sel }: { f: Furniture; at: (p: Pt) => Pt; sel: bool
 /** What a tap does here when the Floors or Furniture tab is open. */
 function PlaceHint() {
   const tool = useTool((s) => s.tool), armed = useTool((s) => s.armed);
-  const name = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name) ?? useIkea((s) => (armed ? s.picked[armed]?.name : undefined)) ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
+  // both hooks every render (a `??` between them would skip the second one some of the time)
+  const ours = usePresets((s) => s.catalog.find((c) => c.id === armed)?.name);
+  const ikea = useIkea((s) => (armed ? s.picked[armed]?.name : undefined));
+  const name = ours ?? ikea ?? (armed?.startsWith('stairs:') ? 'Stairs' : undefined);
   if (tool === 'floors') return <div className="ehint">Tap a room to lay the chosen floor.</div>;
   if (tool === 'furniture' && name) return <div className="ehint">Tap where the {name.toLowerCase()} goes.</div>;
   return null;
