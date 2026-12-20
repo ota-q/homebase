@@ -10,10 +10,13 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Pick through see-through walls**: with see-through walls on, taps reach the furniture, stairs, doors and windows behind them (in Walls and Floors, taps still land on the walls).
 - **Tap empty space to let go** of the picked piece, stairs, door or wall; its card fades out.
 - **Screens**: a computer monitor, a wide monitor, a laptop and a wall-mounted TV join the TV. Turn a screen on (Furniture panel, or the piece's card) and it lights up and glows on what's around it. Upload a GIF to play on it, or a picture to show; **Plain screen** goes back to the default desktop.
+- **Apple Studio Display (27-inch)** on its tilt-adjustable stand, at its real size (62.3 × 47.8 cm, stand 16.8 cm deep): silver back, black glass, a screen that lights up and plays a GIF like the others.
 - **Dishwasher** in the kitchen pieces.
+- **Seats on sofas**: pick 1 to 4 seat cushions; a sofa keeps that many however long you make it (a 2-seat sofa stretched out stays two cushions wide).
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **More detailed plants**: pots with a foot and a rolled lip; a leafy mound for the bush; leaves on stalks and a side branch on the fiddle-leaf fig; split leaves on long stalks for the monstera; a clump of blades for the snake plant; ribs on the cactus; forked branches under the olive's canopy; a ringed trunk and fronds with leaflets on the palm; hanging vines of small leaves on the pothos; and a layered rosette for the succulent.
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed

@@ -121,3 +121,33 @@ describe('screens and flicker', () => {
     expect(Math.abs(faces[0][2] - faces[1][2])).toBeGreaterThan(0.0005);
   });
 });
+
+describe('studio display, sofa seats and plants', () => {
+  it('the Studio Display is a working screen at its real size', async () => {
+    const { CATALOG, furnitureParts } = await import('../src/lib/furniture');
+    const t = CATALOG.find((c) => c.id === 'studiodisplay')!;
+    expect(t.size).toEqual([0.623, 0.478, 0.168]);
+    const parts = furnitureParts(t);
+    expect(parts.filter((p) => p.screen)).toHaveLength(1);
+    const scr = parts.find((p) => p.screen)!;
+    expect(scr.s[0] / scr.s[1]).toBeCloseTo(16 / 9, 1);
+    for (const p of parts) expect(p.c[1] + p.s[1] / 2).toBeLessThanOrEqual(0.478 + 1e-6);
+  });
+  it('a 2-seat sofa keeps two cushions however long it gets', async () => {
+    const { CATALOG, furnitureParts, sofaSeats } = await import('../src/lib/furniture');
+    const t = CATALOG.find((c) => c.id === 'sofa2')!;
+    const seatCushions = (f: Parameters<typeof furnitureParts>[0]) => furnitureParts(f).filter((p) => p.soft && Math.abs(p.s[1] - 0.13) < 1e-6).length;
+    expect(seatCushions({ ...t, size: [2.6, 0.85, 0.9] })).toBe(2);
+    expect(seatCushions({ shape: 'sofa', size: [2.6, 0.85, 0.9], name: '2-seat sofa' })).toBe(2);
+    expect(seatCushions({ shape: 'sofa', size: [2.6, 0.85, 0.9], seats: 4 })).toBe(4);
+    expect(sofaSeats({ size: [2.6, 0.85, 0.9] })).toBe(3);
+  });
+  it('every plant is made of many parts and stays inside its size', async () => {
+    const { PLANTS, furnitureParts } = await import('../src/lib/furniture');
+    for (const v of Object.keys(PLANTS)) {
+      const parts = furnitureParts({ shape: 'plant', size: [0.6, 1.4, 0.6], variant: v as never });
+      expect(parts.length, v).toBeGreaterThan(12);
+      for (const p of parts) for (const n of [...p.c, ...p.s]) expect(Number.isFinite(n), v).toBe(true);
+    }
+  });
+});

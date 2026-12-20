@@ -15,7 +15,7 @@ const cache = new Map<string, string>();
 const waiting = new Map<string, { type: FurnitureType; done: Set<(url: string) => void> }>();
 let renderer: THREE.WebGLRenderer | null = null, busy = false;
 
-const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.pot, t.frame, t.art?.length]);
+const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length]);
 
 function draw(type: FurnitureType): string {
   if (!renderer) {

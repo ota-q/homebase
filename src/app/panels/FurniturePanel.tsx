@@ -8,7 +8,7 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { PAINTS } from '../../lib/paints';
-import { FRAME, MIRROR_SHAPES, MOUNTED, PLANTS, SHAPES, STAIR_ENTRIES, furnitureParts, type FurnitureType, type MirrorShape, type PlantKind } from '../../lib/furniture';
+import { FRAME, MIRROR_SHAPES, MOUNTED, PLANTS, SHAPES, STAIR_ENTRIES, furnitureParts, sofaSeats, type FurnitureType, type MirrorShape, type PlantKind } from '../../lib/furniture';
 import { useThumbnail } from '../../scene/thumbnails';
 import { FINISHES, POTS, type Finish } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
@@ -263,6 +263,15 @@ export function FurniturePanel() {
           )}
           {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
           {furnitureParts(piece).some((p) => p.screen) && <ScreenOptions piece={piece} edit={edit} />}
+          {piece.shape === 'sofa' && (
+            <>
+              <div className="seglabel">Seats</div>
+              <div className="seg" role="group" aria-label="Seats">
+                {[1, 2, 3, 4].map((n) => <button key={n} className={sofaSeats(piece) === n ? 'active' : ''} onClick={() => edit({ seats: n })}>{n}</button>)}
+              </div>
+              <p className="note">Cushions stay this many wide however long the sofa is.</p>
+            </>
+          )}
           {piece.shape === 'rail' && (
             <div className="seg seg2" role="group" aria-label="Clothes" style={{ marginTop: 8 }}>
               <button className={piece.variant !== 'bare' ? 'active' : ''} onClick={() => edit({ variant: undefined })}>With clothes</button>
@@ -283,7 +292,7 @@ export function FurniturePanel() {
             <button className="pill" onClick={async () => {
               await addToCatalog({
                 name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}),
-                ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
+                ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.seats ? { seats: piece.seats } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
                 ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
               });

@@ -32,7 +32,7 @@ export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'w
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | MirrorShape | 'bare';
+export type Variant = PlantKind | MirrorShape | 'bare' | 'studio';
 /** Frame width a new mirror or picture gets, m. */
 export const FRAME = 0.035;
 /** Pieces with a frame round them (mirrors and pictures). */
@@ -64,6 +64,8 @@ export interface Furniture {
   /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). */
   screenOn?: boolean;
   media?: string;
+  /** Sofas: how many seat cushions across, whatever the length (unset: by length). */
+  seats?: number;
 }
 
 export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent';
@@ -91,11 +93,12 @@ export interface FurnitureType {
   art?: string;
   screenOn?: boolean;
   media?: string;
+  seats?: number;
 }
 
 export const CATALOG: FurnitureType[] = [
-  { id: 'sofa3', name: '3-seat sofa', shape: 'sofa', size: [2.1, 0.85, 0.92], color: '#7d8590' },
-  { id: 'sofa2', name: '2-seat sofa', shape: 'sofa', size: [1.6, 0.85, 0.9], color: '#7d8590' },
+  { id: 'sofa3', name: '3-seat sofa', shape: 'sofa', size: [2.1, 0.85, 0.92], color: '#7d8590', seats: 3 },
+  { id: 'sofa2', name: '2-seat sofa', shape: 'sofa', size: [1.6, 0.85, 0.9], color: '#7d8590', seats: 2 },
   { id: 'armchair', name: 'Armchair', shape: 'armchair', size: [0.85, 0.85, 0.85], color: '#8f8a82' },
   { id: 'bedq', name: 'Queen bed', shape: 'bed', size: [1.6, 0.55, 2.1], color: '#d9d6cf' },
   { id: 'bedd', name: 'Double bed', shape: 'bed', size: [1.4, 0.55, 2.0], color: '#d9d6cf' },
@@ -141,6 +144,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'ricecooker', name: 'Rice cooker', shape: 'ricecooker', size: [0.28, 0.26, 0.3], color: '#f1f1ef', lift: 0.92 },
   { id: 'dishwasher', name: 'Dishwasher', shape: 'dishwasher', size: [0.6, 0.85, 0.58], color: '#cfd1d4' },
   { id: 'monitor', name: 'Computer monitor', shape: 'monitor', size: [0.62, 0.46, 0.2], color: '#26282c', lift: 0.75 },
+  // Apple Studio Display (27-inch) on its tilt-adjustable stand: 62.3 × 47.8 cm, stand 16.8 cm deep
+  { id: 'studiodisplay', name: 'Studio Display (27-inch)', shape: 'monitor', variant: 'studio', size: [0.623, 0.478, 0.168], color: '#c9cbce', lift: 0.75 },
   { id: 'monitorwide', name: 'Wide monitor', shape: 'monitor', size: [0.86, 0.48, 0.24], color: '#26282c', lift: 0.75 },
   { id: 'laptop', name: 'Laptop', shape: 'laptop', size: [0.34, 0.23, 0.24], color: '#b9bcc0', lift: 0.75 },
   { id: 'walltv', name: 'Wall-mounted TV', shape: 'walltv', size: [1.45, 0.84, 0.05], color: '#1f2124', lift: 1.0 },
@@ -170,7 +175,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.pot ? { pot: type.pot } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.pot ? { pot: type.pot } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
   };
@@ -219,7 +224,7 @@ export interface Part {
 }
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true });
@@ -229,7 +234,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'sofa':
     case 'armchair': {
       const arm = Math.min(0.2, w * 0.15), seat = h * 0.5, back = Math.min(0.25, d * 0.28), leg = 0.08;
-      const n = f.shape === 'armchair' ? 1 : w > 1.9 ? 3 : 2, cw = (w - 2 * arm - 0.02) / n;
+      const n = f.shape === 'armchair' ? 1 : sofaSeats(f), cw = (w - 2 * arm - 0.02) / n;
       const parts: Part[] = [
         ...legs(leg, 0.06, 0.04, 0.5),
         pad(0, leg + (seat - leg) / 2, 0, w, seat - leg, d, 0.9, 0.04),
@@ -310,6 +315,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
         { kind: 'plate', c: [0, h / 2, d / 2 - 0.004], s: [w - 0.016, h - 0.016, 0.002], tone: 1, screen: true },
       ];
     case 'monitor': {
+      if (f.variant === 'studio') return studioDisplay(w, h, d);
       // a stand, its neck, and the panel at the back with the screen facing front
       const ph = Math.min(h * 0.78, w * 0.62), py = h - ph / 2, pz = -d / 2 + 0.06, depth = 0.03;
       return [
@@ -579,93 +585,197 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
   }
 }
 
-/** A plant in its pot: the pot first (tagged, for its own colour), then the plant. */
+/** How many seat cushions a sofa shows. */
+export const sofaSeats = (f: { seats?: number; name?: string; size: [number, number, number] }) => seatsOf(f) ?? (f.size[0] > 1.9 ? 3 : 2);
+
+/** A sofa's seat count: set on it, or read from a name like '2-seat sofa' (pieces placed before seats were kept). */
+function seatsOf(f: { seats?: number; name?: string }): number | undefined {
+  if (f.seats) return Math.max(1, Math.min(6, Math.round(f.seats)));
+  const m = f.name?.match(/(\d)[- ]seat/i);
+  return m ? +m[1] : undefined;
+}
+
+/** A cylinder from a to b (stems, branches, cactus arms). */
+function seg(a: [number, number, number], b: [number, number, number], r: number, tone: number): Part {
+  const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(v[0], v[1], v[2]) || 1e-6;
+  const t = Math.acos(Math.max(-1, Math.min(1, v[1] / L))), phi = Math.atan2(v[2], v[0]);
+  return { kind: 'cyl', c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [r, L, r], tone, soft: true, rot: [0, Math.PI - phi, t] };
+}
+
+/** Apple's Studio Display on the tilt-adjustable stand: a flat aluminium foot, one bent arm rising to the
+ *  back of the panel, a thin silver panel and black glass with the 27-inch screen in it. */
+function studioDisplay(w: number, h: number, d: number): Part[] {
+  const k = w / 0.623, ph = 0.362 * k, py = h - ph / 2, depth = 0.025 * k, pz = -d / 2 + 0.085 * k;
+  const foot = 0.008, fw = 0.19 * k, sw = 0.5966 * k, sh = 0.3356 * k;
+  const a: [number, number, number] = [0, foot, -d / 2 + 0.02 * k], b: [number, number, number] = [0, py - 0.02 * k, pz - depth / 2 - 0.006];
+  const L = Math.hypot(b[1] - a[1], b[2] - a[2]), tilt = Math.atan2(b[2] - a[2], b[1] - a[1]);
+  return [
+    { kind: 'box', c: [0, foot / 2, 0], s: [fw, foot, d], tone: 1, round: 0.004 },
+    { kind: 'box', c: [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [fw, L, 0.01], tone: 0.97, rot: [tilt, 0, 0] },
+    { kind: 'cyl', c: [0, b[1], b[2] - 0.004], s: [0.012, fw, 0.012], tone: 0.9, rot: [0, 0, Math.PI / 2] },
+    { kind: 'box', c: [0, py, pz], s: [w, ph, depth], tone: 1.04, round: 0.006 },
+    { kind: 'plate', c: [0, py, pz + depth / 2 + 0.0005], s: [w - 0.002, ph - 0.002, 0.001], tone: 1, dark: true, corner: 0.006 },
+    { kind: 'plate', c: [0, py, pz + depth / 2 + 0.0016], s: [sw, sh, 0.001], tone: 1, screen: true },
+  ];
+}
+
+/** A plant in its pot: the pot first (tagged, for its own colour), then the plant. Leaf tones vary so the
+ *  foliage reads as many leaves catching the light, not one green lump. */
 function plantParts(kind: PlantKind, w: number, h: number, d: number): Part[] {
-  const leaf = (c: [number, number, number], s: [number, number, number], tone = 1, rot?: [number, number, number]): Part => ({ kind: 'ball', c, s, tone, soft: true, ...(rot ? { rot } : {}) });
+  type V = [number, number, number];
+  const leaf = (c: V, s: V, tone = 1, rot?: V): Part => ({ kind: 'ball', c, s, tone, soft: true, ...(rot ? { rot } : {}) });
   const stem = (x: number, y0: number, y1: number, z: number, r: number, tone = 0.45): Part => ({ kind: 'cyl', c: [x, (y0 + y1) / 2, z], s: [r, y1 - y0, r], tone, soft: true });
+  // a steady pseudo-random number per leaf, so the same plant always looks the same
+  const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const r = Math.min(w, d) / 2;
   const potH = kind === 'succulent' ? h * 0.45 : kind === 'trailing' ? h * 0.45 : Math.min(0.38, h * (kind === 'palm' || kind === 'olive' || kind === 'fiddle' ? 0.2 : 0.3));
   const potR = kind === 'succulent' ? r * 0.85 : kind === 'snake' || kind === 'cactus' ? r * 0.8 : kind === 'trailing' ? r * 0.7 : r * 0.55;
-  const pot: Part = { kind: 'cyl', c: [0, potH / 2, 0], s: [potR, potH, potR], tone: 1, pot: true };
-  const soil: Part = { kind: 'cyl', c: [0, potH - 0.01, 0], s: [potR * 0.92, 0.02, potR * 0.92], tone: 0.35, pot: true };
-  const out: Part[] = [pot, soil], top = potH, around = (k: number, n: number, a0 = 0) => a0 + (k / n) * Math.PI * 2;
+  const lip = Math.min(0.025, potH * 0.14);
+  const out: Part[] = [
+    // the pot: a slimmer foot, the body, a rolled lip, then soil just below the rim
+    { kind: 'cyl', c: [0, potH * 0.04, 0], s: [potR * 0.82, potH * 0.08, potR * 0.82], tone: 0.88, pot: true },
+    { kind: 'cyl', c: [0, potH * 0.08 + (potH * 0.92 - lip) / 2, 0], s: [potR * 0.94, potH * 0.92 - lip, potR * 0.94], tone: 1, pot: true },
+    { kind: 'cyl', c: [0, potH - lip / 2, 0], s: [potR, lip, potR], tone: 1.06, pot: true },
+    { kind: 'cyl', c: [0, potH - lip * 0.6, 0], s: [potR * 0.9, 0.01, potR * 0.9], tone: 0.3, pot: true },
+  ];
+  const top = potH, around = (k: number, n: number, a0 = 0) => a0 + (k / n) * Math.PI * 2;
   switch (kind) {
-    case 'bush':
-      out.push(leaf([0, top + (h - top) / 2, 0], [w / 2, (h - top) / 2, d / 2]));
+    case 'bush': {
+      // a mound of leafy clumps: a big core, a ring round it, and smaller ones on top
+      const ch = h - top;
+      out.push(leaf([0, top + ch * 0.45, 0], [w * 0.36, ch * 0.4, d * 0.36], 0.85));
+      for (let k = 0; k < 8; k++) {
+        const a = around(k, 8, 0.3), o = r * 0.55, y = top + ch * (0.3 + 0.2 * rnd(k));
+        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [r * 0.42, ch * 0.28, r * 0.42], 0.9 + 0.25 * rnd(k + 9)));
+      }
+      for (let k = 0; k < 5; k++) {
+        const a = around(k, 5, 1), o = r * 0.28, y = top + ch * (0.68 + 0.12 * rnd(k + 3));
+        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [r * 0.34, ch * 0.24, r * 0.34], 1.05 + 0.15 * rnd(k + 20)));
+      }
       break;
+    }
     case 'fiddle': {
-      // a bare trunk, then broad leaves up the top half
-      out.push(stem(0, top, h * 0.92, 0, 0.018));
-      const n = 11;
+      // a slim trunk with a side branch, broad leaves on short stalks up the top half
+      out.push(stem(0, top, h * 0.9, 0, 0.016, 0.42));
+      out.push(seg([0, top + (h - top) * 0.5, 0], [r * 0.35, top + (h - top) * 0.72, r * 0.1], 0.01, 0.42));
+      const n = 22;
       for (let k = 0; k < n; k++) {
-        const a = around(k, n, k * 0.9), y = top + (h - top) * (0.4 + 0.58 * (k / (n - 1))), o = r * (0.55 - 0.25 * (k / n));
-        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [0.15, 0.025, 0.11], k % 2 ? 0.9 : 1.08, [0, -a, 0.4]));
+        const f = k / (n - 1), a = around(k, n, k * 1.7), y = top + (h - top) * (0.36 + 0.6 * f), o = r * (0.18 + 0.32 * (1 - f) + 0.1 * rnd(k));
+        const sz = 0.75 + 0.35 * (1 - f) * rnd(k + 4);
+        out.push(seg([Math.cos(a) * 0.015, y - 0.03, Math.sin(a) * 0.015], [Math.cos(a) * o * 0.6, y, Math.sin(a) * o * 0.6], 0.004, 0.55));
+        out.push(leaf([Math.cos(a) * o, y + 0.01, Math.sin(a) * o], [0.15 * sz, 0.018, 0.11 * sz], 0.82 + 0.35 * rnd(k + 7), [0, -a, 0.25 + 0.35 * rnd(k + 2)]));
       }
       break;
     }
     case 'monstera': {
-      const n = 9;
+      // long stalks arching out, each ending in a broad leaf split down the middle
+      const n = 13;
       for (let k = 0; k < n; k++) {
-        const a = around(k, n, 0.3), lean = 0.5 + 0.35 * (k % 3) / 2, y = top + (h - top) * (0.45 + 0.4 * ((k * 7) % n) / n), o = r * 0.55;
-        out.push(stem(Math.cos(a) * o * 0.5, top, y, Math.sin(a) * o * 0.5, 0.01, 0.6));
-        out.push(leaf([Math.cos(a) * o, y, Math.sin(a) * o], [r * 0.42, 0.02, r * 0.32], k % 2 ? 0.92 : 1.05, [0, -a, -lean * 0.6]));
+        const a = around(k, n, 0.3) + 0.2 * rnd(k), f = rnd(k + 5), y = top + (h - top) * (0.35 + 0.6 * f), o = r * (0.45 + 0.4 * (1 - f));
+        const lean = 0.35 + 0.5 * (1 - f), sz = 0.8 + 0.3 * rnd(k + 11), tone = 0.85 + 0.3 * rnd(k + 13);
+        const cx = Math.cos(a) * o, cz = Math.sin(a) * o;
+        out.push(seg([Math.cos(a) * 0.02, top, Math.sin(a) * 0.02], [cx * 0.75, y - 0.02, cz * 0.75], 0.008, 0.62));
+        // two halves either side of the midrib, a little apart, read as the split leaf
+        const px = -Math.sin(a) * r * 0.1 * sz, pz = Math.cos(a) * r * 0.1 * sz;
+        out.push(leaf([cx + px, y, cz + pz], [r * 0.3 * sz, 0.016, r * 0.16 * sz], tone, [0, -a, -lean]));
+        out.push(leaf([cx - px, y, cz - pz], [r * 0.3 * sz, 0.016, r * 0.16 * sz], tone * 0.95, [0, -a, -lean]));
       }
       break;
     }
     case 'snake': {
-      const n = 7;
+      // stiff upright blades in a clump: tall ones with lighter edges, short ones round them
+      const n = 12;
       for (let k = 0; k < n; k++) {
-        const a = around(k, n, 0.4), o = potR * 0.45, lh = (h - top) * (0.6 + 0.4 * ((k * 3) % n) / n);
-        out.push({ kind: 'ball', c: [Math.cos(a) * o, top + lh / 2, Math.sin(a) * o], s: [0.035, lh / 2, 0.012], tone: k % 2 ? 0.85 : 1.1, soft: true, rot: [Math.sin(a) * 0.12, -a, Math.cos(a) * 0.12] });
+        const inner = k < 5, a = around(k, inner ? 5 : 7, inner ? 0.2 : 0.7), o = potR * (inner ? 0.2 : 0.55);
+        const lh = (h - top) * (inner ? 0.75 + 0.25 * rnd(k) : 0.45 + 0.3 * rnd(k)), bw = inner ? 0.04 : 0.034;
+        const tilt: V = [Math.sin(a) * (inner ? 0.06 : 0.18), -a + 0.6 * rnd(k + 3), Math.cos(a) * (inner ? 0.06 : 0.18)];
+        out.push({ kind: 'ball', c: [Math.cos(a) * o, top + lh / 2, Math.sin(a) * o], s: [bw, lh / 2, 0.01], tone: k % 3 === 0 ? 0.75 : k % 3 === 1 ? 1 : 1.15, soft: true, rot: tilt });
       }
       break;
     }
     case 'cactus': {
+      // a ribbed column with two arms, each rib a slightly darker strip round the body
       const cr = Math.min(r * 0.4, 0.09), ch = h - top;
       out.push({ kind: 'cyl', c: [0, top + ch / 2, 0], s: [cr, ch, cr], tone: 1, soft: true }, leaf([0, h - 0.005, 0], [cr, cr * 0.6, cr], 1));
-      // two arms, out then up
+      for (let k = 0; k < 8; k++) {
+        const a = around(k, 8);
+        out.push({ kind: 'cyl', c: [Math.cos(a) * cr * 0.93, top + ch / 2, Math.sin(a) * cr * 0.93], s: [cr * 0.16, ch * 0.97, cr * 0.16], tone: 0.82, soft: true });
+      }
       for (const [side, y, len] of [[1, 0.45, 0.3], [-1, 0.6, 0.22]] as const) {
-        const ay = top + ch * y, ax = side * (cr + 0.06);
-        out.push({ kind: 'cyl', c: [side * (cr + 0.03), ay, 0], s: [cr * 0.6, 0.12, cr * 0.6], tone: 0.95, soft: true, rot: [0, 0, Math.PI / 2] });
-        out.push({ kind: 'cyl', c: [ax + side * 0.03, ay + (ch * len) / 2, 0], s: [cr * 0.6, ch * len, cr * 0.6], tone: 0.95, soft: true });
-        out.push(leaf([ax + side * 0.03, ay + ch * len, 0], [cr * 0.6, cr * 0.4, cr * 0.6], 0.95));
+        const ay = top + ch * y, ax = side * (cr + 0.06), ar = cr * 0.6;
+        out.push(seg([side * cr * 0.6, ay - 0.02, 0], [ax + side * 0.03, ay + 0.03, 0], ar, 0.95));
+        out.push({ kind: 'cyl', c: [ax + side * 0.03, ay + 0.03 + (ch * len) / 2, 0], s: [ar, ch * len, ar], tone: 0.95, soft: true });
+        out.push(leaf([ax + side * 0.03, ay + 0.03 + ch * len, 0], [ar, ar * 0.6, ar], 0.95));
+        for (let k = 0; k < 6; k++) {
+          const a = around(k, 6);
+          out.push({ kind: 'cyl', c: [ax + side * 0.03 + Math.cos(a) * ar * 0.9, ay + 0.03 + (ch * len) / 2, Math.sin(a) * ar * 0.9], s: [ar * 0.18, ch * len * 0.95, ar * 0.18], tone: 0.8, soft: true });
+        }
       }
       break;
     }
     case 'olive': {
-      out.push(stem(0, top, h * 0.6, 0, 0.025, 0.4));
-      const n = 7;
-      for (let k = 0; k < n; k++) {
-        const a = around(k, n), o = r * 0.45 * (k ? 1 : 0), y = h * 0.74 + (k % 2 ? 0.08 : -0.02) * (h / 1.8);
-        out.push(leaf([Math.cos(a) * o, k ? y : h * 0.82, Math.sin(a) * o], [r * 0.38, (h - top) * 0.14, r * 0.38], k % 2 ? 0.9 : 1.05));
+      // a twisting trunk that forks into branches, each with a loose cloud of small grey-green clumps
+      const fork = h * 0.55;
+      out.push(seg([0, top, 0], [0.015, fork, -0.01], 0.024, 0.38));
+      const tips: V[] = [];
+      for (let k = 0; k < 4; k++) {
+        const a = around(k, 4, 0.5), o = r * 0.4, tip: V = [Math.cos(a) * o, fork + (h - fork) * (0.35 + 0.15 * rnd(k)), Math.sin(a) * o];
+        out.push(seg([0.015, fork, -0.01], tip, 0.012, 0.4));
+        tips.push(tip);
+      }
+      for (let k = 0; k < 32; k++) {
+        const t = tips[k % 4], a = rnd(k) * Math.PI * 2, o = r * 0.36 * rnd(k + 1), y = t[1] + (h - t[1]) * (0.1 + 0.65 * rnd(k + 2));
+        out.push(leaf([t[0] + Math.cos(a) * o, Math.min(y, h - r * 0.12), t[2] + Math.sin(a) * o], [r * 0.26, (h - top) * 0.05, r * 0.2], 0.85 + 0.3 * rnd(k + 3), [0, a, 0.25 * (rnd(k + 4) - 0.5)]));
       }
       break;
     }
     case 'palm': {
-      out.push(stem(0, top, h * 0.45, 0, 0.03, 0.5));
-      const n = 9;
+      // a ringed trunk, then fronds arching out: each a stalk with leaflets along both sides, drooping at the tip
+      const crown = h * 0.48;
+      out.push(stem(0, top, crown, 0, 0.03, 0.5));
+      for (let k = 0; k < 5; k++) out.push(stem(0, top + (crown - top) * (0.15 + 0.18 * k), top + (crown - top) * (0.15 + 0.18 * k) + 0.015, 0, 0.034, 0.38));
+      const n = 12, len = r * 0.95, steps = 5;
       for (let k = 0; k < n; k++) {
-        const a = around(k, n, 0.2), up = k % 2 ? 0.55 : 0.85, len = r * 0.55, y = h * 0.45 + (h - h * 0.45) * (k % 2 ? 0.55 : 0.75);
-        out.push(stem(Math.cos(a) * len * 0.3, h * 0.45, y - 0.05, Math.sin(a) * len * 0.3, 0.008, 0.6));
-        out.push(leaf([Math.cos(a) * len, y, Math.sin(a) * len], [len, 0.015, 0.09], k % 2 ? 0.9 : 1.05, [0, -a, -(Math.PI / 2 - up) * 0.6]));
+        const a = around(k, n, 0.2) + 0.15 * rnd(k), rise = (h - crown) * (k % 2 ? 0.55 : 0.85), ca = Math.cos(a), sa = Math.sin(a);
+        let prev: V = [0, crown, 0];
+        for (let j = 1; j <= steps; j++) {
+          const f = j / steps, y = crown + rise * Math.sin(f * Math.PI * 0.85) * (1 - 0.25 * f), cur: V = [ca * len * f, y, sa * len * f];
+          out.push(seg(prev, cur, 0.006, 0.6));
+          if (j > 1) {
+            const lw = 0.11 * (1 - 0.45 * f), drop = 0.35 + 0.5 * f;
+            for (const side of [1, -1]) out.push(leaf([cur[0] - sa * side * lw * 0.55, cur[1] - 0.01, cur[2] + ca * side * lw * 0.55], [lw * 0.55, 0.006, 0.022], 0.85 + 0.3 * rnd(k * 9 + j + side), [0, -a + side * 1.1, side * drop]));
+          }
+          prev = cur;
+        }
       }
       break;
     }
     case 'trailing': {
-      out.push(leaf([0, top + 0.06, 0], [potR * 1.15, 0.09, potR * 1.15]));
-      const n = 6;
+      // a leafy crown spilling over the rim, with vines of small heart leaves hanging down the pot
+      out.push(leaf([0, top + 0.05, 0], [potR * 1.05, 0.07, potR * 1.05], 0.9));
+      for (let k = 0; k < 7; k++) {
+        const a = around(k, 7, 0.4);
+        out.push(leaf([Math.cos(a) * potR * 0.7, top + 0.07 + 0.03 * rnd(k), Math.sin(a) * potR * 0.7], [0.045, 0.02, 0.035], 0.95 + 0.25 * rnd(k + 2), [0, -a, 0.3]));
+      }
+      const n = 9;
       for (let k = 0; k < n; k++) {
-        const a = around(k, n, 0.5), o = potR * 1.05, drop = top * (0.6 + 0.6 * ((k * 5) % n) / n);
-        out.push({ kind: 'ball', c: [Math.cos(a) * o, top + 0.04 - drop / 2, Math.sin(a) * o], s: [0.04, drop / 2, 0.04], tone: k % 2 ? 0.9 : 1.1, soft: true });
+        const a = around(k, n, 0.5) + 0.2 * rnd(k), drop = top * (0.5 + 0.8 * rnd(k + 4)), leaves = 4 + Math.round(3 * rnd(k + 6));
+        for (let j = 0; j < leaves; j++) {
+          const f = j / leaves, o = potR * (1.02 + 0.12 * f), y = top + 0.02 - drop * f;
+          out.push(leaf([Math.cos(a + 0.1 * (j % 2 ? 1 : -1)) * o, y, Math.sin(a + 0.1 * (j % 2 ? 1 : -1)) * o], [0.028, 0.026, 0.012], j % 2 ? 0.88 : 1.12, [0, -a + Math.PI / 2, 0]));
+        }
       }
       break;
     }
     case 'succulent': {
-      const n = 8;
-      out.push(leaf([0, top + (h - top) * 0.5, 0], [potR * 0.35, (h - top) * 0.5, potR * 0.35], 1.15));
-      for (let k = 0; k < n; k++) {
-        const a = around(k, n), o = potR * 0.55;
-        out.push(leaf([Math.cos(a) * o, top + (h - top) * 0.3, Math.sin(a) * o], [potR * 0.4, (h - top) * 0.25, potR * 0.18], k % 2 ? 0.9 : 1.05, [0, -a, 0.5]));
+      // a rosette: rings of fat leaves, wider and flatter outside, tighter and lighter at the heart
+      const ch = h - top;
+      out.push(leaf([0, top + ch * 0.45, 0], [potR * 0.22, ch * 0.4, potR * 0.22], 1.2));
+      for (const [ring, n, o, lift, tilt, tone] of [[0, 10, 0.62, 0.22, 1.1, 0.9], [1, 8, 0.42, 0.38, 0.75, 1.02], [2, 6, 0.22, 0.55, 0.4, 1.15]] as const) {
+        for (let k = 0; k < n; k++) {
+          const a = around(k, n, ring * 0.35);
+          out.push(leaf([Math.cos(a) * potR * o, top + ch * lift, Math.sin(a) * potR * o], [potR * (0.42 - ring * 0.08), ch * 0.16, potR * 0.17], tone + 0.08 * rnd(k + ring * 10), [0, -a, tilt]));
+        }
       }
       break;
     }
