@@ -1,5 +1,6 @@
 import { FLOOR_TYPES, PATTERN_SIZES, TILE_PATTERNS, type FloorFinish, type FloorType, type TilePattern } from '../../lib/floors';
-import type { HomeStyle } from '../../lib/floorplan';
+import type { HomeStyle, WallLook } from '../../lib/floorplan';
+import { WALL_LOOKS, type FacedKind } from '../../scene/wallTextures';
 import { PAINTS, PARTS } from '../../lib/paints';
 import { setRoom } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
@@ -119,6 +120,40 @@ export function FloorsPanel() {
   );
 }
 
+/** The ceilings' material: paint (the Ceilings colour above), or concrete, wood or tile in a colour of their own. */
+function CeilingLook({ look, paint, onChange }: { look?: WallLook; paint: string; onChange: (l: WallLook | undefined) => void }) {
+  const kind = (look?.kind ?? 'paint') as 'paint' | FacedKind, def = kind === 'paint' || kind === 'wallpaper' ? undefined : WALL_LOOKS[kind];
+  const KINDS = { paint: 'Paint', concrete: 'Concrete', wood: 'Wood', tile: 'Tile' } as const;
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 10 }}>Ceiling material</div>
+      <div className="seg seg4" role="group" aria-label="Ceiling material">
+        {(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => (
+          <button key={k} className={kind === k ? 'active' : ''} aria-pressed={kind === k} onClick={() => onChange(k === 'paint' ? undefined : { kind: k, pattern: Object.keys(WALL_LOOKS[k].patterns)[0] })}>{KINDS[k]}</button>
+        ))}
+      </div>
+      {look && def && (
+        <>
+          {Object.keys(def.patterns).length > 1 && (
+            <div className="seg" role="group" aria-label="Ceiling pattern" style={{ marginTop: 6 }}>
+              {Object.entries(def.patterns).map(([k, l]) => <button key={k} className={(look.pattern ?? '') === k ? 'active' : ''} onClick={() => onChange({ ...look, pattern: k })}>{l as string}</button>)}
+            </div>
+          )}
+          <ul className="list stylelist">
+            <li>
+              <span>{def.label} colour</span>
+              <input type="color" aria-label="Ceiling material colour" value={look.color ?? def.color} onChange={(e) => onChange({ ...look, color: e.target.value })} />
+              <button className="pill mini" onClick={() => onChange({ ...look, color: paint })}>Use paint</button>
+              {look.color && <button className="link" onClick={() => onChange({ ...look, color: undefined })}>Reset</button>}
+            </li>
+          </ul>
+        </>
+      )}
+      <p className="note">{look ? 'Every ceiling, and the underside of each upper floor, in this material.' : 'Ceilings are painted in the Ceilings colour above.'} To see through them, View → Ceilings → Translucent.</p>
+    </>
+  );
+}
+
 /** Walls, ceilings, trim, doors and railings: tap to paint in 3D, or set them here. */
 function WallPaint() {
   const plan = usePlan((s) => s.plan)!, change = usePlan((s) => s.change);
@@ -157,6 +192,7 @@ function WallPaint() {
             </li>
           ))}
         </ul>
+        <CeilingLook look={style.ceilingLook} paint={paint} onChange={(ceilingLook) => setStyle({ ceilingLook })} />
         <div className="seglabel" style={{ marginTop: 10 }}>Room walls</div>
         <ul className="list stylelist">
           {plan.levels.flatMap((l, li) => l.rooms.map((r, ri) => (

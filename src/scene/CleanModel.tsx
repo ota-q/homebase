@@ -8,6 +8,7 @@ import { FLOOR_TYPES } from '../lib/floors';
 import { floorTexture } from './floorTextures';
 import { finishTexture, roomEnv } from './finishTextures';
 import { useThree } from '@react-three/fiber';
+import { useView } from '../store/useView';
 import { houseModel, SLAB, type Material, type Surface } from '../lib/houseModel';
 
 const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
@@ -95,6 +96,14 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
   }, [meshes, surfaces]);
 
   const angle = plan.angle ?? 0;
+  // the ceilings: painted, or in a material of their own; translucent when asked, so the rooms show through from above
+  const ceilSee = useView((s) => s.ceilings === 'see'), ceilOp = useView((s) => s.ceilingOpacity);
+  const ceilLook = plan.style?.ceilingLook, ceilTex = ceilLook && ceilLook.kind !== 'paint' ? wallTexture(ceilLook) : null;
+  const ceilingMat = (color: string) => ({
+    ...(ceilTex ? { color: '#ffffff', map: ceilTex.map, roughness: ceilTex.roughness } : { color, map: null, roughness: 0.9 }),
+    ...(ceilSee ? { transparent: true, opacity: Math.max(0.1, Math.min(0.9, ceilOp)), depthWrite: false } : {}),
+  });
+  const ceilKey = `${ceilTex?.map.uuid ?? 'paint'}|${ceilSee}`;
   const fade = (p: THREE.MeshStandardMaterialParameters) => (faded ? { ...p, transparent: true, opacity: Math.min(p.opacity ?? 1, 0.55), depthWrite: false } : p);
   return (
     <group userData={{ clean: true }}>
@@ -106,7 +115,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
               key={i} geometry={s.geometry} rotation={[Math.PI / 2, 0, 0]} scale={[1, -1, 1]} position={[0, s.y - 0.002, 0]}
               receiveShadow castShadow visible={!seeThrough} userData={{ surface: 'ceiling' }}
             >
-              <meshStandardMaterial {...fade({ color: ceilingColor, roughness: 0.9 })} side={THREE.DoubleSide} />
+              <meshStandardMaterial key={ceilKey} dispose={null} {...fade(ceilingMat(ceilingColor))} side={THREE.DoubleSide} />
             </mesh>
           );
         }
@@ -135,7 +144,9 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
               position={[0, s.kind === 'slab' ? s.y + 0.002 - SLAB : s.y - INLAY, 0]}
               receiveShadow castShadow={s.kind === 'slab'} userData={{ surface: s.kind === 'slab' ? 'ceiling' : s.kind }}
             >
-              <meshStandardMaterial {...fade({ color: s.kind === 'slab' ? ceilingColor : SURFACE[s.kind], roughness: 0.9 })} side={s.kind === 'slab' ? THREE.DoubleSide : THREE.BackSide} />
+              {s.kind === 'slab'
+                ? <meshStandardMaterial key={ceilKey} dispose={null} {...fade(ceilingMat(ceilingColor))} side={THREE.DoubleSide} />
+                : <meshStandardMaterial key="under" {...fade({ color: SURFACE[s.kind], roughness: 0.9 })} side={THREE.BackSide} />}
             </mesh>
           </group>
         );

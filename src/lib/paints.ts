@@ -9,7 +9,7 @@ export const PAINTS: [string, string][] = [
 ];
 
 /** The home's paintable parts, with the colour each has until painted. */
-export const PARTS: [keyof HomeStyle, string, string][] = [
+export const PARTS: [Exclude<keyof HomeStyle, 'ceilingLook'>, string, string][] = [
   ['wall', 'Walls', '#e9e9ea'], ['ceiling', 'Ceilings', '#f3f3f4'], ['trim', 'Trim & skirting', '#f4f4f2'],
   ['frame', 'Window & door frames', '#d6d8dc'], ['door', 'Doors', '#b9b3aa'], ['rail', 'Railings & handrails', '#2c2f34'],
 ];

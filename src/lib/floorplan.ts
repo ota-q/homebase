@@ -75,6 +75,8 @@ export interface WallLook {
 export interface HomeStyle {
   wall?: string;
   ceiling?: string;
+  /** The ceilings' material (concrete, wood, tile…), in its own colour; unset: painted in `ceiling`. */
+  ceilingLook?: WallLook;
   trim?: string;
   frame?: string;
   door?: string;

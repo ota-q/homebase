@@ -9,7 +9,7 @@ const SIDES: [Side, string][] = [['top', 'Top'], ['right', 'Right'], ['bottom', 
 
 /** View: the plan from above (where it's edited), an elevation from one side, or the 3D model. */
 export function ViewPanel() {
-  const { mode, display, trimScans, cutaway, walls, grid, elevSide, elevRoom, set } = useView();
+  const { mode, display, trimScans, cutaway, walls, ceilings, ceilingOpacity, grid, elevSide, elevRoom, set } = useView();
   const { plan, level, setLevel, setEditing } = usePlan();
   const pick = (m: ViewMode) => {
     if (m === 'plan' && !plan) return;
@@ -85,6 +85,18 @@ export function ViewPanel() {
             <button className={walls === 'near' ? 'active' : ''} aria-pressed={walls === 'near'} disabled={!plan} onClick={() => set({ walls: 'near' })}>Nearest</button>
             <button className={walls === 'see' ? 'active' : ''} aria-pressed={walls === 'see'} disabled={!plan} onClick={() => set({ walls: 'see' })}>See-through</button>
           </div>
+          <div className="seglabel">Ceilings</div>
+          <div className="seg" role="group" aria-label="Ceilings">
+            <button className={ceilings === 'solid' ? 'active' : ''} aria-pressed={ceilings === 'solid'} onClick={() => set({ ceilings: 'solid' })}>Solid</button>
+            <button className={ceilings === 'see' ? 'active' : ''} aria-pressed={ceilings === 'see'} disabled={!plan} onClick={() => set({ ceilings: 'see' })}>Translucent</button>
+          </div>
+          {ceilings === 'see' && (
+            <div className="row">
+              <label htmlFor="ceilop">Shows</label>
+              <input id="ceilop" type="range" min={10} max={90} step={5} value={Math.round(ceilingOpacity * 100)} onChange={(e) => set({ ceilingOpacity: +e.target.value / 100 })} />
+              <output>{Math.round(ceilingOpacity * 100)}%</output>
+            </div>
+          )}
           {walls === 'near' && <p className="note">Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</p>}
           <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
         </>

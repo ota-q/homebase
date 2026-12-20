@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Ceilings: see-through and in any material**: View has a **Ceilings** setting, **Solid** or **Translucent**, with a **Shows** slider (10–90%) for how much of the ceiling stays visible, so you can look down into the rooms from above with the ceilings in place. The Floors tab has a **Ceiling** section: **Paint** (the ceiling paint colour, as before), **Concrete**, **Wood** or **Tile**, each with its patterns, and a colour for the material (**Use paint** takes the ceiling paint colour, **Reset** the material's own).
 - **Tilt**: every piece's card has a **Tilt** slider right under **Stands**, with **Back 5°**, **Forward 5°** and **Level**. Forward tips its top towards its front. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.
 - **Wood & bars railings**: a wooden handrail on black bars, every bar the same thickness and running all the way down, with no posts. Pick **Wood & bars** for a railing in the Walls tab or for stairs (where the bars stand on each tread). **Bar gap** sets the spacing.
 - **Wall speakers on tilting brackets**: a bookshelf speaker on a wall bracket (a plate on the wall, an arm, a hinge under the speaker). Its **Tilt** tips it on the hinge, up to 30° forward (facing down into the room) or back. It starts 10° forward, 1.7 m up.
