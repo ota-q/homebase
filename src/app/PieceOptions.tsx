@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  SCREEN_SIZES, sizedScreen, FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -37,8 +37,15 @@ const MAX_GIF = 8 * 1024 * 1024;
 /** TVs, monitors and laptops: the screen on or off, and what it shows (a picture, or a GIF that plays). */
 function ScreenOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const [busy, setBusy] = useState('');
+  const sizes = piece.variant === 'studio' ? undefined : SCREEN_SIZES[piece.shape];
   return (
     <>
+      {sizes && (
+        <div className="sizes" role="group" aria-label="Screen size">
+          {sizes.map((z) => <button key={z.key} className={piece.inches === z.key ? 'active' : ''} aria-pressed={piece.inches === z.key} onClick={() => edit(sizedScreen(piece, z.key))}>{z.label}</button>)}
+          {piece.shape === 'tv' && piece.inches && <button onClick={() => edit({ inches: undefined })}>Fit stand</button>}
+        </div>
+      )}
       <div className="seg seg2" role="group" aria-label="Screen">
         <button className={!piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: false })}>Off</button>
         <button className={piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: true })}>On</button>
@@ -145,7 +152,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
     <div className="pieceopts">
       <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
         {(['Width', 'Height', 'Depth'] as const).map((l, i) => (
-          <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'] })} />
+          <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'], ...(piece.shape !== 'tv' ? { inches: undefined } : {}) })} />
         ))}
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>

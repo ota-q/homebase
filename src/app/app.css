@@ -350,3 +350,7 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .catalog.lamps { max-height: none; }
 .catalog .tile.active { outline: 2px solid #ffc27a; }
 .catalog .tile svg.thumb { width: 100%; aspect-ratio: 1; }
+/* screen sizes: a wrap of small buttons */
+.sizes { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
+.sizes button { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.sizes button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }

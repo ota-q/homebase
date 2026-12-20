@@ -80,3 +80,28 @@ describe('standing desk', () => {
     expect(parts.filter((p) => !p.base && !p.color)).toHaveLength(1);
   });
 });
+
+import { SCREEN_SIZES, screenArea, sizedScreen } from '../src/lib/furniture';
+
+describe('screen sizes', () => {
+  it('a 65-inch TV is about 1.44 m by 0.81 m of picture', () => {
+    const [w, h] = screenArea(SCREEN_SIZES.walltv!.find((z) => z.key === '65')!);
+    expect(w).toBeCloseTo(1.439, 2);
+    expect(h).toBeCloseTo(0.809, 2);
+  });
+  it('picking a size resizes a wall TV, monitor or laptop so its screen is that size', () => {
+    for (const [name, key] of [['Wall-mounted TV', '75'], ['Computer monitor', '34w'], ['Laptop', '14']] as const) {
+      const f = { ...piece(name), ...sizedScreen(piece(name), key) };
+      const scr = furnitureParts(f).find((p) => p.screen)!;
+      const z = SCREEN_SIZES[f.shape]!.find((x) => x.key === key)!;
+      const diag = Math.hypot(scr.s[0], scr.s[1]) / 0.0254;
+      expect(Math.abs(diag - z.inches)).toBeLessThan(1);
+    }
+  });
+  it('a TV unit keeps its stand and changes its TV', () => {
+    const t = piece('TV unit'), f = { ...t, ...sizedScreen(t, '85') };
+    expect(f.size).toEqual(t.size);
+    const scr = furnitureParts(f).find((p) => p.screen)!;
+    expect(Math.hypot(scr.s[0], scr.s[1]) / 0.0254).toBeGreaterThan(84);
+  });
+});

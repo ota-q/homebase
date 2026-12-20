@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Screen sizes at a tap**: TVs 32″ to 85″, monitors 22″ to 32″ plus 34″ wide and 49″ super-wide, laptops 13″ to 16″. The piece takes that size (a TV unit keeps its stand and gets the bigger or smaller TV; **Fit stand** goes back).
 - **Bedding**: beds have a duvet (its top turned back) and pillows, each with its own colour, a pattern (stripes, check, dots, grid, waves or floral, in a second colour) or a picture you upload, so they can match or not.
 - **Throw pillows** and a **lumbar pillow**, in any colour or pattern or with your own picture printed on the front; set them on a sofa, bed or chair.
 - **Standing desk, oak top**: on a standing desk the finish now goes on the top only, and the colour is the frame's (legs, feet and crossbar).

@@ -75,6 +75,47 @@ export interface Furniture {
   hang?: HangStyle;
   /** Beds and throw pillows: each textile's colour, pattern or picture (a bed's duvet and pillows apart). */
   fabrics?: Fabrics;
+  /** Screens: the size picked from the common ones (a key of SCREEN_SIZES), so it shows as chosen. */
+  inches?: string;
+}
+
+/** A common screen size: its diagonal (inches) and shape (width over height). */
+export interface ScreenSize { key: string; label: string; inches: number; aspect: number }
+const tvs = [32, 43, 50, 55, 65, 75, 85].map((n) => ({ key: String(n), label: `${n}″`, inches: n, aspect: 16 / 9 }));
+/** Popular sizes for each kind of screen. */
+export const SCREEN_SIZES: Partial<Record<Shape, ScreenSize[]>> = {
+  tv: tvs, walltv: tvs,
+  monitor: [
+    ...[22, 24, 27, 32].map((n) => ({ key: String(n), label: `${n}″`, inches: n, aspect: 16 / 9 })),
+    { key: '34w', label: '34″ wide', inches: 34, aspect: 21 / 9 }, { key: '49w', label: '49″ super-wide', inches: 49, aspect: 32 / 9 },
+  ],
+  laptop: [13, 14, 15, 16].map((n) => ({ key: String(n), label: `${n}″`, inches: n, aspect: 16 / 10 })),
+};
+/** The visible picture of a screen size, m: [width, height]. */
+export function screenArea(z: ScreenSize): [number, number] {
+  const diag = z.inches * 0.0254, w = (diag * z.aspect) / Math.hypot(z.aspect, 1);
+  return [w, w / z.aspect];
+}
+/** What a piece becomes at a screen size: its size (a TV unit keeps its stand; its TV changes). */
+export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): Partial<Furniture> {
+  const z = SCREEN_SIZES[f.shape]?.find((x) => x.key === key);
+  if (!z) return {};
+  const [sw, sh] = screenArea(z), r = (x: number) => Math.round(x * 1000) / 1000;
+  const [, , d] = f.size;
+  switch (f.shape) {
+    case 'walltv': return { inches: key, size: [r(sw + 0.016), r(sh + 0.016), d] };
+    case 'monitor': {
+      // the panel (picture plus its bezel), on a stand that lifts it a little: the panel is 78% of the height
+      const w = sw + 0.02, ph = sh + 0.032;
+      return { inches: key, size: [r(w), r(ph / 0.78), r(Math.max(d, 0.18))] };
+    }
+    case 'laptop': {
+      const w = sw + 0.03, lid = sh + 0.03;
+      return { inches: key, size: [r(w), r(0.016 + lid * Math.cos(0.3)), r(lid + 0.012)] };
+    }
+    case 'tv': return { inches: key };
+    default: return {};
+  }
 }
 
 /** The textiles of a piece: a bed's duvet and its pillows, or a throw pillow's cover. */
@@ -302,7 +343,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant }) => f.shape === 'humidifier' || furnitureParts(f).some((p) => p.screen);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string }): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true });
@@ -403,7 +444,9 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     }
     case 'tv': {
       // a stand with a TV on it
-      const tw = Math.min(w * 0.85, 1.45), th = 0.84, z = -d / 2 + 0.1;
+      // the TV is a picked size, or fits the stand (up to a 65″)
+      const zs = SCREEN_SIZES.tv!.find((x) => x.key === f.inches), area = zs && screenArea(zs);
+      const tw = area ? area[0] + 0.02 : Math.min(w * 0.85, 1.45), th = area ? area[1] + 0.02 : 0.84, z = -d / 2 + 0.1;
       return [
         box(0, h / 2, 0, w, h, d), box(0, h / 2, d / 2 + 0.003, 0.006, h - 0.06, 0.004, 0.6), ...grip(hs, -0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)), ...grip(hs, 0.05, h / 2, d / 2, true, Math.min(0.2, h * 0.4)),
         // two feet near the ends: a short post into the TV's bottom edge, splitting into a V of legs that
