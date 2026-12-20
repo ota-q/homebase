@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { extent, fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
+import { extent, fabricColor, furnitureParts, layBox, lieRotation, uprightExtent, type FabricPart, type Furniture, type Part } from '../lib/furniture';
 import { clothMaps, motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
@@ -54,6 +54,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   const takes = useMemo(() => finishedParts(parts), [parts]);
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
   const box = useMemo(() => (f.shape === 'rug' ? { min: [-f.size[0] / 2, 0, -f.size[2] / 2], max: [f.size[0] / 2, f.size[1], f.size[2] / 2] } : extent(f)), [f]);
+  const lay = useMemo(() => ({ lie: f.shape === 'rug' ? undefined : f.lie, offset: f.lie && f.shape !== 'rug' ? layBox(f.lie, uprightExtent(f)).offset : [0, 0, 0] as [number, number, number] }), [f]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
@@ -83,6 +84,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           <Edges color="#ffc27a" raycast={() => null} />
         </mesh>
       )}
+      {/* laid on its side or back: the piece turned, and set back on the floor in the middle of its footprint */}
+      <group position={lay.offset} rotation={lieRotation(lay.lie)}>
       {on && screens.map((p, i) => {
         // a lit screen throws a faint light on what's in front of it (kept low: 5% of what it once was, so it doesn't glare)
         const r = p.rot?.[0] ?? 0, area = p.s[0] * p.s[1];
@@ -205,6 +208,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           </mesh>
         );
       })}
+      </group>
     </group>
   );
 }

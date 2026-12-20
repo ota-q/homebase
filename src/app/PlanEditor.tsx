@@ -13,7 +13,7 @@ import { useView } from '../store/useView';
 import { useTool } from '../store/useTool';
 import { usePresets } from '../store/usePresets';
 import { armedType, useIkea } from '../store/useIkea';
-import { footprint, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
+import { footprint, laidSize, placeFurniture, STAIR_ENTRIES, type Furniture } from '../lib/furniture';
 import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf } from '../lib/furnitureMove';
 import { StairOptions } from './StairOptions';
 import { NumberField } from './NumberField';
@@ -629,7 +629,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     return (
       <div className="esheet">
         <div className="row">
-          <b>{f.name}</b><span className="mute">{fmtLen(f.size[0], useView.getState().units)} × {fmtLen(f.size[2], useView.getState().units)} · {turnOf(f, plan.angle)}°</span>
+          <b>{f.name}</b><span className="mute">{fmtLen(laidSize(f)[0], useView.getState().units)} × {fmtLen(laidSize(f)[2], useView.getState().units)} · {turnOf(f, plan.angle)}°</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => onSelect(null)}>Close</button>
         </div>

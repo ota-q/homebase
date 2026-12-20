@@ -1,6 +1,6 @@
 import type { Floorplan, Pt } from './floorplan';
 import { rot } from './floorplan';
-import { footprint, type Furniture } from './furniture';
+import { footprint, laidSize, type Furniture } from './furniture';
 import { inRoom } from './planEdit';
 
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -100,7 +100,7 @@ export function moveWithin(plan: Floorplan, f: Furniture, to: Pt, room: number):
 export function nearCentre(f: Furniture, p: Pt, share = 0.6): boolean {
   const c = Math.cos(f.angle), s = Math.sin(f.angle), dx = p[0] - f.at[0], dz = p[1] - f.at[1];
   const x = c * dx - s * dz, z = s * dx + c * dz;
-  const hw = Math.max(0.12, (f.size[0] / 2) * share), hd = Math.max(0.12, (f.size[2] / 2) * share);
+  const [w, , d] = laidSize(f), hw = Math.max(0.12, (w / 2) * share), hd = Math.max(0.12, (d / 2) * share);
   return Math.abs(x) <= hw && Math.abs(z) <= hd;
 }
 

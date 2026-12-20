@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { Floorplan } from '../src/lib/floorplan';
-import type { Furniture } from '../src/lib/furniture';
+import { extent, laidSize, layBox, lieRotation, placeFurniture, type Furniture } from '../src/lib/furniture';
 import { againstWall } from '../src/lib/furnitureMove';
 import { lampAgainstWall, lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_STAND, SUNSET_TILT, sunsetColors, sunsetDir, turnLamp } from '../src/lib/lamps';
 import { applyGhost, GHOST_OPACITY } from '../src/scene/ghost';
@@ -119,5 +119,39 @@ describe('sunset lamp', () => {
     const own: [string, string, string] = ['#ffffff', '#00ff00', '#0000ff'];
     expect(sunsetColors({ gradient: own })).toEqual(own);
     for (const p of SUNSET_PRESETS) expect(p.colors).toHaveLength(3);
+  });
+});
+
+describe('laying pieces down', () => {
+  const shelf = { shape: 'shelf' as const, size: [0.8, 2, 0.3] as [number, number, number] };
+  it('on its side: long and low, its height across the floor', () => {
+    expect(laidSize({ ...shelf, lie: 'side' })).toEqual([2, 0.8, 0.3]);
+    const e = extent({ ...shelf, lie: 'side' }), up = extent(shelf);
+    expect(e.min[1]).toBeCloseTo(0, 9);
+    expect(e.max[1]).toBeCloseTo(up.max[0] - up.min[0], 9);
+    expect(e.max[0] - e.min[0]).toBeCloseTo(up.max[1] - up.min[1], 9);
+    expect(e.min[0]).toBeCloseTo(-e.max[0], 9);
+    expect([e.min[2], e.max[2]]).toEqual([up.min[2], up.max[2]]);
+  });
+  it('on its back: its front faces up, its height runs back from the front', () => {
+    expect(laidSize({ ...shelf, lie: 'back' })).toEqual([0.8, 0.3, 2]);
+    const e = extent({ ...shelf, lie: 'back' });
+    expect(e.min[1]).toBeCloseTo(0, 9);
+    expect(e.max[2] - e.min[2]).toBeCloseTo(2, 2);
+    expect(e.min[2]).toBeCloseTo(-e.max[2], 9);
+  });
+  it('turns the model the same way as its box', () => {
+    // a corner of the upright box, turned as three turns the model and shifted, lands on the laid box
+    for (const lie of ['side', 'back'] as const) {
+      const up = extent(shelf), lay = layBox(lie, up), r = lieRotation(lie);
+      const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...lay.offset);
+      const b = new THREE.Box3(new THREE.Vector3(...up.min), new THREE.Vector3(...up.max)).applyMatrix4(m);
+      b.min.toArray().forEach((v, k) => expect(v).toBeCloseTo(lay.min[k], 9));
+      b.max.toArray().forEach((v, k) => expect(v).toBeCloseTo(lay.max[k], 9));
+    }
+  });
+  it('keeps how it lies when saved and placed again', () => {
+    const f = placeFurniture({ id: 'x', name: 'Bookcase', ...shelf, color: '#fff', lie: 'side' }, 0, [1, 1]);
+    expect(f.lie).toBe('side');
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -280,6 +280,15 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>
+      {piece.shape !== 'rug' && (
+        <>
+          <div className="seglabel">Stands</div>
+          <div className="seg seg3" role="group" aria-label="Stands">
+            {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
+          </div>
+          {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+        </>
+      )}
       <p className="note">IKEA's own model, in its own colours and materials. A different size stretches it.{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
     </div>
   );
@@ -291,6 +300,15 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>
+      {piece.shape !== 'rug' && (
+        <>
+          <div className="seglabel">Stands</div>
+          <div className="seg seg3" role="group" aria-label="Stands">
+            {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
+          </div>
+          {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+        </>
+      )}
       <div className="seglabel">Colour</div>
       <div className="swatches">
         {PAINTS.map(([name, c]) => (

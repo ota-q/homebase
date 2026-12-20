@@ -104,6 +104,38 @@ export interface Furniture {
   rows?: number;
   /** An IKEA product (its article number): drawn with IKEA's own model, scaled to its size. */
   ikea?: string;
+  /** Laid down: on its side (turned a quarter about its front-to-back axis) or on its back (front facing up). */
+  lie?: Lie;
+}
+
+/** How a piece stands: upright as made, on its side (a bookcase laid long and low) or on its back. */
+export type Lie = 'side' | 'back';
+export const LIES: [Lie | undefined, string][] = [[undefined, 'Upright'], ['side', 'On its side'], ['back', 'On its back']];
+/** The turn that lays a piece down, as three's rotation of its model: a quarter about z (side) or tipped back about x. */
+export const lieRotation = (lie?: Lie): [number, number, number] => (lie === 'side' ? [0, 0, Math.PI / 2] : lie === 'back' ? [-Math.PI / 2, 0, 0] : [0, 0, 0]);
+type Box = { min: [number, number, number]; max: [number, number, number] };
+/**
+ * A box in the upright piece's frame, laid down as the piece lies, with the shift that puts what it takes back on
+ * the floor and centred where the piece is (so `at` stays the middle of its footprint).
+ */
+export function layBox(lie: Lie | undefined, b: Box): Box & { offset: [number, number, number] } {
+  const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max;
+  if (lie === 'side') {
+    // (x, y, z) → (−y, x, z)
+    const offset: [number, number, number] = [(y0 + y1) / 2, -x0, 0];
+    return { min: [-y1 + offset[0], 0, z0], max: [-y0 + offset[0], x1 - x0, z1], offset };
+  }
+  if (lie === 'back') {
+    // (x, y, z) → (x, z, −y): the front faces up
+    const offset: [number, number, number] = [0, -z0, (y0 + y1) / 2];
+    return { min: [x0, 0, -y1 + offset[2]], max: [x1, z1 - z0, -y0 + offset[2]], offset };
+  }
+  return { ...b, offset: [0, 0, 0] };
+}
+/** Its size as it lies: width (across its footprint, along its turned front), height off the floor, depth. */
+export function laidSize(f: { size: [number, number, number]; lie?: Lie }): [number, number, number] {
+  const [w, h, d] = f.size;
+  return f.lie === 'side' ? [h, w, d] : f.lie === 'back' ? [w, d, h] : [w, h, d];
 }
 
 /** A common screen size: its diagonal (inches) and shape (width over height). */
@@ -201,6 +233,7 @@ export interface FurnitureType {
   doors?: number;
   rows?: number;
   ikea?: string;
+  lie?: Lie;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -308,7 +341,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -331,7 +364,12 @@ const extents = new Map<string, { min: [number, number, number]; max: [number, n
  * The space a piece really takes, in its own frame (front +z, floor y = 0): the box round its parts, which can be
  * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
  */
-export function extent(f: Parameters<typeof furnitureParts>[0]): { min: [number, number, number]; max: [number, number, number] } {
+export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie }): Box {
+  return f.lie ? layBox(f.lie, uprightExtent(f)) : uprightExtent(f);
+}
+
+/** The space a piece takes standing upright, as made. */
+export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
   const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows]);
   const hit = extents.get(key);
   if (hit) return hit;

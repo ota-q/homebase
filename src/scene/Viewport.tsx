@@ -12,7 +12,7 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
+import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
 import { PieceOptions } from '../app/PieceOptions';
 import { FIXTURES, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
 import { LampControls } from '../app/LightingPanel';
@@ -410,13 +410,13 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   const [more, setMore] = useState(false);
   // beside the piece, a little above its middle, so the card doesn't hide it
   const r = Math.hypot(f.size[0], f.size[2]) / 2;
-  const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] * 0.75;
+  const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + laidSize(f)[1] * 0.75;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="row"><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
-          <dt>Size</dt><dd>{L(f.size[0])} × {L(f.size[2])} · {L(f.size[1])} high</dd>
+          <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
           <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
           <dt>Nearest wall</dt><dd>{gap === undefined ? 'not in a room' : gap < 0.005 ? 'against it' : L(gap)}</dd>
         </dl>
@@ -672,7 +672,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         const under = (plan.furniture ?? []).find((x) => x.id === o!.userData.furnitureId);
         if (under && under.shape !== 'rug') {
           let f = placeFurniture(ready, under.level, [Math.round(hit.point.x * 100) / 100, Math.round(hit.point.z * 100) / 100], under.angle);
-          f = { ...f, lift: Math.round(((under.lift ?? 0) + under.size[1]) * 1000) / 1000 };
+          f = { ...f, lift: Math.round(((under.lift ?? 0) + laidSize(under)[1]) * 1000) / 1000 };
           const inside = placeInRoom(plan, f);
           if (!inside) return onMessage('Place it inside a room.');
           usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), { ...f, at: inside }] });
