@@ -43,6 +43,7 @@ function draw(type: FurnitureType): string {
       : p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
       : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6, side })
         : p.art ? new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.8 })
+        : p.glass ? new THREE.MeshStandardMaterial({ color: p.glass === 'frosted' ? '#eef2f4' : '#bcd3dd', roughness: 0.3, transparent: true, opacity: p.glass === 'frosted' ? 0.7 : 0.35, depthWrite: false })
           : new THREE.MeshStandardMaterial({
             side, color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
             metalness: fin?.kind === 'metal' ? 0.85 : 0, transparent: glass, opacity: glass ? 0.32 : 1,

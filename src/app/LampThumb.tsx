@@ -14,6 +14,11 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
     case 'table':
       body = <>{glow(50, 40)}<path d="M34 46 L40 26 L60 26 L66 46 Z" {...shade} /><rect x={48.5} y={46} width={3} height={28} {...metal} /><ellipse cx={50} cy={76} rx={14} ry={4} {...metal} /><rect x={20} y={80} width={60} height={4} rx={1} fill="#8a6a4f" /></>;
       break;
+    case 'desk':
+      body = <>{glow(66, 52, 24)}<rect x={14} y={80} width={72} height={4} rx={1} fill="#8a6a4f" /><ellipse cx={30} cy={77} rx={11} ry={3} {...metal} />
+        <line x1={30} y1={75} x2={42} y2={30} stroke="#3a3d42" strokeWidth={3} strokeLinecap="round" /><line x1={42} y1={30} x2={62} y2={40} stroke="#3a3d42" strokeWidth={3} strokeLinecap="round" />
+        <circle cx={42} cy={30} r={3} {...metal} /><path d="M58 36 L72 42 L70 58 L52 50 Z" {...metal} /><ellipse cx={61} cy={54} rx={9} ry={3} transform="rotate(24 61 54)" fill="#fff6dc" /></>;
+      break;
     case 'floor':
       body = <>{glow(50, 26)}<path d="M38 30 L43 12 L57 12 L62 30 Z" {...shade} /><rect x={48.8} y={30} width={2.4} height={54} {...metal} /><ellipse cx={50} cy={86} rx={12} ry={3.5} {...metal} /></>;
       break;

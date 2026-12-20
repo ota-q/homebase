@@ -5,6 +5,14 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Rugs in any shape**: rectangle, **round**, a **runner**, or **From picture**: upload a picture and the rug takes the outline of what's in it (a see-through or plain background is left out). Any rug can have a picture woven through it.
+- **Rug pile**: flat, low pile, or **high pile**. A deep shag is drawn as real tufts of yarn, so a picture on it looks like a shaggy rug. New **Shag rug** in the catalogue.
+- **Teak bath mat**: slats across two end rails, with gaps to drain, on little feet. A **Teak** finish joins the other woods.
+- **Breaker box** on the wall, shut or open on its rows of breakers.
+- **Glass panel**: clear or frosted, in a slim frame or frameless with clamps, with a pull handle if you like. A **Glass bath screen** sits at bath height, ready to stand on a tub.
+- **Desk lamp** in the Lighting tab: a heavy base and an angled arm, the shade lighting the desk below.
+- **Fabric you can see**: upholstery, duvets and pillows show a fine weave; throw pillows and bed pillows are puffed unevenly, dip in the middle, crease into pinched corners and have a piped seam; clothes on rails hang in soft folds with creases, side seams and a hem; towels have folds, terry loops and woven bands.
+- **Plants grow fuller and less even**: more leaves, each a little off, bigger or smaller and turned its own way, and every placed plant grows differently.
 - **Stairs stay inside rooms**: a tap outside every room adds no stairs (you're told to place them inside a room), a tap near a wall moves the flight in until all of it fits, and dragging or nudging stairs stops at the wall. A turn or size change that wouldn't fit is ignored.
 - **Stair rail colour**: railings and handrails now always stand out from the treads (light metal on black or dark treads, dark metal otherwise), and each flight has its own **Rail colour**.
 - **Screen sizes at a tap**: TVs 32″ to 85″, monitors 22″ to 32″ plus 34″ wide and 49″ super-wide, laptops 13″ to 16″. The piece takes that size (a TV unit keeps its stand and gets the bigger or smaller TV; **Fit stand** goes back).

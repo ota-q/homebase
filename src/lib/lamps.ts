@@ -6,6 +6,7 @@ import { inRoom, levelAt, nearestWall } from './planEdit';
 export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   bulb: { label: 'Bulb', hint: 'A bare bulb where you tap' },
   table: { label: 'Table lamp', hint: 'Tap a table or shelf' },
+  desk: { label: 'Desk lamp', hint: 'Tap a desk: an angled arm reaches over it' },
   floor: { label: 'Floor lamp', hint: 'Tap the floor' },
   pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
   paper: { label: 'Paper lantern', hint: 'Hangs from the ceiling over where you tap' },
@@ -44,6 +45,8 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
   const facing = Math.atan2(n[0], n[2]); // yaw of the wall's face
   switch (fixture) {
     case 'table': return { position: [x, y + 0.42, z], mount: y };
+    // the head over where you tap, its base a little behind, square to the main walls
+    case 'desk': return { position: [x, y + 0.36, z], mount: y, yaw: -(plan?.angle ?? 0) };
     case 'floor': return { position: [x, (plan?.levels[level]?.y ?? y) + 1.5, z], mount: plan?.levels[level]?.y ?? y };
     case 'pendant': return { position: [x, Math.max(y + 0.9, ceil - 0.7), z], mount: ceil };
     case 'paper': return { position: [x, Math.max(y + 0.9, ceil - 0.65), z], mount: ceil };

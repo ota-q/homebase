@@ -54,7 +54,7 @@ export interface Lamp {
   heads?: number;
 }
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk';
 
 export interface LightingLook {
   id: Id;

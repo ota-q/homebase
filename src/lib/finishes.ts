@@ -1,5 +1,5 @@
 /** What a piece's hard parts (frames, legs, tops, doors) are made of. Upholstery keeps the piece's colour. */
-export type Finish = 'ebony' | 'walnut' | 'oak' | 'maple' | 'birch' | 'glass' | 'marble' | 'metal' | 'brass';
+export type Finish = 'ebony' | 'walnut' | 'teak' | 'oak' | 'maple' | 'birch' | 'glass' | 'marble' | 'metal' | 'brass';
 
 export interface FinishLook {
   label: string;
@@ -12,6 +12,7 @@ export interface FinishLook {
 export const FINISHES: Record<Finish, FinishLook> = {
   ebony: { label: 'Ebony', kind: 'wood', base: '#2e2420', grain: '#140f0c' },
   walnut: { label: 'Walnut', kind: 'wood', base: '#6a4a36', grain: '#3f2a1f' },
+  teak: { label: 'Teak', kind: 'wood', base: '#a8733c', grain: '#6e4520' },
   oak: { label: 'Oak', kind: 'wood', base: '#b98e5e', grain: '#8e6640' },
   maple: { label: 'Maple', kind: 'wood', base: '#dcbf93', grain: '#c39f70' },
   birch: { label: 'Birch', kind: 'wood', base: '#eadbbd', grain: '#d2bb94' },

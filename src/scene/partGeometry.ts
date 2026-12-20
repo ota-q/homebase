@@ -59,14 +59,39 @@ export function plateGeometry(w: number, h: number, depth: number, r: number, ho
  * come back down, for a wall with an inside), round a superellipse of squareness `n`. The result spans
  * −0.5..0.5 in y and −1..1 across, so the part's scale is [half-width, height, half-depth].
  */
-export function latheGeometry(profile: [number, number][], n = 2, steps = 48) {
-  const key = 'lathe|' + n + '|' + steps + '|' + profile.map((p) => p.map((v) => v.toFixed(3)).join(',')).join(';');
+export function latheGeometry(profile: [number, number][], n = 2, steps = 48, plush = false) {
+  if (plush) {
+    steps = Math.max(steps, 96);
+    // a smooth profile: more rows between the given points (Catmull-Rom), so the puffed shape doesn't facet
+    const P = profile, out: [number, number][] = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4, t2 = t * t, t3 = t2 * t;
+        const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([Math.max(0, f(p0[0], p1[0], p2[0], p3[0])), f(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    out.push(P[P.length - 1]);
+    profile = out;
+  }
+  const key = 'lathe|' + n + '|' + steps + '|' + (plush ? 'p|' : '') + profile.map((p) => p.map((v) => v.toFixed(3)).join(',')).join(';');
   return keep(key, () => {
     const pos: number[] = [], uv: number[] = [], index: number[] = [];
     const ring = Array.from({ length: steps }, (_, k) => squircle((k / steps) * Math.PI * 2, n));
     profile.forEach(([r, y], j) => {
       ring.forEach(([cx, cz], k) => {
-        pos.push(cx * r, y - 0.5, cz * r);
+        if (plush) {
+          // a pillow: corners pinched thin and drawn in a little, the filling puffed unevenly, a soft dip in the middle,
+          // and shallow creases running in from the corners
+          const t = (k / steps) * Math.PI * 2, corner = Math.abs(Math.sin(2 * t)), rim = Math.min(1, r);
+          const crease = 0.5 + 0.5 * Math.cos(8 * t);
+          const rr = r * (1 - 0.05 * corner ** 3 * rim + 0.012 * Math.sin(3 * t + 1.1) * rim);
+          const half = (y - 0.5) * (1 - 0.42 * corner ** 2 * rim ** 2) * (1 + 0.07 * Math.sin(2 * t + 0.7) + 0.04 * Math.sin(5 * t + 2)) * (1 - 0.1 * (1 - rim) ** 2) * (1 - 0.05 * crease * corner * rim * (1 - rim) * 4);
+          pos.push(cx * rr, half, cz * rr);
+        } else pos.push(cx * r, y - 0.5, cz * r);
+        // a pillow's cloth is laid flat over it: its UVs run across the face (in units of the part's half-size, 0..1 edge to edge)
+        if (plush) { uv.push((cx * r + 1) / 2, (1 - cz * r) / 2); return; }
         uv.push(k / steps, j / Math.max(1, profile.length - 1));
       });
     });
@@ -88,4 +113,31 @@ export function latheGeometry(profile: [number, number][], n = 2, steps = 48) {
 /** An arc of a tube: radius R, tube radius `tube`, through `arc` radians, in the x/y plane from +x round to +y. */
 export function torusGeometry(R: number, tube: number, arc: number) {
   return keep(['torus', R, tube, arc].map((v) => (typeof v === 'number' ? v.toFixed(4) : v)).join('|'), () => new THREE.TorusGeometry(R, tube, 10, Math.max(8, Math.round(24 * (arc / Math.PI))), arc));
+}
+
+
+/**
+ * Cloth hanging down: a box w × h × d (thin across `thin`) whose sheet ripples in soft vertical folds, deeper and a
+ * little flared towards the hem, with a slight sway. `phase` varies the folds from one piece to the next. UVs run
+ * 0..1 over each face, so a garment's seams and hem or a towel's bands sit where they belong.
+ */
+export function drapeGeometry(w: number, h: number, d: number, thin: 'x' | 'z', phase: number) {
+  const key = ['drape', w, h, d, thin, phase].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join('|');
+  return keep(key, () => {
+    const across = thin === 'x' ? d : w, segA = Math.max(8, Math.round(across / 0.012)), segY = Math.max(6, Math.round(h / 0.03));
+    const g = new THREE.BoxGeometry(w, h, d, thin === 'z' ? segA : 1, segY, thin === 'x' ? segA : 1);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const fall = (h / 2 - y) / h; // 0 at the top, 1 at the hem
+      const a = thin === 'x' ? z : x, amp = 0.0035 + 0.01 * fall * fall;
+      const wave = Math.sin((a / 0.15) * Math.PI * 2 + phase) * 0.7 + Math.sin((a / 0.062) * Math.PI * 2 + phase * 2.3) * 0.3;
+      const off = amp * wave + 0.004 * Math.sin(phase + fall * 2) * fall;
+      const flare = 1 + 0.06 * fall * fall;
+      if (thin === 'x') pos.setXYZ(i, x + off, y, z * flare);
+      else pos.setXYZ(i, x * flare, y, z + off);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
 }

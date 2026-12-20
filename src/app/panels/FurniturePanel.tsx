@@ -131,7 +131,7 @@ export function FurniturePanel() {
                 ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.seats ? { seats: piece.seats } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
                 ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
-                ...(piece.faucet ? { faucet: piece.faucet } : {}), ...(piece.handle ? { handle: piece.handle } : {}), ...(piece.hang ? { hang: piece.hang } : {}), ...(piece.fabrics ? { fabrics: piece.fabrics } : {}),
+                ...(piece.faucet ? { faucet: piece.faucet } : {}), ...(piece.handle ? { handle: piece.handle } : {}), ...(piece.hang ? { hang: piece.hang } : {}), ...(piece.fabrics ? { fabrics: piece.fabrics } : {}), ...(piece.pile ? { pile: piece.pile } : {}), ...(piece.mask ? { mask: piece.mask } : {}),
               });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import {
-  SCREEN_SIZES, sizedScreen, FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, FABRIC_PARTS, FABRICS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
 import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
+import { rugOutline } from '../lib/rugMask';
 
 type Edit = (patch: Partial<Furniture>) => void;
 
@@ -127,6 +128,112 @@ function FrameOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   );
 }
 
+/** Load a picture (a file or a data URL) as an image. */
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+/**
+ * A rug's picture, at most 1024 px: the picture itself (on white), and when `cut`, cropped to the rug's outline
+ * in it with that outline as a mask. `aspect` is the kept picture's height over its width.
+ */
+export function cutRug(img: HTMLImageElement, cut: boolean): { art: string; mask?: string; aspect: number } {
+  const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(1, Math.round(img.naturalWidth * k)), H = Math.max(1, Math.round(img.naturalHeight * k));
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.drawImage(img, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data;
+  const found = cut ? rugOutline(px, W, H) : undefined, mask = found?.mask;
+  const [x0, y0, x1, y1] = found?.box ?? [0, 0, W, H];
+  const cw = x1 - x0, chh = y1 - y0;
+  const out = document.createElement('canvas');
+  out.width = cw; out.height = chh;
+  const o = out.getContext('2d')!;
+  o.fillStyle = '#ffffff'; o.fillRect(0, 0, cw, chh);
+  o.drawImage(cv, x0, y0, cw, chh, 0, 0, cw, chh);
+  const art = out.toDataURL('image/jpeg', 0.85);
+  let maskUrl: string | undefined;
+  if (mask) {
+    const m = document.createElement('canvas');
+    m.width = cw; m.height = chh;
+    const mg = m.getContext('2d')!, im = mg.createImageData(cw, chh);
+    for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) {
+      const i = (y * cw + x) * 4;
+      im.data[i] = im.data[i + 1] = im.data[i + 2] = 255;
+      im.data[i + 3] = mask[(y + y0) * W + x + x0] ? 255 : 0;
+    }
+    mg.putImageData(im, 0, 0);
+    maskUrl = m.toDataURL('image/png');
+  }
+  return { art, mask: maskUrl, aspect: chh / cw };
+}
+
+/** Rugs: shape (rectangle, round, or cut to a picture's outline), the pile, and a picture woven through it. */
+function RugOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const [busy, setBusy] = useState('');
+  const shape = (piece.variant as RugShape | undefined) ?? 'rect', pile = pileOf(piece);
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  /** take a picture (cut to its outline when the rug is custom), the rug's depth following the picture's shape */
+  const usePicture = async (src: string, cut: boolean, then: Partial<Furniture> = {}) => {
+    setBusy('Reading…');
+    try {
+      const { art, mask, aspect } = cutRug(await loadImage(src), cut);
+      edit({ art, mask, size: [piece.size[0], piece.size[1], r2(Math.max(0.2, piece.size[0] * aspect))], ...then });
+      setBusy('');
+    } catch {
+      setBusy('Could not read that picture. Try a JPEG or PNG.');
+    }
+  };
+  return (
+    <>
+      <Seg<RugShape> label="Shape" value={shape} options={RUG_SHAPES} onPick={(k) => {
+        if (k === 'circle') return edit({ variant: k, size: [piece.size[0], piece.size[1], piece.size[0]] });
+        if (k === 'custom') {
+          if (!piece.art) return setBusy('Add a picture first: the rug takes the outline of what’s in it.');
+          return void usePicture(piece.art, true, { variant: 'custom' });
+        }
+        edit({ variant: k, mask: undefined });
+      }} />
+      <Seg<Pile> label="Pile" value={pile} options={PILES} onPick={(k) => edit({ pile: k, size: [piece.size[0], PILE_HEIGHT[k], piece.size[2]] })} />
+      <div className="row" style={{ marginTop: 8 }}>
+        <label className="pill filepick">
+          {piece.art ? 'Change picture' : 'Weave in a picture'}
+          <input type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            try { await usePicture(url, shape === 'custom'); } finally { URL.revokeObjectURL(url); }
+          }} />
+        </label>
+        {piece.art && <button className="link" onClick={() => edit({ art: undefined, mask: undefined, ...(shape === 'custom' ? { variant: 'rect' as const } : {}) })}>Plain rug</button>}
+      </div>
+      {busy ? <p className="note">{busy}</p> : !compact && <p className="note">The picture runs through the yarn{pile === 'high' ? ', as a deep shag' : ''}. <b>From picture</b> cuts the rug to the shape in the picture (a see-through or plain background is left out). Use <b>Runner</b> in the catalogue for a long narrow one.</p>}
+    </>
+  );
+}
+
+/** Glass panels: clear or frosted, a frame (or frameless with clamps). */
+function GlassOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const fw = piece.frame ?? FRAME;
+  return (
+    <>
+      <Seg<GlassKind> label="Glass" value={(piece.variant as GlassKind | undefined) ?? 'clear'} options={GLASS_KINDS} onPick={(k) => edit({ variant: k })} />
+      <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
+        <NumberField label="Frame" value={fw} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.1, v)) })} />
+        <label className="row" style={{ gap: 4 }}>
+          <input type="checkbox" checked={fw === 0} onChange={(e) => edit({ frame: e.target.checked ? 0 : 0.025 })} /> Frameless
+        </label>
+      </div>
+    </>
+  );
+}
+
 /** Buttons for one choice among a few, with the chosen one lit. */
 function Seg<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: Record<K, string>; onPick: (k: K) => void }) {
   const keys = Object.keys(options) as K[];
@@ -181,6 +288,9 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         </>
       )}
       {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
+      {piece.shape === 'rug' && <RugOptions piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'glasspanel' && <GlassOptions piece={piece} edit={edit} />}
+      {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />

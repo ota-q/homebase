@@ -72,6 +72,13 @@ function Down({ l, c, angle, sel }: { l: Lamp; c: THREE.Color; angle: number; se
   );
 }
 
+/** A rod from a to b (a desk lamp's arms). */
+function Rod({ a, b, r, color }: { a: THREE.Vector3Tuple; b: THREE.Vector3Tuple; r: number; color: string }) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return <mesh position={A.add(B).multiplyScalar(0.5)} quaternion={q} castShadow><cylinderGeometry args={[r, r, L, 10]} /><meshStandardMaterial color={color} roughness={0.35} metalness={0.5} /></mesh>;
+}
+
 const Halo = () => (
   <mesh>
     <ringGeometry args={[0.1, 0.12, 24]} />
@@ -90,6 +97,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
   const f = l.fixture ?? 'bulb', y = l.position[1], mount = l.mount ?? y, L = l.length ?? 1.5;
   switch (f) {
     case 'table': { const h = y - mount; return [[0, -h / 2 + 0.07, 0], [0.36, h + 0.2, 0.36]]; }
+    case 'desk': { const h = y - mount; return [[0, (0.14 - h) / 2, -0.12], [0.24, h + 0.14, 0.42]]; }
     case 'floor': { const h = y - mount; return [[0, -h / 2 + 0.1, 0], [0.48, h + 0.28, 0.48]]; }
     case 'pendant': case 'paper': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
@@ -141,6 +149,26 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
           <mesh position={[0, -h / 2, 0]}><cylinderGeometry args={[0.012, 0.012, h, 8]} /><meshStandardMaterial color={METAL} /></mesh>
           <mesh position={[0, 0.04, 0]}><cylinderGeometry args={[0.1, 0.16, 0.2, 24, 1, true]} /><meshStandardMaterial color={SHADE} side={THREE.DoubleSide} emissive={c} emissiveIntensity={0.35} transparent opacity={0.92} /></mesh>
           {selected && <Halo />}
+        </group>
+      );
+    }
+    case 'desk': {
+      // an angled task lamp: a heavy round base behind, an arm up to an elbow, a forearm down to the head over the desk
+      const h = y - mount, base: THREE.Vector3Tuple = [0, -h + 0.035, -0.2], elbow: THREE.Vector3Tuple = [0, 0.12, -0.27], wrist: THREE.Vector3Tuple = [0, 0.05, -0.03];
+      return (
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+          <Down l={{ ...l, intensity: l.intensity * 0.8 }} c={c} angle={0.7} sel={selected} />
+          <mesh position={[0, -h + 0.012, -0.2]} castShadow><cylinderGeometry args={[0.075, 0.08, 0.024, 28]} /><meshStandardMaterial color={METAL} roughness={0.35} metalness={0.5} /></mesh>
+          <mesh position={[0, -h + 0.03, -0.2]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.012, 0.012, 0.04, 12]} /><meshStandardMaterial color={METAL} /></mesh>
+          <Rod a={base} b={elbow} r={0.008} color={METAL} />
+          <mesh position={elbow} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.03, 12]} /><meshStandardMaterial color={METAL} /></mesh>
+          <Rod a={elbow} b={wrist} r={0.007} color={METAL} />
+          {/* the head: a cone shade tipped a little forward, the bulb glowing inside it */}
+          <group rotation={[0.25, 0, 0]}>
+            <mesh position={[0, 0.03, 0]} castShadow><cylinderGeometry args={[0.025, 0.065, 0.09, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.35} metalness={0.45} /></mesh>
+            <mesh position={[0, 0.08, 0]}><sphereGeometry args={[0.026, 14, 10]} /><meshStandardMaterial color={METAL} /></mesh>
+            <mesh position={[0, 0.0, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.06, 24]} />{glow}</mesh>
+          </group>
         </group>
       );
     }

@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { fabricColor, furnitureParts, type FabricPart, type Furniture, type Part } from '../lib/furniture';
-import { motifTexture } from './fabricTextures';
+import { clothMaps, motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
-import { latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
+import { drapeGeometry, latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
 import { Mist } from './Mist';
 import { useThree } from '@react-three/fiber';
+import { RugModel } from './RugModel';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -19,12 +20,22 @@ export function tint(color: string, tone: number) {
 
 /** Which parts take the finish: the hard ones, or all of them when a piece is soft all over (a rug, a pouf). */
 export function finishedParts(parts: Part[]): boolean[] {
-  const own = (p: Part) => p.pot || p.mirror || p.art || p.dark || p.screen || p.metal || !!p.color || p.base || !!p.fabric;
+  const own = (p: Part) => !!p.glass || p.pot || p.mirror || p.art || p.dark || p.screen || p.metal || !!p.color || p.base || !!p.fabric;
   const hard = parts.some((p) => !p.soft && !own(p));
   return parts.map((p) => !own(p) && (hard ? !p.soft : true));
 }
 
 export { plateGeometry } from './partGeometry';
+
+const spans = new Map<string, THREE.Texture>();
+/** A pattern (repeating per metre) stretched to cover `span` metres over UVs that run 0..1. */
+function spanned(t: THREE.Texture, span: [number, number]): THREE.Texture {
+  if (span[0] === 1 && span[1] === 1) return t;
+  const key = t.uuid + '|' + span.map((v) => v.toFixed(3)).join(',');
+  let c = spans.get(key);
+  if (!c) { c = t.clone(); c.repeat.set(t.repeat.x * span[0], t.repeat.y * span[1]); c.needsUpdate = true; spans.set(key, c); }
+  return c;
+}
 
 /** How much light and sheen a screen gives off, against how it started (it glared). */
 const SCREEN_GLOW = 0.05;
@@ -37,7 +48,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
   const art = useArt(parts.some((p) => p.art) ? f.art ?? '' : undefined);
-  const env = useMemo(() => (parts.some((p) => p.mirror || p.dark || p.screen || p.metal) ? roomEnv(gl) : null), [parts, gl]);
+  const env = useMemo(() => (parts.some((p) => p.mirror || p.dark || p.screen || p.metal || p.glass) ? roomEnv(gl) : null), [parts, gl]);
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
   const shown = useScreen(f.media, on);
@@ -61,7 +72,8 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
         return <pointLight key={'l' + i} position={[p.c[0], p.c[1] - Math.sin(r) * 0.25, p.c[2] + Math.cos(r) * 0.25]} color="#cfdcff" intensity={Math.min(2.2, 0.6 + area * 2) * SCREEN_GLOW} distance={Math.max(1.5, Math.sqrt(area) * 4)} decay={2} />;
       })}
       {mist.map((p, i) => <Mist key={'m' + i} at={p.c} />)}
-      {parts.map((p, i) => {
+      {f.shape === 'rug' && <RugModel f={f} selected={selected} />}
+      {f.shape !== 'rug' && parts.map((p, i) => {
         const fin = look && takes[i] ? look : undefined;
         const color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
         const glass = fin?.kind === 'glass';
@@ -75,6 +87,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           : p.metal ? <meshStandardMaterial color="#d4d8dd" metalness={1} roughness={0.18} envMap={env} envMapIntensity={1} {...lit} />
           : p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
           : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
+            : p.glass ? <meshPhysicalMaterial color={p.glass === 'frosted' ? '#eef2f4' : '#d6e4ea'} roughness={p.glass === 'frosted' ? 0.85 : 0.04} metalness={0} transparent opacity={p.glass === 'frosted' ? 0.6 : 0.22} depthWrite={false} envMap={env} envMapIntensity={0.8} {...lit} side={THREE.DoubleSide} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
         if (p.fabric) {
@@ -85,11 +98,16 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           const pil = p.kind === 'lathe';
           const face = pil ? { pos: [0, p.s[1] / 2 + 0.003, 0], rot: [-Math.PI / 2, 0, 0], w: p.s[0] * 1.1, h: p.s[2] * 1.1 }
             : p.face === 'top' ? { pos: [0, p.s[1] / 2 + 0.002, 0], rot: [-Math.PI / 2, 0, 0], w: p.s[0] - 2 * r, h: p.s[2] - 2 * r } : { pos: [0, 0, p.s[2] / 2 + 0.002], rot: [0, 0, 0], w: p.s[0] - 2 * r, h: p.s[1] - 2 * r };
-          const cloth = <meshStandardMaterial key={motif ?? 'plain'} color={motif ? tint('#ffffff', p.tone) : tint(base, p.tone)} map={motif ? motifTexture(motif, base, tx?.ink ?? '#2b2d31') : null} roughness={0.95} {...lit} />;
+          // a fine weave in the cloth: lathes (pillows) run their UVs round and up, boxes in metres
+          // a pillow's UVs run 0..1 across its face (2 half-sizes), a box's in metres
+          const span: [number, number] = pil ? [2 * p.s[0], 2 * p.s[2]] : [1, 1];
+          const weave = clothMaps('weave', [30 * span[0], 30 * span[1]]);
+          const pattern = motif ? spanned(motifTexture(motif, base, tx?.ink ?? '#2b2d31'), span) : null;
+          const cloth = <meshStandardMaterial key={motif ?? 'plain'} color={motif ? tint('#ffffff', p.tone) : tint(base, p.tone)} map={pattern ?? weave.map} bumpMap={weave.bump} bumpScale={0.5} roughness={0.95} {...lit} />;
           return (
             <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
               {pil
-                ? <mesh geometry={latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
+                ? <mesh geometry={latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
                 : <RoundedBox args={p.s} radius={r} smoothness={4} castShadow receiveShadow>{cloth}</RoundedBox>}
               {print && p.face && (
                 <mesh geometry={plateGeometry(Math.max(0.02, face.w), Math.max(0.02, face.h), 0.001, Math.min(face.w, face.h) * 0.06)} position={face.pos as [number, number, number]} rotation={face.rot as [number, number, number]} dispose={null}>
@@ -100,17 +118,22 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           );
         }
         if (p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus') {
-          const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq) : torusGeometry(p.s[0], p.s[1], p.s[2]);
+          const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush) : torusGeometry(p.s[0], p.s[1], p.s[2]);
           return (
             <mesh key={i} geometry={geometry} scale={p.kind === 'lathe' ? p.s : [1, 1, 1]} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen} receiveShadow dispose={null}>
               {own ?? <meshStandardMaterial color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} {...lit} />}
             </mesh>
           );
         }
+        // cloth: a weave (upholstery, in metres), or a garment's or towel's folds, seams and loops (over each whole face)
+        const cl = p.cloth && !fin ? clothMaps(p.cloth, p.cloth === 'weave' ? [30, 30] : p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]) : null;
         const material = own ?? (
           <meshStandardMaterial
+            key={cl ? 'cloth' : 'plain'}
             color={color}
-            map={fin && map ? map : null}
+            map={cl ? cl.map : fin && map ? map : null}
+            bumpMap={cl?.bump ?? null}
+            bumpScale={cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1}
             roughness={glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
             metalness={fin?.kind === 'metal' ? 0.85 : 0}
             transparent={glass}
@@ -121,6 +144,13 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           />
         );
         const rotation: [number, number, number] = p.rot ?? [p.rx ?? 0, 0, 0];
+        if (p.kind === 'box' && p.round && (p.cloth === 'garment' || p.cloth === 'towel')) {
+          return (
+            <mesh key={i} geometry={drapeGeometry(p.s[0], p.s[1], p.s[2], p.s[0] < p.s[2] ? 'x' : 'z', Math.round((p.c[0] * 37 + p.c[2] * 11) * 100) / 100)} position={p.c} rotation={rotation} castShadow receiveShadow dispose={null}>
+              {material}
+            </mesh>
+          );
+        }
         if (p.kind === 'box' && p.round) {
           const r = Math.min(p.round, Math.min(...p.s) / 2 - 1e-3);
           return (
@@ -130,7 +160,7 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           );
         }
         return (
-          <mesh key={i} position={p.c} rotation={rotation} scale={p.kind === 'ball' ? p.s : [1, 1, 1]} castShadow={!glass} receiveShadow>
+          <mesh key={i} position={p.c} rotation={rotation} scale={p.kind === 'ball' ? p.s : [1, 1, 1]} castShadow={!glass && !p.glass} receiveShadow>
             {p.kind === 'box' ? <boxGeometry args={p.s} /> : p.kind === 'cyl' ? <cylinderGeometry args={[p.s[0], p.s[0] * 0.8, p.s[1], 20]} /> : <sphereGeometry args={[1, 20, 14]} />}
             {material}
           </mesh>

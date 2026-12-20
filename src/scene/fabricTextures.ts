@@ -68,3 +68,86 @@ export function motifTexture(motif: Motif, color: string, ink: string): THREE.Te
   cache.set(key, tex);
   return tex;
 }
+
+/** What a cloth surface is like, for its fine detail: woven upholstery, a garment, or a terry towel. */
+export type Cloth = 'weave' | 'garment' | 'towel';
+
+const clothCache = new Map<string, { map: THREE.Texture; bump: THREE.Texture }>();
+let seed = 11;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/** Draws a cloth's detail in greys (white is the plain colour; darker marks shade it), for a map and a bump map. */
+function drawCloth(kind: Cloth): HTMLCanvasElement {
+  seed = kind === 'weave' ? 11 : kind === 'garment' ? 23 : 37;
+  const P = kind === 'weave' ? 128 : 512, cv = document.createElement('canvas');
+  cv.width = cv.height = P;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, P, P);
+  if (kind === 'weave') {
+    // over-and-under threads, each a little uneven, with the odd slub
+    for (let y = 0; y < P; y += 4) for (let x = 0; x < P; x += 4) {
+      const over = ((x + y) >> 2) % 2 === 0, v = 225 + Math.round(rnd() * 22);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      if (over) g.fillRect(x, y + 1, 4, 2); else g.fillRect(x + 1, y, 2, 4);
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      if (over) g.fillRect(x, y + 3, 4, 1); else g.fillRect(x + 3, y, 1, 4);
+    }
+    for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(0,0,0,${0.04 + rnd() * 0.05})`; g.fillRect(rnd() * P, rnd() * P, 6 + rnd() * 16, 1.5); }
+    return cv;
+  }
+  // soft folds running down the cloth: overlapping waves of light and shade across it
+  const waves = Array.from({ length: 5 }, () => ({ f: 1 + Math.floor(rnd() * 5), p: rnd() * Math.PI * 2, a: 0.03 + rnd() * 0.05 }));
+  for (let x = 0; x < P; x++) {
+    let s = 0;
+    for (const w of waves) s += w.a * Math.sin((x / P) * Math.PI * 2 * w.f + w.p);
+    const v = Math.round(255 * Math.max(0.7, Math.min(1, 0.93 + s)));
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, P);
+  }
+  if (kind === 'garment') {
+    // creases: a few short diagonal wrinkles, darker in the fold and catching light beside it
+    for (let k = 0; k < 14; k++) {
+      const x = rnd() * P, y = P * (0.15 + rnd() * 0.75), L = 30 + rnd() * 70, a = (rnd() - 0.5) * 1.2 + Math.PI / 2;
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + 8, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 3, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + 11, y + Math.sin(a) * L * 0.5, x + 3 + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    }
+    // seams: down both sides and across the shoulders, stitched; a hem near the bottom
+    g.setLineDash([5, 4]);
+    g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1.5;
+    for (const x of [14, P - 14]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, P); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 46); g.lineTo(P, 40); g.stroke();
+    g.beginPath(); g.moveTo(0, P - 26); g.lineTo(P, P - 26); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, P - 20, P, 2);
+    g.fillStyle = 'rgba(0,0,0,0.18)'; for (const x of [12, P - 16]) g.fillRect(x, 0, 2, P);
+  } else {
+    // terry loops all over, and a woven band across near each end
+    for (let k = 0; k < 9000; k++) { const v = Math.round(rnd() * 60); g.fillStyle = `rgba(${v},${v},${v},0.10)`; g.fillRect(rnd() * P, rnd() * P, 2, 2); }
+    for (const y of [P * 0.86, P * 0.12]) {
+      g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, y, P, 22);
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let x = 0; x < P; x += 4) g.fillRect(x, y + 2, 2, 18);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, P - 6, P, 3); g.fillRect(0, 3, P, 3);
+  }
+  return cv;
+}
+
+/** A cloth's detail (multiplies its colour) and matching bump, `repeat` times across each way. */
+export function clothMaps(kind: Cloth, repeat: [number, number]): { map: THREE.Texture; bump: THREE.Texture } {
+  const r: [number, number] = [Math.max(1, Math.round(repeat[0] * 2) / 2), Math.max(1, Math.round(repeat[1] * 2) / 2)];
+  const key = kind + '|' + r.join(','), hit = clothCache.get(key);
+  if (hit) return hit;
+  const base = clothCache.get(kind) ?? (() => {
+    const cv = drawCloth(kind), map = new THREE.CanvasTexture(cv), bump = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+    const v = { map, bump };
+    clothCache.set(kind, v);
+    return v;
+  })();
+  const out = { map: base.map.clone(), bump: base.bump.clone() };
+  for (const t of [out.map, out.bump]) { t.repeat.set(r[0], r[1]); t.needsUpdate = true; }
+  clothCache.set(key, out);
+  return out;
+}
