@@ -6,7 +6,7 @@ import { clothMaps, motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
-import { drapeGeometry, latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
+import { drapeGeometry, latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 import { Mist } from './Mist';
 import { useThree } from '@react-three/fiber';
 import { RugModel } from './RugModel';
@@ -26,7 +26,7 @@ export function tint(color: string, tone: number) {
 
 /** Which parts take the finish: the hard ones, or all of them when a piece is soft all over (a rug, a pouf). */
 export function finishedParts(parts: Part[]): boolean[] {
-  const own = (p: Part) => !!p.glass || p.pot || p.mirror || p.art || p.dark || p.screen || p.metal || !!p.color || p.base || !!p.fabric;
+  const own = (p: Part) => !!p.glass || p.pot || p.mirror || p.art || !!p.lit || p.dark || p.screen || p.metal || !!p.color || p.base || !!p.fabric;
   const hard = parts.some((p) => !p.soft && !own(p));
   return parts.map((p) => !own(p) && (hard ? !p.soft : true));
 }
@@ -119,7 +119,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           : <meshStandardMaterial color="#0c0d10" roughness={0.45} metalness={0.1} envMap={env} envMapIntensity={0.5 * SCREEN_GLOW} {...lit} />)
           : p.metal ? <meshStandardMaterial color="#d4d8dd" metalness={1} roughness={0.18} envMap={env} envMapIntensity={1} {...lit} />
           : p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
-          : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
+          : p.art ? <meshStandardMaterial key={`${art?.uuid}|${!!p.cut}`} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={p.cut ? 0.45 : 0.7} alphaTest={p.cut ? 0.5 : 0} />
+          : p.lit ? <meshStandardMaterial color={p.lit} emissive={p.lit} emissiveIntensity={1.6} toneMapped={false} />
             : p.glass ? <meshPhysicalMaterial color={p.color ?? (p.glass === 'frosted' ? '#eef2f4' : '#d6e4ea')} roughness={p.glass === 'frosted' ? 0.85 : 0.04} metalness={0} transparent opacity={p.glass === 'frosted' ? 0.6 : 0.22} depthWrite={false} envMap={env} envMapIntensity={0.8} {...lit} side={THREE.DoubleSide} />
             : p.led ? (ledOn
               ? <meshStandardMaterial color="#ffffff" emissive="#eaf4ff" emissiveIntensity={2.4} toneMapped={false} />
@@ -165,9 +166,9 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
           );
         }
         if (p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus') {
-          const geometry = p.kind === 'plate' ? plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush) : torusGeometry(p.s[0], p.s[1], p.s[2]);
+          const geometry = p.kind === 'plate' ? p.outline ? outlineGeometry(p.outline, p.s[2], p.holes) : plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt) : p.kind === 'lathe' ? latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush) : torusGeometry(p.s[0], p.s[1], p.s[2]);
           return (
-            <mesh key={i} geometry={geometry} scale={p.kind === 'lathe' ? p.s : [1, 1, 1]} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen} receiveShadow dispose={null}>
+            <mesh key={i} geometry={geometry} scale={p.kind === 'lathe' ? p.s : [1, 1, 1]} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen && !p.cut} receiveShadow dispose={null}>
               {own ?? <meshStandardMaterial key={shaderKey} color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : p.kind === 'plate' ? 0.7 : 0.45} metalness={fin?.kind === 'metal' ? 0.85 : 0} envMap={fin?.kind === 'metal' || glass ? env : null} {...lit} />}
             </mesh>
           );

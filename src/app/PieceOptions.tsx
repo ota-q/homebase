@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -8,6 +9,8 @@ import { byName } from '../lib/catalogSearch';
 import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
+import { stickerCut } from '../lib/stickerCut';
+import { CATALOG } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -97,7 +100,7 @@ function FrameOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
       <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
         <NumberField label="Frame" value={fw} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.2, v)) })} />
         <label className="row" style={{ gap: 4 }}>
-          <input type="checkbox" checked={fw === 0} onChange={(e) => edit({ frame: e.target.checked ? 0 : FRAME })} /> {piece.shape === 'mirror' ? 'Frameless' : 'No frame (canvas)'}
+          <input type="checkbox" checked={fw === 0} onChange={(e) => edit({ frame: e.target.checked ? 0 : FRAME })} /> {piece.shape === 'mirror' ? 'Frameless' : 'No frame (canvas or poster)'}
         </label>
       </div>
       {piece.shape === 'picture' && (
@@ -126,6 +129,67 @@ function FrameOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
       )}
       {busy && <p className="note">{busy}</p>}
       <p className="note">The colour and finish above are the frame's{piece.shape === 'mirror' ? ' (wood, metal, brass…)' : ''}. Width and height are in Size.</p>
+    </>
+  );
+}
+
+/**
+ * A die-cut sticker from a picture, at most 640 px: cut round the shape in it (a see-through or plain background is
+ * left out) with a white edge, as a PNG that's see-through outside it. `aspect` is its height over its width.
+ */
+export function cutSticker(img: HTMLImageElement): { art: string; aspect: number } {
+  const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(1, Math.round(img.naturalWidth * k)), H = Math.max(1, Math.round(img.naturalHeight * k));
+  const m = Math.max(4, Math.round(Math.max(W, H) * 0.035)), pw = W + 4 * m, ph = H + 4 * m;
+  const cv = document.createElement('canvas');
+  cv.width = pw; cv.height = ph;
+  const g = cv.getContext('2d')!;
+  g.drawImage(img, 2 * m, 2 * m, W, H);
+  // pad with the picture's own edge colour when it has no see-through parts, so its background is still found
+  const px = g.getImageData(0, 0, pw, ph).data;
+  let clear = 0;
+  for (let y = 2 * m; y < 2 * m + H; y++) for (let x = 2 * m; x < 2 * m + W; x++) if (px[(y * pw + x) * 4 + 3] < 128) clear++;
+  if (clear < W * H * 0.02) {
+    g.fillStyle = `rgb(${px[((2 * m) * pw + 2 * m) * 4]},${px[((2 * m) * pw + 2 * m) * 4 + 1]},${px[((2 * m) * pw + 2 * m) * 4 + 2]})`;
+    g.fillRect(0, 0, pw, ph);
+    g.drawImage(img, 2 * m, 2 * m, W, H);
+  }
+  const cut = stickerCut(g.getImageData(0, 0, pw, ph).data, pw, ph, m);
+  const out = document.createElement('canvas');
+  out.width = cut.w; out.height = cut.h;
+  out.getContext('2d')!.putImageData(new ImageData(cut.px, cut.w, cut.h), 0, 0);
+  return { art: out.toDataURL('image/png'), aspect: cut.h / cut.w };
+}
+
+/** Die-cut stickers: the picture, cut round its shape with a white edge. */
+function StickerOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const [busy, setBusy] = useState('');
+  return (
+    <>
+      <div className="row" style={{ marginTop: 8 }}>
+        <label className="pill filepick">
+          {piece.art ? 'Change picture' : 'Upload a picture'}
+          <input type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setBusy('Cutting it out…');
+            const url = URL.createObjectURL(file);
+            try {
+              const { art, aspect } = cutSticker(await loadImage(url));
+              // keep its width; its height follows the shape
+              edit({ art, size: [piece.size[0], Math.max(0.02, Math.round(piece.size[0] * aspect * 1000) / 1000), piece.size[2]] });
+              setBusy('');
+            } catch {
+              setBusy('Could not read that picture. Try a PNG or JPEG.');
+            } finally {
+              URL.revokeObjectURL(url);
+            }
+          }} />
+        </label>
+        {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Use the sample</button>}
+      </div>
+      {busy ? <p className="note">{busy}</p> : !compact && <p className="note">It’s cut round the shape in the picture, with a white edge: a PNG with a see-through background works best; on a plain background, the background is cut away. Its width is in Size.</p>}
     </>
   );
 }
@@ -362,6 +426,37 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <Seg label="Style" value={piece.variant === 'floating' ? 'floating' : piece.variant === 'channel' ? 'channel' : 'brackets'} options={{ brackets: 'Brackets', floating: 'Floating', channel: 'C-shaped' }}
           onPick={(k) => edit({ variant: k === 'brackets' ? undefined : k })} />
       )}
+      {piece.shape === 'sign' && (
+        <>
+          <div className="seglabel">Sign</div>
+          <select aria-label="Sign" value={piece.variant ?? 'yield'} onChange={(e) => {
+            const k = e.target.value as SignKind, [sw, sh] = SIGN_SIZE[k];
+            edit({ variant: k, size: [sw, sh, piece.size[2]] });
+          }}>
+            {(Object.keys(SIGNS) as SignKind[]).map((k) => <option key={k} value={k}>{SIGNS[k]}</option>)}
+          </select>
+          {!compact && <p className="note">Screwed to the wall through its two holes. Its size is in Size.</p>}
+        </>
+      )}
+      {piece.shape === 'sticker' && <StickerOptions piece={piece} edit={edit} compact={compact} />}
+      {(piece.shape === 'outlet' || piece.shape === 'switch') && (() => {
+        const kinds: Record<string, string> = piece.shape === 'outlet' ? OUTLETS : SWITCHES;
+        const kind = (piece.variant ?? (piece.shape === 'outlet' ? 'us' : 'rocker')) as OutletKind | SwitchKind, n = piece.doors ?? 1;
+        const sized = (k: OutletKind | SwitchKind, c: number) => { const [pw, ph] = plateSize(k, c); return { variant: k, doors: c, size: [pw, ph, piece.size[2]] as [number, number, number] }; };
+        return (
+          <>
+            <Seg label={piece.shape === 'outlet' ? 'Style' : 'Switch'} value={kind} options={kinds} onPick={(k) => edit(sized(k as OutletKind | SwitchKind, n))} />
+            <Seg label={piece.shape === 'outlet' ? 'Side by side' : 'Switches'} value={String(n) as '1'} options={{ 1: '1', 2: '2', 3: '3' } as Record<'1', string>} onPick={(k) => edit(sized(kind, +k))} />
+          </>
+        );
+      })()}
+      {piece.shape === 'router' && (
+        <Seg<RouterKind> label="Router" value={(piece.variant as RouterKind | undefined) ?? 'antennas'} options={ROUTERS} onPick={(k) => {
+          const like = CATALOG.find((c) => c.shape === 'router' && c.variant === k);
+          edit({ variant: k, ...(like ? { size: [...like.size] as [number, number, number] } : {}) });
+        }} />
+      )}
+      {piece.shape === 'nightlight' && <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
       {piece.shape === 'projector' && (

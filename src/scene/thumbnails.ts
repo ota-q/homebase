@@ -5,7 +5,7 @@ import { FINISHES } from '../lib/finishes';
 import { fabricColor, furnitureParts, type FurnitureType } from '../lib/furniture';
 import { finishTexture, roomEnv } from './finishTextures';
 import { finishedParts, tint } from './FurnitureModel';
-import { latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
+import { latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 
 /**
  * Small pictures of catalogue pieces, drawn from the same parts as the 3D view, one at a time off
@@ -43,6 +43,7 @@ function draw(type: FurnitureType): string {
       : p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
       : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6, side })
         : p.art ? new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.8 })
+        : p.lit ? new THREE.MeshStandardMaterial({ color: p.lit, emissive: p.lit, emissiveIntensity: 1.2 })
         : p.glass ? new THREE.MeshStandardMaterial({ color: p.glass === 'frosted' ? '#eef2f4' : '#bcd3dd', roughness: 0.3, transparent: true, opacity: p.glass === 'frosted' ? 0.7 : 0.35, depthWrite: false })
           : new THREE.MeshStandardMaterial({
             side, color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
@@ -50,7 +51,7 @@ function draw(type: FurnitureType): string {
           });
     made.push(mat);
     let geo: THREE.BufferGeometry;
-    if (p.kind === 'plate') geo = plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt);
+    if (p.kind === 'plate') geo = p.outline ? outlineGeometry(p.outline, p.s[2], p.holes) : plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt);
     else if (p.kind === 'lathe') geo = latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq);
     else if (p.kind === 'torus') geo = torusGeometry(p.s[0], p.s[1], p.s[2]);
     else {

@@ -11,7 +11,8 @@ export type Shape =
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
-  | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv';
+  | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
+  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -30,16 +31,41 @@ export const SHAPES: Record<Shape, string> = {
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
   printer: 'Printer or all-in-one printer and scanner', espresso: 'Espresso machine', coffeemaker: 'Filter (drip) coffee maker',
   standtv: 'TV on its own feet (stands on a cabinet, console or table)',
+  sign: 'Traffic or road sign (metal, screwed to the wall)', sticker: 'Die-cut sticker or decal (cut to the shape of its picture)',
+  outlet: 'Power outlet, wall socket or receptacle', switch: 'Light switch or dimmer', router: 'Wi-Fi router, modem or mesh point',
+  nightlight: 'Plug-in night light',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight'];
+
+/** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
+export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
+export const SIGNS: Record<SignKind, string> = { yield: 'Yield', onewayleft: 'One way ←', onewayright: 'One way →', ahead: 'Ahead only ↑', left: 'Turn left ←', right: 'Turn right →', keepright: 'Keep right ↘' };
+/** A sign's usual size, m: [width, height]. */
+export const SIGN_SIZE: Record<SignKind, [number, number]> = { yield: [0.75, 0.65], onewayleft: [0.9, 0.3], onewayright: [0.9, 0.3], ahead: [0.6, 0.6], left: [0.6, 0.6], right: [0.6, 0.6], keepright: [0.6, 0.6] };
+/** Wall sockets: North American (two outlets a plate), British (with its own switch) or European (Schuko). */
+export type OutletKind = 'us' | 'uk' | 'eu';
+export const OUTLETS: Record<OutletKind, string> = { us: 'North American', uk: 'British', eu: 'European' };
+/** Light switches: a wide rocker (Decora), a toggle, or a square European rocker. */
+export type SwitchKind = 'rocker' | 'toggle' | 'square';
+export const SWITCHES: Record<SwitchKind, string> = { rocker: 'Wide rocker', toggle: 'Toggle', square: 'Square' };
+/** Routers: a flat box with antennas, or a mesh point (a small tower). */
+export type RouterKind = 'antennas' | 'mesh';
+export const ROUTERS: Record<RouterKind, string> = { antennas: 'With antennas', mesh: 'Mesh point' };
+/** A plate's size for this many outlets or switches side by side, m: [width, height]. */
+export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, number] {
+  const k = Math.max(1, Math.min(4, Math.round(n)));
+  if (kind === 'uk') return [0.026 + 0.06 * k, 0.086];
+  if (kind === 'eu' || kind === 'square') return [0.009 + 0.071 * k, 0.08];
+  return [0.024 + 0.046 * k, 0.115];
+}
 
 /** Mirrors come rectangular, with rounded corners, or round. */
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
+export type Variant = PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -293,6 +319,19 @@ export const CATALOG: FurnitureType[] = [
   { id: 'runner', name: 'Runner', shape: 'rug', variant: 'rect', size: [0.75, 0.01, 2.4], color: '#8f7e6a' },
   { id: 'shag', name: 'Shag rug', shape: 'rug', variant: 'rect', size: [2.0, 0.04, 1.4], color: '#e6dfd2', pile: 'high' },
   { id: 'bathmat', name: 'Teak bath mat', shape: 'bathmat', size: [0.8, 0.035, 0.5], color: '#a8733c', finish: 'teak' },
+  { id: 'outlet', name: 'Wall outlet', shape: 'outlet', variant: 'us', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 0.25 },
+  { id: 'outletuk', name: 'Wall socket (British)', shape: 'outlet', variant: 'uk', size: [0.086, 0.086, 0.012], color: '#f3f2ee', lift: 0.25 },
+  { id: 'outleteu', name: 'Wall socket (European)', shape: 'outlet', variant: 'eu', size: [0.08, 0.08, 0.012], color: '#f3f2ee', lift: 0.25 },
+  { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
+  { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
+  { id: 'router', name: 'Wi-Fi router', shape: 'router', variant: 'antennas', size: [0.26, 0.2, 0.17], color: '#1d1f22', lift: 0.75 },
+  { id: 'mesh', name: 'Mesh Wi-Fi point', shape: 'router', variant: 'mesh', size: [0.11, 0.17, 0.11], color: '#f2f2f0', lift: 0.75 },
+  { id: 'nightlight', name: 'Plug-in night light', shape: 'nightlight', size: [0.06, 0.075, 0.04], color: '#f6f5f0', lift: 0.27 },
+  { id: 'poster', name: 'Poster', shape: 'picture', size: [0.6, 0.9, 0.003], color: '#f4f2ec', frame: 0, lift: 1.1 },
+  { id: 'sticker', name: 'Die-cut sticker', shape: 'sticker', size: [0.15, 0.15, 0.0015], color: '#ffffff', lift: 1.4 },
+  { id: 'signyield', name: 'Yield sign', shape: 'sign', variant: 'yield', size: [0.75, 0.65, 0.004], color: '#b8bcc0', lift: 1.3 },
+  { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
+  { id: 'signarrow', name: 'Arrow sign', shape: 'sign', variant: 'ahead', size: [0.6, 0.6, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'breaker', name: 'Breaker box', shape: 'breaker', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'breakeropen', name: 'Breaker box (open)', shape: 'breaker', variant: 'open', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'glasspanel', name: 'Glass panel', shape: 'glasspanel', variant: 'clear', size: [0.9, 1.9, 0.03], color: '#2f3237', frame: 0.025 },
@@ -511,6 +550,14 @@ export interface Part {
   led?: boolean;
   /** a lamp's shade: glows when the lamp is on */
   shade?: boolean;
+  /** plates: cut to this outline ([x, y], m, round `c`) instead of a rounded rectangle; `s` is its box */
+  outline?: [number, number][];
+  /** plates cut to an outline: round holes through them, [x, y, radius] */
+  holes?: [number, number, number][];
+  /** the picture: cut to the see-through parts of it (a die-cut sticker) */
+  cut?: boolean;
+  /** a small light that's always on (a router's status lights), this colour */
+  lit?: string;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -536,7 +583,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[] }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string }): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
@@ -755,6 +802,28 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       }
       for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) parts.push({ kind: 'cyl', c: [sx * (w / 2 - rail / 2), foot / 2, sz * (d / 2 - 0.04)], s: [0.012, foot, 0.012], tone: 1, color: '#2b2d31' });
       return parts;
+    }
+    case 'sign': return signParts((f.variant as SignKind | undefined) ?? 'yield', w, h, d);
+    case 'outlet': return outletParts((f.variant as OutletKind | undefined) ?? 'us', f.doors ?? 1, w, h, d);
+    case 'switch': return switchParts((f.variant as SwitchKind | undefined) ?? 'rocker', f.doors ?? 1, w, h, d);
+    case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
+    case 'nightlight': {
+      // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor
+      const bd = d * 0.75, r = Math.min(w, h) * 0.4;
+      return [
+        { ...box(0, h / 2, -d / 2 + bd / 2, w, h, bd), round: Math.min(w, h) * 0.18 },
+        { kind: 'cyl', c: [0, h * 0.54, -d / 2 + bd + (d - bd) / 2], s: [r, d - bd, r], tone: 1, rx: Math.PI / 2, shade: true },
+        { kind: 'cyl', c: [0, h * 0.12, -d / 2 + bd + 0.0005], s: [0.0035, 0.002, 0.0035], tone: 0.3, rx: Math.PI / 2, dark: true },
+      ];
+    }
+    case 'sticker': {
+      // its picture, cut to the shape in it with a white edge round it; before one's added, the sample on a rounded white sticker
+      if (f.art) return [{ kind: 'plate', c: [0, h / 2, 0], s: [w, h, d], tone: 1, art: true, cut: true }];
+      const m = Math.min(w, h) * 0.06, r = Math.min(w, h) * 0.2;
+      return [
+        { kind: 'plate', c: [0, h / 2, -d / 4], s: [w, h, d / 2], tone: 1, corner: r, color: '#f7f7f4' },
+        { kind: 'plate', c: [0, h / 2, d / 4], s: [w - 2 * m, h - 2 * m, d / 2], tone: 1, corner: r - m, art: true },
+      ];
     }
     case 'breaker': {
       // a steel cabinet on the wall: a door with a latch and a label, or the door open on the rows of breakers
@@ -1697,6 +1766,193 @@ function pillow(x: number, y: number, z: number, w: number, t: number, l: number
 function piping(p: Part): Part {
   return { ...p, tone: p.tone * 0.86, plush: true, model: undefined, seam: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
 }
+
+type P2 = [number, number];
+/** A convex outline moved in by `d` all round (a sign's border). */
+function inset(poly: P2[], d: number): P2[] {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const ccw = area > 0 ? poly : [...poly].reverse(), n = ccw.length;
+  // each edge pushed inwards (to its left), and the corners where neighbouring edges meet
+  const lines = ccw.map((a, i) => {
+    const b = ccw[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    return { p: [a[0] + nx * d, a[1] + ny * d] as P2, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] as P2 };
+  });
+  return lines.map((l, i) => {
+    const m = lines[(i + n - 1) % n], den = m.u[0] * l.u[1] - m.u[1] * l.u[0];
+    if (Math.abs(den) < 1e-9) return l.p;
+    const t = ((l.p[0] - m.p[0]) * l.u[1] - (l.p[1] - m.p[1]) * l.u[0]) / den;
+    return [m.p[0] + m.u[0] * t, m.p[1] + m.u[1] * t];
+  });
+}
+
+/** Whether a hole of radius r at (x, y) lies wholly inside an outline. */
+function holeIn(poly: P2[], x: number, y: number, r: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    const dx = xj - xi, dy = yj - yi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(x - xi - dx * t, y - yi - dy * t) < r * 1.3) return false;
+  }
+  return inside;
+}
+
+const circle = (r: number, n = 64): P2[] => Array.from({ length: n }, (_, k) => [Math.cos((k / n) * Math.PI * 2) * r, Math.sin((k / n) * Math.PI * 2) * r]);
+const turned = (pts: P2[], a: number): P2[] => pts.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+/** A straight arrow pointing along +x, `L` long: its shaft `sw` wide, its head `hw` wide and `hl` long. */
+const arrow = (L: number, sw: number, hw: number, hl: number): P2[] =>
+  [[-L / 2, -sw / 2], [L / 2 - hl, -sw / 2], [L / 2 - hl, -hw / 2], [L / 2, 0], [L / 2 - hl, hw / 2], [L / 2 - hl, sw / 2], [-L / 2, sw / 2]];
+
+/**
+ * A traffic sign: an aluminium blank cut to its shape, its faces in reflective film (a border, the field, the arrow),
+ * with a screw hole near its top and bottom (near each end on a long one-way sign), a screw in each.
+ */
+function signParts(kind: SignKind, w: number, h: number, d: number): Part[] {
+  const t = Math.max(0.001, d - 0.0012), film = 0.0003, front = -d / 2 + t, cy = h / 2;
+  const RED = '#c8102e', WHITE = '#f6f6f2', BLUE = '#1d5bb0', BLACK = '#141518';
+  let blank: P2[], holes: [number, number, number][];
+  const layers: { o: P2[]; color: string }[] = [];
+  const hr = Math.max(0.005, Math.min(w, h) * 0.011);
+  if (kind === 'yield') {
+    // point down: a red band round a white middle
+    blank = [[-w / 2, h / 2], [0, -h / 2], [w / 2, h / 2]];
+    const b = Math.min(w, h) * 0.13;
+    layers.push({ o: blank, color: RED }, { o: inset(blank, b), color: WHITE });
+    holes = [[0, h / 2 - b / 2, hr], [0, -h / 2 + b * 1.25, hr]];
+  } else if (kind === 'onewayleft' || kind === 'onewayright') {
+    // black with a thin white edge and a long white arrow
+    blank = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+    const e = Math.min(w, h) * 0.04, a = arrow(w - 0.24 * h - 2 * e - 0.1, h * 0.2, h * 0.62, h * 0.36).map(([x, y]): P2 => [kind === 'onewayleft' ? -x : x, y]);
+    layers.push({ o: blank, color: WHITE }, { o: inset(blank, e), color: BLACK }, { o: a, color: WHITE });
+    holes = [[-w / 2 + 0.035, 0, hr], [w / 2 - 0.035, 0, hr]];
+  } else {
+    // round, blue with a thin white edge, a white arrow
+    const R = Math.min(w, h) / 2, s = R * 0.2, hw = R * 0.56, hl = R * 0.34;
+    blank = circle(R);
+    let a: P2[];
+    if (kind === 'ahead') a = turned(arrow(R * 1.3, s, hw, hl), Math.PI / 2);
+    else if (kind === 'keepright') a = turned(arrow(R * 1.3, s, hw, hl), -Math.PI / 4);
+    else {
+      // up, then round to the side: an arrow bent at a right angle
+      const x0 = -R * 0.3, yb = R * 0.1, tip = R * 0.62, xh = tip - hl;
+      a = [[x0 - s / 2, -R * 0.62], [x0 + s / 2, -R * 0.62], [x0 + s / 2, yb - s / 2], [xh, yb - s / 2], [xh, yb - hw / 2], [tip, yb], [xh, yb + hw / 2], [xh, yb + s / 2], [x0 - s / 2, yb + s / 2]];
+      if (kind === 'left') a = a.map(([x, y]): P2 => [-x, y]);
+    }
+    layers.push({ o: blank, color: WHITE }, { o: circle(R * 0.95), color: BLUE }, { o: a, color: WHITE });
+    holes = [[0, R * 0.86, hr], [0, -R * 0.86, hr]];
+  }
+  const box = (o: P2[]): [number, number] => {
+    const xs = o.map((p) => p[0]), ys = o.map((p) => p[1]);
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  };
+  const plate = (o: P2[], z: number, depth: number, extra: Partial<Part>): Part =>
+    ({ kind: 'plate', c: [0, cy, z], s: [...box(o), depth], tone: 1, outline: o, holes: holes.filter(([x, y, r]) => holeIn(o, x, y, r)), ...extra });
+  const parts: Part[] = [plate(blank, -d / 2 + t / 2, t, {})];
+  layers.forEach((l, k) => parts.push(plate(l.o, front + film * (k + 0.5), film, { color: l.color, soft: true })));
+  // a screw in each hole, its head a little smaller than the hole so the hole shows round it
+  for (const [x, y, r] of holes) parts.push({ kind: 'cyl', c: [x, cy + y, front + film * layers.length + 0.0012], s: [r * 0.55, 0.0024, r * 0.55], tone: 1, rx: Math.PI / 2, metal: true });
+  return parts;
+}
+
+/** Where each of `n` outlets or switches sits across a plate `w` wide. */
+function gangs(n: number, w: number, edge: number): number[] {
+  const k = Math.max(1, Math.min(4, Math.round(n))), sp = (w - 2 * edge) / k;
+  return Array.from({ length: k }, (_, i) => -w / 2 + edge + sp * (i + 0.5));
+}
+
+/** A wall plate's slab, `pd` thick, with its edges eased. */
+const wallPlate = (w: number, h: number, d: number, pd: number): Part => ({ kind: 'plate', c: [0, h / 2, -d / 2 + pd / 2], s: [w, h, pd], tone: 1, corner: Math.min(w, h) * 0.06 });
+const hole = (x: number, y: number, z: number, sx: number, sy: number): Part => ({ kind: 'box', c: [x, y, z], s: [sx, sy, 0.002], tone: 0.2, color: '#1a1a1a' });
+const screw = (x: number, y: number, z: number, r = 0.0032): Part[] => [
+  { kind: 'cyl', c: [x, y, z], s: [r, 0.0016, r], tone: 1.02, rx: Math.PI / 2 },
+  hole(x, y, z + 0.0008, r * 1.4, 0.0007),
+];
+
+/** Wall sockets on their plate: `n` side by side (a North American plate's each has two outlets). */
+function outletParts(kind: OutletKind, n: number, w: number, h: number, d: number): Part[] {
+  const pd = Math.min(d, 0.008), z = -d / 2 + pd, cy = h / 2;
+  const parts: Part[] = [wallPlate(w, h, d, pd)];
+  if (kind === 'us') {
+    for (const x of gangs(n, w, 0.012)) {
+      for (const dy of [0.0195, -0.0195]) {
+        // the outlet's face, standing proud of the plate: two flat slots (the left one taller) and the round ground hole
+        const fz = z + 0.003, y = cy + dy;
+        parts.push({ kind: 'plate', c: [x, y, z + 0.0015], s: [0.034, 0.028, 0.003], tone: 1.03, corner: 0.009 });
+        parts.push(hole(x - 0.0063, y + 0.003, fz, 0.0022, 0.0095), hole(x + 0.0063, y + 0.003, fz, 0.0022, 0.0078));
+        parts.push({ kind: 'cyl', c: [x, y - 0.0075, fz], s: [0.0024, 0.002, 0.0024], tone: 0.2, rx: Math.PI / 2, color: '#1a1a1a' });
+      }
+      parts.push(...screw(x, cy, z + 0.0008));
+    }
+  } else if (kind === 'uk') {
+    // three flat pin holes (earth above), and a rocker switch beside them
+    for (const x of gangs(n, w, 0.013)) {
+      const fz = z + 0.0008, sx = x - 0.007;
+      parts.push(hole(sx, cy + 0.013, fz, 0.004, 0.008), hole(sx - 0.011, cy - 0.006, fz, 0.0075, 0.004), hole(sx + 0.011, cy - 0.006, fz, 0.0075, 0.004));
+      parts.push({ ...{ kind: 'box', c: [x + 0.021, cy + 0.006, z + 0.003], s: [0.009, 0.016, 0.005], tone: 1.04 } as Part, round: 0.0015, rot: [-0.12, 0, 0] });
+      parts.push({ kind: 'box', c: [x + 0.021, cy - 0.011, fz], s: [0.005, 0.0025, 0.001], tone: 1, color: '#d64532' });
+    }
+    parts.push(...screw(-w / 2 + 0.008, cy, z + 0.0008, 0.0026), ...screw(w / 2 - 0.008, cy, z + 0.0008, 0.0026));
+  } else {
+    // a round recess with two round pin holes, and the earthing clips top and bottom
+    for (const x of gangs(n, w, 0.0045)) {
+      const fz = z - 0.0004;
+      parts.push({ kind: 'cyl', c: [x, cy, fz], s: [0.0195, 0.001, 0.0195], tone: 0.86, rx: Math.PI / 2 });
+      for (const sx of [-0.0095, 0.0095]) parts.push({ kind: 'cyl', c: [x + sx, cy, fz + 0.0006], s: [0.0026, 0.0008, 0.0026], tone: 0.2, rx: Math.PI / 2, color: '#1a1a1a' });
+      for (const sy of [-0.0172, 0.0172]) parts.push({ kind: 'box', c: [x, cy + sy, fz + 0.0008], s: [0.008, 0.0025, 0.0012], tone: 1, metal: true });
+    }
+  }
+  return parts;
+}
+
+/** Light switches on their plate, `n` side by side. */
+function switchParts(kind: SwitchKind, n: number, w: number, h: number, d: number): Part[] {
+  const pd = Math.min(d, 0.008), z = -d / 2 + pd, cy = h / 2;
+  const parts: Part[] = [wallPlate(w, h, d, pd)];
+  for (const x of gangs(n, w, kind === 'square' ? 0.0045 : 0.012)) {
+    if (kind === 'rocker') {
+      // a wide paddle, rocked: its top pressed in
+      parts.push({ kind: 'box', c: [x, cy, z + 0.003], s: [0.033, 0.066, 0.005], tone: 1.03, round: 0.0015, rot: [0.045, 0, 0] });
+    } else if (kind === 'toggle') {
+      // a small lever flicked up out of its slot, a screw above and below
+      parts.push({ kind: 'box', c: [x, cy, z + 0.0006], s: [0.008, 0.02, 0.0012], tone: 0.9 });
+      parts.push({ kind: 'box', c: [x, cy + 0.004, z + 0.007], s: [0.0055, 0.0045, 0.016], tone: 1.03, round: 0.0015, rot: [-0.55, 0, 0] });
+      parts.push(...screw(x, cy + 0.03, z + 0.0008), ...screw(x, cy - 0.03, z + 0.0008));
+    } else {
+      // a big square rocker filling most of the frame
+      parts.push({ kind: 'box', c: [x, cy, z + 0.004], s: [0.054, 0.054, 0.006], tone: 1.03, round: 0.003, rot: [0.03, 0, 0] });
+    }
+  }
+  return parts;
+}
+
+/** A Wi-Fi router: a flat box with antennas up its back, or a mesh point (a small rounded tower); status lights on the front. */
+function routerParts(kind: RouterKind, w: number, h: number, d: number): Part[] {
+  const GREEN = '#46e07a';
+  if (kind === 'mesh') {
+    return [
+      { kind: 'lathe', c: [0, h / 2, 0], s: [w / 2, h, d / 2], tone: 1, profile: [[0.86, 0], [0.97, 0.025], [1, 0.08], [1, 0.9], [0.96, 0.965], [0.85, 1], [0, 1]], sq: 2.6 },
+      { kind: 'box', c: [0, h * 0.12, d / 2 + 0.0005], s: [0.008, 0.0025, 0.002], tone: 1, lit: '#7fd0ff' },
+    ];
+  }
+  const body = Math.min(0.045, h * 0.25), foot = 0.006, top = foot + body, bz = -d / 2 + 0.012;
+  const parts: Part[] = [
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => ({ kind: 'cyl', c: [sx * (w / 2 - 0.03), foot / 2, sz * (d / 2 - 0.03)], s: [0.008, foot, 0.008], tone: 0.4 }))),
+    { kind: 'box', c: [0, foot + body / 2, 0], s: [w, body, d], tone: 1, round: 0.008 },
+    // vents across the top, and a row of status lights along the front
+    ...Array.from({ length: 6 }, (_, k): Part => ({ kind: 'box', c: [0, top + 0.0005, -d * 0.25 + k * d * 0.09], s: [w * 0.6, 0.001, 0.004], tone: 0.6 })),
+    ...Array.from({ length: 5 }, (_, k): Part => ({ kind: 'box', c: [-w * 0.2 + k * w * 0.1, foot + body * 0.55, d / 2 + 0.0005], s: [0.005, 0.0025, 0.002], tone: 1, lit: k === 4 ? '#ffb347' : GREEN })),
+  ];
+  // the antennas, hinged at the back and splayed a little
+  const n = w > 0.22 ? 4 : 3, L = h - top - 0.01;
+  for (let k = 0; k < n; k++) {
+    const x = -w / 2 + 0.025 + (k * (w - 0.05)) / (n - 1), lean = (k - (n - 1) / 2) * 0.12;
+    parts.push({ kind: 'cyl', c: [x, top + 0.006, bz], s: [0.007, 0.012, 0.007], tone: 0.8 });
+    parts.push({ kind: 'box', c: [x - Math.sin(lean) * L / 2, top + 0.012 + Math.cos(lean) * L / 2, bz], s: [0.014, L, 0.006], tone: 1, round: 0.0025, rot: [0, 0, lean] });
+  }
+  return parts;
+}
+
 /** How far a bed pillow leans back on the headboard (radians about x: positive lifts its back edge). */
 export const PILLOW_PROP = 0.3;
 const PILLOW: [number, number][] = [[0, 0], [0.5, 0.012], [0.75, 0.05], [0.9, 0.18], [0.97, 0.35], [1, 0.5], [0.97, 0.65], [0.9, 0.82], [0.75, 0.95], [0.5, 0.988], [0, 1]];

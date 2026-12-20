@@ -55,6 +55,34 @@ export function plateGeometry(w: number, h: number, depth: number, r: number, ho
 }
 
 /**
+ * A flat slab cut to an outline (a sign's triangle, an arrow), `depth` thick, centred in depth and facing +z; the
+ * outline is [x, y] in metres round the part's centre. `holes` are round holes through it, [x, y, radius]. UVs run
+ * 0..1 over the outline's box.
+ */
+export function outlineGeometry(outline: [number, number][], depth: number, holes: [number, number, number][] = []) {
+  const key = 'outline|' + depth.toFixed(4) + '|' + outline.map((p) => p.map((v) => v.toFixed(4)).join(',')).join(';') + '|' + holes.map((p) => p.map((v) => v.toFixed(4)).join(',')).join(';');
+  return keep(key, () => {
+    // counter-clockwise, so the holes (drawn clockwise) cut through
+    const pts = outline.map(([x, y]) => new THREE.Vector2(x, y));
+    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    const sh = new THREE.Shape(pts);
+    for (const [hx, hy, r] of holes) {
+      const p = new THREE.Path();
+      p.absarc(hx, hy, r, 0, Math.PI * 2, true);
+      sh.holes.push(p);
+    }
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 16 });
+    g.translate(0, 0, -depth / 2);
+    const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+    const pos = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / w, (pos.getY(i) - y0) / h);
+    uv.needsUpdate = true;
+    return g;
+  });
+}
+
+/**
  * A profile spun round the vertical: `profile` is [radius 0..1, height 0..1] from the bottom up (it may
  * come back down, for a wall with an inside), round a superellipse of squareness `n`. The result spans
  * −0.5..0.5 in y and −1..1 across, so the part's scale is [half-width, height, half-depth].

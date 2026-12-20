@@ -4,7 +4,7 @@
  */
 export type PieceLight =
   | 'pendant' | 'chandelier' | 'ceiling' | 'track' | 'spots' | 'table' | 'floor' | 'uplight' | 'work' | 'wall' | 'updown'
-  | 'spot' | 'strip' | 'bulb' | 'builtin';
+  | 'spot' | 'strip' | 'bulb' | 'builtin' | 'night';
 
 export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' | 'wall' }> = {
   pendant: { label: 'Pendant: a wide pool of light below, a soft glow round it', hang: 'ceiling' },
@@ -22,6 +22,7 @@ export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' 
   strip: { label: 'Light strip: a wash of light down from under a cabinet or shelf', hang: 'wall' },
   bulb: { label: 'Bare bulb: light all round' },
   builtin: { label: 'Built-in light: a soft glow from its front' },
+  night: { label: 'Night light: a faint glow low on the wall', hang: 'wall' },
 };
 
 /** How many spot heads a product says it has ("Ceiling spotlight with 3 spots", "Floor lamp with 2-spot"). */
@@ -63,6 +64,7 @@ export function pieceLight(f: { shape: string; size: [number, number, number]; l
   // an IKEA lamp placed before lamps lit up: read its kind from its name ("NYMÅNE wall up/downlighter, white")
   if (f.ikea) return f.shape === 'lamp' ? ikeaLight({ type: f.name ?? '', cats: ['li001'] }) ?? 'table' : undefined;
   if (f.shape === 'lamp' && !f.ikea) return f.size[1] > 1 ? 'floor' : 'table';
+  if (f.shape === 'nightlight') return 'night';
   return undefined;
 }
 
@@ -156,6 +158,8 @@ export function lightRig(kind: PieceLight, size: [number, number, number], heads
     }
     case 'bulb': return [{ at: [0, h * 0.6, 0], share: 0.8 }];
     case 'builtin': return [{ at: [0, h * 0.6, d / 2 + 0.12], share: 0.45 }];
+    // a night light: a little light just in front of its lens, enough to find your way by
+    case 'night': return [{ at: [0, h * 0.54, d / 2 + 0.03], share: 0.035 }];
   }
 }
 
