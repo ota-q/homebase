@@ -7,7 +7,7 @@ import { addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gri
 import { DOOR_SWING, ITEM_DEFAULTS } from '../lib/openings';
 import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
-import { STAIR_ENTRIES } from '../lib/furniture';
+import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
 import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
@@ -501,6 +501,10 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         <div className="row">
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
           <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+          {f.shape === 'fridge' && f.variant === 'panel' && (['fridge', 'freezer'] as const).map((d) => {
+            const open = (f.opened ?? []).includes(d);
+            return <button key={d} aria-pressed={open} onClick={() => set({ opened: toggleDoor(f.opened, d, !open) })}>{(open ? 'Shut ' : 'Open ') + d}</button>;
+          })}
           {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'fridge' ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>

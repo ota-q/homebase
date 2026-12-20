@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
@@ -350,6 +350,17 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           {!compact && <p className="note">On, it throws its picture onto the wall it faces, 83 cm wide for every metre away. Turn it (R) to aim it.</p>}
         </>
       )}
+      {piece.shape === 'fridge' && piece.variant === 'panel' && (
+        <>
+          {(['fridge', 'freezer'] as FridgeDoor[]).map((d) => {
+            const open = (piece.opened ?? []).includes(d);
+            return <Seg key={d} label={d === 'fridge' ? 'Fridge door' : 'Freezer door'} value={open ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }}
+              onPick={(k) => edit({ opened: toggleDoor(piece.opened, d, k === 'open') })} />;
+          })}
+          <Seg label="Hinges" value={piece.hinge === 'left' ? 'left' : 'right'} options={{ left: 'Left', right: 'Right' }} onPick={(k) => edit({ hinge: k === 'right' ? undefined : k })} />
+          {!compact && <p className="note">The doors are cabinet fronts: give it the same colour and finish as your cabinets, and None for handles if they push to open.</p>}
+        </>
+      )}
       {piece.shape === 'fridge' && piece.variant === 'beverage' && (
         <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
@@ -379,6 +390,9 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
             onSet={(n) => edit({ doors: n })} />
           {piece.shape === 'drawers' && <Stepper label="Rows of drawers" value={drawerRows(piece)} min={1} max={Math.max(1, Math.floor((piece.size[1] - 0.08) / 0.1))} auto={piece.rows === undefined} onSet={(n) => edit({ rows: n })} />}
         </>
+      )}
+      {TOP_HUNG.includes(piece.shape) && (
+        <Seg label="Hinges" value={piece.hinge === 'top' ? 'top' : 'side'} options={{ side: 'Side', top: 'Top' }} onPick={(k) => edit({ hinge: k === 'top' ? 'top' : undefined })} />
       )}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
