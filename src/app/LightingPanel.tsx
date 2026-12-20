@@ -2,7 +2,8 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { FIXTURES, LIGHT_COLORS, lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
+import { ceilingFixed, FIXTURES, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, turnLamp } from '../lib/lamps';
+import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { LampThumb } from './LampThumb';
@@ -12,8 +13,15 @@ import { byName } from '../lib/catalogSearch';
 /** Lamp kinds A–Z by name. */
 const FIXTURE_KINDS = (Object.keys(FIXTURES) as LampFixture[]).sort((a, b) => byName(FIXTURES[a].label, FIXTURES[b].label));
 
-/** The selected lamp: its kind, brightness and colour. */
-export function LampControls({ lamp }: { lamp: Lamp }) {
+/** How high the lamp is off its floor, to type or nudge (none for lights set into the ceiling). */
+export function LampLift({ lamp }: { lamp: Lamp }) {
+  const plan = usePlan((s) => s.plan);
+  if (ceilingFixed(lamp)) return null;
+  return <NumberField label="Off floor" value={lampLift(plan, lamp)} min={0} onCommit={(h) => useView.getState().updateLamp(lamp.id, liftLamp(plan, lamp, h))} />;
+}
+
+/** The selected lamp: its kind, height, brightness and colour (`card`: its card already shows the height). */
+export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolean }) {
   const v = useView(), plan = usePlan((s) => s.plan);
   const up = (patch: Partial<Lamp>) => v.updateLamp(lamp.id, patch);
   const fixture = lamp.fixture ?? 'bulb';
@@ -32,6 +40,7 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
         ))}
       </div>
       <p className="note">{FIXTURES[fixture].hint}.</p>
+      {!card && !ceilingFixed(lamp) && <div className="row" style={{ marginTop: 8 }}><LampLift lamp={lamp} /></div>}
       <div className="row" style={{ marginTop: 8 }}>
         <label htmlFor="power">Brightness</label>
         <input id="power" type="range" min={0} max={20} step={0.5} value={lamp.intensity} onChange={(e) => up({ intensity: +e.target.value })} />
@@ -63,11 +72,20 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
       )}
       {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : (
         <>
-      <div className="seg seg2" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
-        <button className={!lamp.color ? 'active' : ''} onClick={() => up({ color: undefined })}>White</button>
-        <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
-      </div>
-      {lamp.color ? (
+      {fixture === 'puck' ? (
+        // a puck can also throw a sunset lamp's gradient
+        <div className="seg seg3" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
+          <button className={!lamp.color && !lamp.gradient ? 'active' : ''} onClick={() => up({ color: undefined, gradient: undefined })}>White</button>
+          <button className={lamp.color && !lamp.gradient ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1], gradient: undefined })}>Colour</button>
+          <button className={lamp.gradient ? 'active' : ''} onClick={() => up({ gradient: lamp.gradient ?? [...SUNSET_PRESETS[0].colors] })}>Gradient</button>
+        </div>
+      ) : (
+        <div className="seg seg2" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
+          <button className={!lamp.color ? 'active' : ''} onClick={() => up({ color: undefined })}>White</button>
+          <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
+        </div>
+      )}
+      {fixture === 'puck' && lamp.gradient ? <SunsetControls lamp={lamp} up={up} gradientOnly /> : lamp.color ? (
         <div className="swatches" style={{ marginTop: 8 }}>
           {LIGHT_COLORS.map(([name, c]) => (
             <button key={c} className={'sw' + (lamp.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => up({ color: c })} />
@@ -89,7 +107,7 @@ export function LampControls({ lamp }: { lamp: Lamp }) {
 }
 
 /** A sunset lamp: its three colours (centre, middle, edge), presets, and how far its head tips on a stand. */
-function SunsetControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
+function SunsetControls({ lamp, up, gradientOnly = false }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void; gradientOnly?: boolean }) {
   const cols = sunsetColors(lamp), names = ['Centre', 'Middle', 'Edge'];
   const set = (k: number, c: string) => up({ gradient: cols.map((x, i) => (i === k ? c : x)) as [string, string, string] });
   return (
@@ -115,14 +133,14 @@ function SunsetControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) =
           );
         })}
       </div>
-      {!lamp.sideways && (
+      {gradientOnly ? <p className="note">It throws a soft circle of these colours onto what it shines at.</p> : !lamp.sideways && (
         <div className="row">
           <label htmlFor={'stilt' + lamp.id}>Tilt</label>
           <input id={'stilt' + lamp.id} type="range" min={0} max={90} step={1} value={lamp.tilt ?? SUNSET_TILT} onChange={(e) => up({ tilt: +e.target.value })} />
           <output>{lamp.tilt ?? SUNSET_TILT}°</output>
         </div>
       )}
-      <p className="note">{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</p>
+      {!gradientOnly && <p className="note">{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</p>}
     </>
   );
 }
@@ -142,7 +160,7 @@ export function LightingPanel() {
   return (
     <section>
       <h2>Lighting</h2>
-      <p className="note">Pick a lamp below, then tap where it goes. Tap a lamp in the view to pick it: arrow keys slide it, its card has the rest. Time is clock time at the home.</p>
+      <p className="note">Pick a lamp below, then tap where it goes. Tap a lamp in the view to pick it; hold it a moment, then drag to slide it (a quick drag turns the view). Arrow keys slide it too, its card has the rest, and Cmd+Z (Ctrl+Z) undoes lamp changes. Time is clock time at the home.</p>
       <div className="row">
         <label htmlFor="time">Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />

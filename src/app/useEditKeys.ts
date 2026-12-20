@@ -30,7 +30,8 @@ export function pasteCopied(): string | undefined {
 
 /**
  * Keys that work in every tab: Cmd/Ctrl+C copies the selected piece, Cmd/Ctrl+V pastes it, Cmd/Ctrl+Z undoes
- * (Shift+Z or Ctrl+Y redoes). The plan editor answers undo itself, so here undo is for the 3D view.
+ * (Shift+Z or Ctrl+Y redoes). The plan editor answers undo itself, so here undo is for the 3D view; in the
+ * Lighting tab it undoes lamp changes, in any view.
  */
 export function useEditKeys() {
   useEffect(() => {
@@ -46,6 +47,11 @@ export function useEditKeys() {
         if (copySelected()) e.preventDefault();
       } else if (k === 'v') {
         if (pasteCopied()) e.preventDefault();
+      } else if ((k === 'z' || k === 'y') && useTool.getState().tool === 'lighting') {
+        // in the Lighting tab undo takes back lamp changes (the lamps aren't part of the plan)
+        e.preventDefault();
+        const v = useView.getState();
+        if (k === 'y' || e.shiftKey) v.redoLamps(); else v.undoLamps();
       } else if ((k === 'z' || k === 'y') && useView.getState().mode !== 'plan') {
         e.preventDefault();
         const s = usePlan.getState();

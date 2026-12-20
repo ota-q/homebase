@@ -137,6 +137,8 @@ export function PlanEditor() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
       const mod = e.metaKey || e.ctrlKey;
+      // in the Lighting tab, undo is for the lamps (see useEditKeys)
+      if (mod && useTool.getState().tool === 'lighting' && /^[zy]$/i.test(e.key)) return;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); setSel(null); }
       else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); setSel(null); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeRef.current(); }

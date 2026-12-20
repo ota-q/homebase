@@ -5,7 +5,7 @@ import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
-import { SunsetLamp } from './SunsetLamp';
+import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
 
@@ -227,6 +227,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
         </group>
       );
     case 'puck':
+      if (l.gradient) return <GradientPuck key={key} l={l} />;
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {(l.mount ?? y) > y ? <Down l={{ ...l, intensity: l.intensity * 0.6 }} c={c} angle={0.95} sel={selected} /> : point(l, c, 0.5)}
@@ -287,4 +288,22 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
         </group>
       );
   }
+}
+
+/**
+ * An LED puck set to a gradient: its face shows the three colours, and it throws a soft circle of them onto what
+ * it shines at (down onto the counter or shelf below, or up from the floor), like a sunset lamp.
+ */
+function GradientPuck({ l }: { l: Lamp }) {
+  const lens = useRef<THREE.Group>(null);
+  const colors = l.gradient!, tex = sunsetTexture(colors);
+  const down = (l.mount ?? l.position[1]) > l.position[1];
+  return (
+    <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+      <mesh><cylinderGeometry args={[0.035, 0.035, 0.012, 20]} /><meshStandardMaterial color="#d8d8d8" /></mesh>
+      <mesh position={[0, down ? -0.0065 : 0.0065, 0]} rotation={[down ? Math.PI / 2 : -Math.PI / 2, 0, 0]}><circleGeometry args={[0.03, 24]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      <group ref={lens} position={[0, down ? -0.01 : 0.01, 0]} rotation={[down ? Math.PI : 0, 0, 0]} />
+      <ThrownGlow lens={lens} colors={colors} intensity={l.intensity} spread={1.1} furniture near={0.02} />
+    </group>
+  );
 }

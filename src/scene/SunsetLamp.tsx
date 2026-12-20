@@ -40,39 +40,61 @@ export function sunsetTexture(colors: [string, string, string]): THREE.Texture {
 interface Landing { c: THREE.Vector3; q: THREE.Quaternion; w: number; h: number; n: THREE.Vector3 }
 
 /**
- * A sunset lamp: a round head with a coloured lens, on a thin stand with a weighted base (or on a wall plate when
- * fixed sideways), throwing a glowing circle of its three-colour gradient onto the wall, ceiling or floor it faces,
- * wider the further it's thrown, stretched where it lands at a slant, with its colour cast back into the room.
+ * A glowing circle of a three-colour gradient, thrown along `lens`'s +y onto the first surface it meets, wider
+ * the further it's thrown (`spread` per metre), stretched where it lands at a slant, with its middle colour cast
+ * back into the room. Drawn in the room, where it lands. `furniture`: it can land on pieces too, not only on
+ * walls, floors and ceilings.
  */
-export function SunsetLamp({ l, selected }: { l: Lamp; selected: boolean }) {
+export function ThrownGlow({ lens, colors, intensity, spread = SUNSET_SPREAD, furniture = false, near }: { lens: React.RefObject<THREE.Object3D | null>; colors: [string, string, string]; intensity: number; spread?: number; furniture?: boolean; near?: number }) {
   const scene = useThree((t) => t.scene);
-  const colors = sunsetColors(l), tex = sunsetTexture(colors);
-  const dir = sunsetDir(l), lens = useRef<THREE.Group>(null);
+  const tex = sunsetTexture(colors);
   const [land, setLand] = useState<Landing | null>(null);
   const tick = useRef(0);
-  const y = l.position[1], h = l.sideways ? 0 : y - (l.mount ?? y - 0.32);
-  // the head turned so its face looks along the beam
-  const head = useMemo(() => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(...dir)), [dir[0], dir[1], dir[2]]);
   const mid = useMemo(() => new THREE.Color(colors[1]), [colors[1]]);
 
   useFrame(() => {
     if (!lens.current || tick.current++ % 20) return;
     const m = lens.current.matrixWorld, from = new THREE.Vector3().setFromMatrixPosition(m);
     const d = new THREE.Vector3(0, 1, 0).transformDirection(m);
-    const hit = landOnRoom(scene, from, d);
+    const hit = landOnRoom(scene, from, d, { furniture, near });
     if (!hit) { if (land) setLand(null); return; }
     // a slanted beam draws the circle out along the surface, the way it's heading
     const slant = Math.max(0.4, Math.abs(hit.n.dot(d))), along = d.clone().addScaledVector(hit.n, -hit.n.dot(d));
     const u = along.lengthSq() > 1e-6 ? along.normalize() : (Math.abs(hit.n.y) < 0.9 ? UP.clone() : new THREE.Vector3(1, 0, 0)).cross(hit.n).normalize();
     const v = hit.n.clone().cross(u).normalize();
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, hit.n));
-    const size = Math.max(0.25, hit.distance * SUNSET_SPREAD);
+    const size = Math.max(0.25, hit.distance * spread);
     const c = hit.point.clone().addScaledVector(hit.n, 0.005);
     if (land && land.c.distanceTo(c) < 0.002 && Math.abs(land.h - size) < 0.002 && land.q.angleTo(q) < 0.002) return;
     setLand({ c, q, w: size / slant, h: size, n: hit.n.clone() });
   });
 
-  const bright = Math.min(1, 0.45 + l.intensity * 0.1);
+  const bright = Math.min(1, 0.45 + intensity * 0.1);
+  if (!land) return null;
+  return createPortal(
+    <group>
+      <mesh position={land.c} quaternion={land.q} raycast={() => null} renderOrder={2}>
+        <planeGeometry args={[land.w, land.h]} />
+        <meshBasicMaterial map={tex} transparent opacity={bright} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      </mesh>
+      {/* its colour falls back into the room */}
+      <pointLight position={land.c.clone().addScaledVector(land.n, 0.5)} color={mid} intensity={intensity * 0.35} distance={3.5} decay={2} />
+    </group>,
+    scene,
+  );
+}
+
+/**
+ * A sunset lamp: a round head with a coloured lens, on a thin stand with a weighted base (or on a wall plate when
+ * fixed sideways), throwing a glowing circle of its three-colour gradient onto the wall, ceiling or floor it faces.
+ */
+export function SunsetLamp({ l, selected }: { l: Lamp; selected: boolean }) {
+  const colors = sunsetColors(l), tex = sunsetTexture(colors);
+  const dir = sunsetDir(l), lens = useRef<THREE.Group>(null);
+  const y = l.position[1], h = l.sideways ? 0 : y - (l.mount ?? y - 0.32);
+  // the head turned so its face looks along the beam
+  const head = useMemo(() => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(...dir)), [dir[0], dir[1], dir[2]]);
+
   return (
     <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
       {l.sideways ? (
@@ -100,17 +122,7 @@ export function SunsetLamp({ l, selected }: { l: Lamp; selected: boolean }) {
       {selected && (
         <mesh><ringGeometry args={[0.1, 0.12, 24]} /><meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} transparent opacity={0.7} /></mesh>
       )}
-      {land && createPortal(
-        <group>
-          <mesh position={land.c} quaternion={land.q} raycast={() => null} renderOrder={2}>
-            <planeGeometry args={[land.w, land.h]} />
-            <meshBasicMaterial map={tex} transparent opacity={bright} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
-          </mesh>
-          {/* its colour falls back into the room */}
-          <pointLight position={land.c.clone().addScaledVector(land.n, 0.5)} color={mid} intensity={l.intensity * 0.35} distance={3.5} decay={2} />
-        </group>,
-        scene,
-      )}
+      <ThrownGlow lens={lens} colors={colors} intensity={l.intensity} />
     </group>
   );
 }

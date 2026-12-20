@@ -15,8 +15,8 @@ import { PlanGrid } from './PlanGrid';
 import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
 import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
 import { PieceOptions } from '../app/PieceOptions';
-import { FIXTURES, lampTurn, placeLamp, turnLamp } from '../lib/lamps';
-import { LampControls } from '../app/LightingPanel';
+import { ceilingFixed, FIXTURES, lampTurn, placeLamp, slideLamp, turnLamp } from '../lib/lamps';
+import { LampControls, LampLift } from '../app/LightingPanel';
 import { lampBounds } from './LampFixture';
 import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Lamp, Plan } from '../db/schema';
@@ -155,6 +155,12 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       if (ev.target !== gl.domElement || ev.button !== 0 || pointers > 1) return;
       const first = under(ev);
       if (!first) return panFrom(controls as unknown as Orbit);
+      // in the Lighting tab a lamp held a moment drags, like a piece of furniture
+      if (tool === 'lighting') {
+        const lampId = lampUnder(first.object);
+        if (lampId && !useTool.getState().lampPlacing) holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
+        return;
+      }
       if (!picks(tool) || useTool.getState().armed) return;
       let o: THREE.Object3D | null = first?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
@@ -213,6 +219,43 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
     };
+    // a lamp slides at the height it was pressed: across its room, or along the wall it's fixed to
+    const dragLamp = (ev: PointerEvent, plan: Plan, id: string, y: number, controls: { enabled: boolean } | null) => {
+      const v = useView.getState(), l0 = v.lamps.find((l) => l.id === id);
+      if (!l0) return;
+      if (controls) controls.enabled = false;
+      gl.domElement.style.cursor = 'grabbing';
+      v.set({ selectedLamp: id });
+      // the whole drag undoes in one step
+      v.holdLamps();
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+      const at = (e: PointerEvent) => {
+        ray.setFromCamera(toNdc(e), camera);
+        return ray.ray.intersectPlane(plane, hit) ? ([hit.x, hit.z] as [number, number]) : undefined;
+      };
+      const start = at(ev) ?? [l0.position[0], l0.position[2]];
+      const off = [l0.position[0] - start[0], l0.position[2] - start[1]];
+      const move = (e: PointerEvent) => {
+        const p = at(e);
+        if (!p) return;
+        let to: [number, number] = [p[0] + off[0], p[1] + off[1]];
+        if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
+        const s = useView.getState(), cur = s.lamps.find((l) => l.id === id);
+        const next = cur && slideLamp(plan, cur, to);
+        if (next) s.updateLamp(id, next);
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        gl.domElement.style.cursor = '';
+        useView.getState().releaseLamps();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
     // stairs drag the same way, on their own floor; the plan only changes when they're let go
     const dragStair = (ev: PointerEvent, plan: Plan, hitSt: { level: number; st: Stair }, controls: { enabled: boolean } | null) => {
       const { level, st } = hitSt;
@@ -262,7 +305,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         let o: THREE.Object3D | null = h?.object ?? null;
         while (o && !o.userData.furnitureId) o = o.parent;
         const t = live.current.tool;
-        gl.domElement.style.cursor = !h ? 'grab' : o && picks(t) && !useTool.getState().armed ? 'move' : '';
+        const lamp = t === 'lighting' && h && lampUnder(h.object) && !useTool.getState().lampPlacing;
+        gl.domElement.style.cursor = !h ? 'grab' : lamp || (o && picks(t) && !useTool.getState().armed) ? 'move' : '';
       });
     };
     host.addEventListener('pointermove', hover);
@@ -426,8 +470,9 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${l.name}`} onClick={() => useView.getState().removeLamp(l.id)}>Delete</button>
         </div>
-        {more && <div className="cardopts"><LampControls lamp={l} /></div>}
-        <small className="mute">Arrow keys slide it, R turns it; Move puts it on a surface you tap</small>
+        {!ceilingFixed(l) && <div className="row" style={{ marginTop: 6 }}><LampLift lamp={l} /></div>}
+        {more && <div className="cardopts"><LampControls lamp={l} card /></div>}
+        <small className="mute">Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap</small>
       </div>
     </Html>
   );
@@ -916,6 +961,11 @@ function isStairPart(o: THREE.Object3D): boolean {
 }
 
 /** Tabs where a tap or drag in 3D picks and moves things (the others' taps lay floors, paint or light). */
+/** The lamp a mesh belongs to, if any. */
+function lampUnder(o: THREE.Object3D | null): string | undefined {
+  while (o && !o.userData.lampId) o = o.parent;
+  return o?.userData.lampId as string | undefined;
+}
 const picks = (t: string) => t !== 'walls' && (!ACTION_TOOLS.includes(t as never) || t === 'furniture');
 /** See-through walls let taps through to what's behind them, except in the tabs that work on walls. */
 const throughGhost = (o: THREE.Object3D, tool: string) => !!o.userData.ghost && tool !== 'walls' && tool !== 'floors';

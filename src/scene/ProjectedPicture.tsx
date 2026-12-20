@@ -10,21 +10,23 @@ interface Landing { c: THREE.Vector3; n: THREE.Vector3; right: THREE.Vector3; up
 const ray = new THREE.Raycaster();
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** The room's own surfaces (walls, floors, ceilings): what a beam can land on. */
-function surfaces(scene: THREE.Object3D) {
+/** The room's own surfaces (walls, floors, ceilings): what a beam can land on; with `furniture`, the pieces too. */
+function surfaces(scene: THREE.Object3D, furniture = false) {
   const out: THREE.Object3D[] = [];
-  scene.traverse((o) => { if (o.userData.clean) out.push(o); });
+  scene.traverse((o) => { if (o.userData.clean || (furniture && o.userData.furnitureId)) out.push(o); });
   return out;
 }
 
 /**
- * Where a beam from `from` along `dir` (world) first lands on the room (past 15 cm): the point, the surface's
+ * Where a beam from `from` along `dir` (world) first lands on the room, or with `furniture` on a piece too (past
+ * `near`, 15 cm unless given): the point, the surface's
  * normal turned back towards the beam, and how far it went. Undefined when it lands on nothing within 20 m.
  */
-export function landOnRoom(scene: THREE.Object3D, from: THREE.Vector3, dir: THREE.Vector3): { point: THREE.Vector3; n: THREE.Vector3; distance: number } | undefined {
+export function landOnRoom(scene: THREE.Object3D, from: THREE.Vector3, dir: THREE.Vector3, opts: { furniture?: boolean; near?: number } = {}): { point: THREE.Vector3; n: THREE.Vector3; distance: number } | undefined {
   ray.set(from, dir);
   ray.far = 20;
-  const hit = ray.intersectObjects(surfaces(scene), true).find((h) => h.distance > 0.15 && h.face);
+  const near = opts.near ?? 0.15;
+  const hit = ray.intersectObjects(surfaces(scene, opts.furniture), true).find((h) => h.distance > near && h.face && (h.object as THREE.Mesh).isMesh);
   if (!hit) return undefined;
   const n = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
   if (n.dot(dir) > 0) n.negate();

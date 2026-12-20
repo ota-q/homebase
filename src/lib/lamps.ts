@@ -146,3 +146,86 @@ function towardsWall(plan: Floorplan, level: number, p: Pt): number {
   // local +z turns to (sin yaw, cos yaw)
   return Math.atan2(q[0] - p[0], q[1] - p[1]);
 }
+
+// ---- moving lamps
+
+/** Fixed to a wall: sconces, sunset lamps fixed sideways, and light strips run along a wall's face. */
+export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways' | 'position' | 'mount'>): boolean {
+  const f = l.fixture ?? 'bulb';
+  if (f === 'sconce' || (f === 'sunset' && l.sideways)) return true;
+  if (f !== 'strip') return false;
+  const [x, y, z] = l.position;
+  return !!nearestWall(plan, levelAt(plan, Math.min(y, l.mount ?? y) + 0.01), [x, z], 0.06);
+}
+
+/**
+ * Where a dragged lamp goes for the pointer at `to` (floor plan x, z), at the same height: a lamp on a wall slides
+ * along the nearest wall (and turns to face out of it), anything else follows the pointer but stays in its room.
+ * An aimed light's target moves with it. Undefined when it can't go there.
+ */
+export function slideLamp(plan: Floorplan, l: Lamp, to: Pt): Pick<Lamp, 'position' | 'target' | 'yaw'> | undefined {
+  const [x, y, z] = l.position, level = levelAt(plan, Math.min(y, l.mount ?? y) + 0.01);
+  const rooms = plan.levels[level]?.rooms ?? [];
+  let p: Pt = to, yaw = l.yaw;
+  if (onWallLamp(plan, l)) {
+    const w = nearestWall(plan, level, to, 3);
+    if (!w) return undefined;
+    const room = rooms[w.ref.room], loop = w.ref.loop < 0 ? room.outline : room.holes[w.ref.loop];
+    const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q: Pt = [a[0] + u[0] * w.d, a[1] + u[1] * w.d];
+    // the wall's face into the room
+    let n: Pt = [-u[1], u[0]];
+    if (!inRoom(room, [q[0] + n[0] * 0.05, q[1] + n[1] * 0.05])) n = [-n[0], -n[1]];
+    const off = nearestWall(plan, level, [x, z], 0.5)?.dist ?? 0.1;
+    p = [q[0] + n[0] * off, q[1] + n[1] * off];
+    yaw = Math.atan2(n[0], n[1]);
+  } else {
+    const from = rooms.findIndex((r) => inRoom(r, [x, z]));
+    if (from >= 0 && !inRoom(rooms[from], to)) return undefined;
+  }
+  const r = (v: number) => Math.round(v * 1000) / 1000, dx = p[0] - x, dz = p[1] - z;
+  return {
+    position: [r(p[0]), y, r(p[1])],
+    ...(l.target ? { target: [r(l.target[0] + dx), l.target[1], r(l.target[2] + dz)] as [number, number, number] } : {}),
+    ...(yaw !== l.yaw ? { yaw } : {}),
+  };
+}
+
+// ---- height off the floor
+
+/** Stands on something (a floor, table or shelf below its light), rather than hanging or fixed to a wall. */
+const standing = (l: Pick<Lamp, 'mount' | 'position'>) => l.mount !== undefined && l.mount < l.position[1];
+
+/** Recessed in the ceiling or a rail on it: there's no height to choose. */
+export const ceilingFixed = (l: Pick<Lamp, 'fixture'>) => l.fixture === 'pot' || l.fixture === 'track';
+
+function lampFloor(plan: Floorplan | undefined, l: Pick<Lamp, 'mount' | 'position'>) {
+  const [, y] = l.position, low = Math.min(y, l.mount ?? y);
+  const level = plan ? levelAt(plan, low + 0.01) : 0;
+  return { level, y: plan?.levels[level]?.y ?? 0 };
+}
+
+/** How high a lamp is off its floor, m: a standing lamp from its base, anything else (hanging, on a wall) from its light. */
+export function lampLift(plan: Floorplan | undefined, l: Pick<Lamp, 'mount' | 'position'>): number {
+  const base = standing(l) ? l.mount! : l.position[1];
+  return Math.round((base - lampFloor(plan, l).y) * 1000) / 1000;
+}
+
+/**
+ * Raise or lower a lamp to `h` m off its floor. A standing lamp moves whole (stand and all); a hanging one keeps
+ * hanging from the ceiling on a longer or shorter cord. Kept under the ceiling.
+ */
+export function liftLamp(plan: Floorplan | undefined, l: Lamp, h: number): Pick<Lamp, 'position' | 'mount' | 'target'> {
+  const [x, y, z] = l.position, floor = lampFloor(plan, l);
+  const ceil = plan ? ceilingOver(plan, floor.level, [x, z]) : floor.y + 2.5;
+  const hanging = l.mount !== undefined && l.mount > y;
+  const top = hanging ? l.mount! - 0.05 : ceil - 0.03;
+  let dy = floor.y + Math.max(0, h) - (standing(l) ? l.mount! : y);
+  dy = Math.min(dy, top - y);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return {
+    position: [x, r(y + dy), z],
+    mount: standing(l) ? r(l.mount! + dy) : l.mount,
+    ...(l.target ? { target: [l.target[0], r(l.target[1] + dy), l.target[2]] as [number, number, number] } : {}),
+  };
+}

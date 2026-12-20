@@ -360,7 +360,7 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 /* sunset lamp: the gradient strip, its three colour pickers and the preset dots */
 .sunset-bar { height: 14px; border-radius: 7px; margin: 4px 0 8px; }
 .sunset-picks { gap: 10px; }
-.sunset-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; opacity: 0.85; cursor: pointer; }
+.sunset-pick, section .row > label.sunset-pick:first-child { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 3px; font-family: inherit; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.85; cursor: pointer; }
 .sunset-pick input { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: none; cursor: pointer; }
 .sunset-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -2px; }
 
@@ -370,3 +370,7 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .catalog.ikea .tile.busy { opacity: .7; }
 .catalog.ikea .tile.busy .thumb { animation: ikea-wait 1s ease-in-out infinite alternate; }
 @keyframes ikea-wait { from { opacity: 1; } to { opacity: .45; } }
+/* a card or chip beside something in 3D is shifted off it with a transform, but its wrapper keeps the unshifted
+   box: let presses through the wrapper so they reach the lamp or piece underneath */
+div:has(> .card3d), div:has(> .chip3d) { pointer-events: none; }
+.card3d, .chip3d { pointer-events: auto; }

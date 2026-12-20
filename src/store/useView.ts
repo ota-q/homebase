@@ -54,7 +54,28 @@ interface ViewState {
   saveLook: () => void;
   applyLook: (id: string) => void;
   deleteLook: (id: string) => void;
+  /** Earlier and undone lamp line-ups (not saved), newest last / first. */
+  lampPast: Lamp[][];
+  lampFuture: Lamp[][];
+  undoLamps: () => void;
+  redoLamps: () => void;
+  /** Start one undo step that lasts until `releaseLamps` (a drag): the changes in between undo together. */
+  holdLamps: () => void;
+  releaseLamps: () => void;
 }
+
+/** Lamp changes kept for undo, like the plan's. */
+export const LAMP_HISTORY = 30;
+/** Lamp changes this close together (ms) undo as one step: a slider sweep, a run of arrow-key nudges. */
+const LAMP_MERGE_MS = 600;
+let lampEditAt = 0, lampHeld = false;
+/** The undo step to record before changing the lamps (none while merging into the last one). */
+function rememberLamps(s: Pick<ViewState, 'lamps' | 'lampPast'>, force = false): Partial<ViewState> {
+  const now = Date.now(), merge = lampHeld || (!force && now - lampEditAt < LAMP_MERGE_MS);
+  lampEditAt = now;
+  return merge ? {} : { lampPast: [...s.lampPast, s.lamps].slice(-LAMP_HISTORY), lampFuture: [] };
+}
+const stillThere = (lamps: Lamp[], id?: string) => (id && lamps.some((l) => l.id === id) ? id : undefined);
 
 /** Shadow-casting point lights are expensive (6 shadow maps each), so only the first few cast. */
 const MAX_SHADOW_LAMPS = 3;
@@ -93,10 +114,10 @@ export const useView = create<ViewState>()(
         set((s) => {
           const shadows = s.lamps.filter((x) => x.castShadow).length < MAX_SHADOW_LAMPS;
           const l = makeLamp(position, s.lamps.length + 1, shadows);
-          return { lamps: [...s.lamps, l], selectedLamp: l.id };
+          return { ...rememberLamps(s, true), lamps: [...s.lamps, l], selectedLamp: l.id };
         }),
-      updateLamp: (id, patch) => set((s) => ({ lamps: s.lamps.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
-      removeLamp: (id) => set((s) => ({ lamps: s.lamps.filter((l) => l.id !== id), selectedLamp: undefined })),
+      updateLamp: (id, patch) => set((s) => ({ ...rememberLamps(s), lamps: s.lamps.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+      removeLamp: (id) => set((s) => ({ ...rememberLamps(s, true), lamps: s.lamps.filter((l) => l.id !== id), selectedLamp: undefined })),
       saveLook: () => {
         const { timeOfDay, sunAzimuth, lamps, looks } = get();
         const look = { id: newId(), name: `Look ${looks.length + 1}`, timeOfDay, sunAzimuth, lamps };
@@ -104,10 +125,27 @@ export const useView = create<ViewState>()(
       },
       applyLook: (id) => {
         const l = get().looks.find((x) => x.id === id);
-        if (l) set({ timeOfDay: l.timeOfDay, sunAzimuth: l.sunAzimuth, lamps: l.lamps, selectedLamp: l.lamps[0]?.id });
+        if (l) set((s) => ({ ...rememberLamps(s, true), timeOfDay: l.timeOfDay, sunAzimuth: l.sunAzimuth, lamps: l.lamps, selectedLamp: l.lamps[0]?.id }));
       },
       deleteLook: (id) => set((s) => ({ looks: s.looks.filter((l) => l.id !== id) })),
+      lampPast: [],
+      lampFuture: [],
+      undoLamps: () => set((s) => {
+        const prev = s.lampPast.at(-1);
+        if (!prev) return {};
+        lampEditAt = 0;
+        return { lamps: prev, lampPast: s.lampPast.slice(0, -1), lampFuture: [s.lamps, ...s.lampFuture], selectedLamp: stillThere(prev, s.selectedLamp) };
+      }),
+      redoLamps: () => set((s) => {
+        const next = s.lampFuture[0];
+        if (!next) return {};
+        lampEditAt = 0;
+        return { lamps: next, lampPast: [...s.lampPast, s.lamps], lampFuture: s.lampFuture.slice(1), selectedLamp: stillThere(next, s.selectedLamp) };
+      }),
+      holdLamps: () => { set((s) => rememberLamps(s, true)); lampHeld = true; },
+      releaseLamps: () => { lampHeld = false; lampEditAt = 0; },
     }),
-    { name: 'rp-view', version: 1, partialize: ({ mode, ...rest }) => ({ ...rest, mode: mode === 'plan' ? '3d' : mode }) },
+    // the picked lamp isn't kept (like a picked piece): its card mounting with the page breaks the next tab switch
+    { name: 'rp-view', version: 1, partialize: ({ mode, lampPast: _p, lampFuture: _f, selectedLamp: _s, ...rest }) => ({ ...rest, mode: mode === 'plan' ? '3d' : mode }) },
   ),
 );

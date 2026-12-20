@@ -5,6 +5,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Drag lamps**: in the Lighting tab, hold a lamp a moment, then drag it, as with furniture (a quick drag still turns the view). It slides at its height and stays in its room; a lamp on a wall (sconce, a sunset lamp fixed sideways, a light strip along a wall) slides along the walls and turns to face out of the one it's on. An aimed light's beam moves with it. Snaps to the grid when the grid is on.
+- **Off floor** for lamps: type how high a lamp is (on its card and in the Lighting tab). A lamp that stands on something is measured from its base and moves whole, to stand it on a higher shelf; a hanging lamp is measured from its light and hangs on a longer or shorter cord. Kept under the ceiling. Pot and track lights, set into the ceiling, don't have it.
+- **Gradient LED pucks**: an LED puck can shine **White**, a **Colour**, or a **Gradient**: the sunset lamp's three colours (with its presets and pickers) thrown as a soft circle onto what it shines at, the counter or shelf below it, or up from the floor.
 - **Brushed steel** finish: satin steel with fine lengthwise streaks, next to Steel in the finishes.
 - **Lay pieces down**: any piece (furniture or IKEA) can stand **Upright**, lie **On its side** (a tall bookcase laid long and low, its shelves turned into upright dividers) or lie **On its back** (front facing up). Pick it under **Stands** in Edit. Its footprint, selection box, height and what can stand on top all follow, and Width/Height/Depth stay as the piece is made.
 - **IKEA catalogue**: the Furniture tab has a second catalogue, **IKEA**, with about 36,000 IKEA products. Search by name (BILLY, KIVIK), by what it is (bookcase, sofa) or by colour, or browse a category. Each product shows its photo and size, with a link to its IKEA page. Pick one and its 3D model downloads (usually a few hundred KB), then tap the floor or a wall to place it. It's drawn with IKEA's own model, colours and materials, at its real size, and moves, turns, resizes and saves like any piece. The list and every model you've used are kept in your browser, so placed IKEA pieces still show offline. The models and photos come from a public dataset on Hugging Face and aren't part of the app; they're IKEA's.
@@ -78,6 +81,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Undo in the Lighting tab**: Cmd+Z (Ctrl+Z) in the Lighting tab now undoes lamp changes (adding, moving, turning, resizing, colours, removing, applying a look), and Shift+Cmd+Z (or Ctrl+Y) redoes. Before, it undid furniture you couldn't see. A whole drag, or a slider swept in one go, is one step; it remembers the last 30.
+- With its card open, a lamp or piece can be pressed again: an invisible box the card left over it used to catch the press.
 - **Steel no longer turns black**: a piece switched to Steel (or any metal) could show black shelves and tops until the page was reloaded. The reflection the metal shows was sometimes made for the catalogue thumbnails and was empty in the 3D view; each view now gets its own.
 - **Picking furniture on the plan no longer crashes the app**: with the plan view showing, choosing a piece to place in the Furniture tab made the page go blank (since the IKEA catalogue was added).
 - **GIFs play in every browser**, on projectors and screens alike. Browsers without a built-in GIF frame decoder (Safari, Firefox) used to show only the first frame; the GIF is now decoded in the app there.
