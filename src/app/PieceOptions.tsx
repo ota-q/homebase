@@ -75,7 +75,7 @@ function ScreenOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         {piece.media && <button className="link" onClick={() => edit({ media: undefined })}>Plain screen</button>}
       </div>
       {busy && <p className="note">{busy}</p>}
-      <p className="note">{piece.shape === 'projector' ? 'The picture is thrown onto the wall.' : 'A lit screen glows and lights what\'s in front of it.'} GIFs play (in browsers that can decode them frame by frame; others show the first frame).</p>
+      <p className="note">{piece.shape === 'projector' ? 'The picture is thrown onto the wall.' : 'A lit screen glows and lights what\'s in front of it.'} GIFs play.</p>
     </>
   );
 }

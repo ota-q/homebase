@@ -72,6 +72,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **GIFs play in every browser**, on projectors and screens alike. Browsers without a built-in GIF frame decoder (Safari, Firefox) used to show only the first frame; the GIF is now decoded in the app there.
 - **Umbrella plants** always fit with their middle 25 cm from a wall. Each plant grows its leaves a little differently, and about 1 in 20 used to spread too wide to go that close.
 - **Bathtub fittings** are on the wall at the tub's short end (the drain end), centred across it: the spout over the end of the bath, the mixer above it, and the shower arm reaching in from the same wall. They used to come out of the long back wall.
 - **Bed pillows** lean back against the headboard, with the front edge resting on the mattress. They used to tip the other way, front edge up and back edge tucked down. This applies to every bed.
