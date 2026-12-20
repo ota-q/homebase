@@ -12,7 +12,7 @@ export type Shape =
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
-  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight';
+  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -33,11 +33,12 @@ export const SHAPES: Record<Shape, string> = {
   standtv: 'TV on its own feet (stands on a cabinet, console or table)',
   sign: 'Traffic or road sign (metal, screwed to the wall)', sticker: 'Die-cut sticker or decal (cut to the shape of its picture)',
   outlet: 'Power outlet, wall socket or receptacle', switch: 'Light switch or dimmer', router: 'Wi-Fi router, modem or mesh point',
-  nightlight: 'Plug-in night light',
+  nightlight: 'Plug-in night light', speaker: 'Bookshelf speaker on a tilting wall bracket', hvac: 'Wall heating or air-handler (HVAC) unit, with an access door and a return grille',
+  deskchair: 'Office or desk chair on casters',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -65,7 +66,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -135,6 +136,8 @@ export interface Furniture {
   rows?: number;
   /** An IKEA product (its article number): drawn with IKEA's own model, scaled to its size. */
   ikea?: string;
+  /** Tipped forward (its top towards its front, +) or back (−), degrees. A wall speaker tips on its bracket's hinge. */
+  pitch?: number;
   /** Laid down: on its side (turned a quarter about its front-to-back axis) or on its back (front facing up). */
   lie?: Lie;
   /** Doors hung from the top (a lift-up flap, its pull along the bottom), or an integrated fridge's hinges, left or right. */
@@ -182,6 +185,25 @@ export function layBox(lie: Lie | undefined, b: Box): Box & { offset: [number, n
   }
   return { ...b, offset: [0, 0, 0] };
 }
+/** How far a piece can be tipped forward or back, degrees. */
+export const MAX_PITCH = 60;
+/** Shapes that tip only part of themselves (a speaker on its bracket's hinge), not the whole piece. */
+const OWN_TILT: Shape[] = ['speaker'];
+/**
+ * Where a tipped piece turns, in its frame, and by how much (radians about x, + bringing its top forward): on the
+ * floor, about the bottom edge it tips onto (front when tipped forward, back when tipped back), so it stays on the
+ * floor; on a wall, about the back edge that stays against the wall (bottom forward, top back).
+ */
+export function tiltPivot(f: { shape: Shape; pitch?: number }, b: Box): { pivot: [number, number, number]; angle: number } {
+  const deg = OWN_TILT.includes(f.shape) ? 0 : Math.max(-MAX_PITCH, Math.min(MAX_PITCH, f.pitch ?? 0));
+  if (!deg) return { pivot: [0, 0, 0], angle: 0 };
+  const fwd = deg > 0, x = (b.min[0] + b.max[0]) / 2;
+  const pivot: [number, number, number] = MOUNTED.includes(f.shape)
+    ? [x, fwd ? b.min[1] : b.max[1], b.min[2]]
+    : [x, b.min[1], fwd ? b.max[2] : b.min[2]];
+  return { pivot, angle: (deg * Math.PI) / 180 };
+}
+
 /** Its size as it lies: width (across its footprint, along its turned front), height off the floor, depth. */
 export function laidSize(f: { size: [number, number, number]; lie?: Lie }): [number, number, number] {
   const [w, h, d] = f.size;
@@ -266,6 +288,8 @@ export interface FurnitureType {
   size: [number, number, number];
   color: string;
   builtIn?: boolean;
+  /** Tipped forward or back, degrees (see Furniture.pitch). */
+  pitch?: number;
   /** Where it came from (a product page), and its picture. */
   url?: string;
   image?: string;
@@ -332,6 +356,10 @@ export const CATALOG: FurnitureType[] = [
   { id: 'signyield', name: 'Yield sign', shape: 'sign', variant: 'yield', size: [0.75, 0.65, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
   { id: 'signarrow', name: 'Arrow sign', shape: 'sign', variant: 'ahead', size: [0.6, 0.6, 0.004], color: '#b8bcc0', lift: 1.3 },
+  { id: 'speaker', name: 'Wall speaker on a bracket', shape: 'speaker', size: [0.17, 0.35, 0.36], color: '#1c1d20', lift: 1.7, pitch: 10 },
+  { id: 'hvac', name: 'HVAC unit (with grille)', shape: 'hvac', variant: 'grille', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
+  { id: 'hvacplain', name: 'HVAC unit (door only)', shape: 'hvac', variant: 'plain', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
+  { id: 'deskchair', name: 'Desk chair', shape: 'deskchair', size: [0.66, 1.08, 0.64], color: '#2c2e33' },
   { id: 'breaker', name: 'Breaker box', shape: 'breaker', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'breakeropen', name: 'Breaker box (open)', shape: 'breaker', variant: 'open', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'glasspanel', name: 'Glass panel', shape: 'glasspanel', variant: 'clear', size: [0.9, 1.9, 0.03], color: '#2f3237', frame: 0.025 },
@@ -420,7 +448,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -449,7 +477,7 @@ export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie }):
 
 /** The space a piece takes standing upright, as made. */
 export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
-  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -583,7 +611,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number }): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
@@ -806,6 +834,9 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'sign': return signParts((f.variant as SignKind | undefined) ?? 'yield', w, h, d);
     case 'outlet': return outletParts((f.variant as OutletKind | undefined) ?? 'us', f.doors ?? 1, w, h, d);
     case 'switch': return switchParts((f.variant as SwitchKind | undefined) ?? 'rocker', f.doors ?? 1, w, h, d);
+    case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0);
+    case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
+    case 'deskchair': return deskChairParts(w, h, d);
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
       // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor
@@ -1765,6 +1796,107 @@ function pillow(x: number, y: number, z: number, w: number, t: number, l: number
 /** The piped seam round a pillow's edge, matching `pillow` (same place, size and turn). */
 function piping(p: Part): Part {
   return { ...p, tone: p.tone * 0.86, plush: true, model: undefined, seam: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
+}
+
+/** How far a wall speaker tips on its bracket's hinge, degrees. */
+export const SPEAKER_TILT = 30;
+/**
+ * A bookshelf speaker on a wall bracket: a plate on the wall, an arm out from it and a hinged plate under the speaker,
+ * which tips forward (+, facing down into the room) or back on the hinge by `pitch` degrees.
+ */
+function speakerParts(w: number, h: number, d: number, pitch: number): Part[] {
+  const DARK = '#202226', bracket = 0.07, sh = h - bracket, sd = Math.min(d - 0.1, w * 1.35), zc = d / 2 - sd / 2, hy = bracket - 0.012;
+  const t = (Math.max(-SPEAKER_TILT, Math.min(SPEAKER_TILT, pitch)) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);
+  // a point on the speaker (its frame: x across, y up from the hinge, z forward from its middle), tipped about the hinge
+  const on = (x: number, y: number, z: number): [number, number, number] => [x, hy + y * ct - z * st, zc + y * st + z * ct];
+  const part = (p: Part, y: number, z: number): Part => ({ ...p, c: on(p.c[0], y, z), rot: [(p.rot?.[0] ?? p.rx ?? 0) + t, p.rot?.[1] ?? 0, p.rot?.[2] ?? 0], rx: undefined });
+  const parts: Part[] = [
+    // the wall plate, the arm out to under the speaker, and the hinge knuckle with its knob below
+    { kind: 'plate', c: [0, hy - 0.01, -d / 2 + 0.005], s: [0.06, 0.1, 0.01], tone: 1, corner: 0.008, color: DARK },
+    { kind: 'box', c: [0, hy - 0.03, (-d / 2 + 0.01 + zc) / 2], s: [0.035, 0.025, zc + d / 2 - 0.01], tone: 1, round: 0.004, color: DARK },
+    { kind: 'cyl', c: [0, hy - 0.02, zc], s: [0.016, 0.03, 0.016], tone: 1, color: DARK },
+    { kind: 'cyl', c: [0, hy - 0.05, zc], s: [0.006, 0.03, 0.006], tone: 1, color: DARK },
+    { kind: 'box', c: [0, hy - 0.07, zc], s: [0.03, 0.01, 0.012], tone: 1, color: DARK },
+    { kind: 'cyl', c: [0, hy, zc], s: [0.008, 0.05, 0.008], tone: 1, rot: [0, 0, Math.PI / 2], color: DARK },
+  ];
+  // the plate under the speaker, and the speaker on it, tipped together
+  parts.push(part({ kind: 'box', c: [0, 0, 0], s: [Math.min(w, 0.09), 0.008, Math.min(sd, 0.12)], tone: 1, color: DARK }, 0.006, 0));
+  parts.push(part({ kind: 'box', c: [0, 0, 0], s: [w, sh, sd], tone: 1, round: 0.004 }, 0.01 + sh / 2, 0));
+  const fz = sd / 2 + 0.001;
+  // the black front: a horn tweeter above, the copper woofer below, gold screws round each
+  parts.push(part({ kind: 'box', c: [0, 0, 0], s: [w - 0.012, sh - 0.012, 0.002], tone: 1, color: '#151618' }, 0.01 + sh / 2, fz));
+  const ty = 0.01 + sh * 0.76, tw = Math.min(w * 0.55, sh * 0.3);
+  parts.push(part({ kind: 'box', c: [0, 0, 0], s: [tw, tw, 0.012], tone: 1, color: '#2a2c30' }, ty, fz));
+  parts.push(part({ kind: 'box', c: [0, 0, 0], s: [tw * 0.35, tw * 0.35, 0.004], tone: 1, color: '#000000' }, ty, fz - 0.006));
+  const wy = 0.01 + sh * 0.32, wr = Math.min(w * 0.4, sh * 0.22);
+  parts.push(part({ kind: 'cyl', c: [0, 0, 0], s: [wr, 0.008, wr], tone: 1, rx: Math.PI / 2, color: '#121315' }, wy, fz + 0.002));
+  parts.push(part({ kind: 'cyl', c: [0, 0, 0], s: [wr * 0.8, 0.004, wr * 0.8], tone: 1, rx: Math.PI / 2, color: '#b8693a' }, wy, fz + 0.005));
+  parts.push(part({ kind: 'ball', c: [0, 0, 0], s: [wr * 0.25, wr * 0.25, wr * 0.12], tone: 1, color: '#c77b45' }, wy, fz + 0.007));
+  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) parts.push(part({ kind: 'cyl', c: [x * (tw / 2 - 0.006), 0, 0], s: [0.0025, 0.003, 0.0025], tone: 1, rx: Math.PI / 2, color: '#c9a14a' }, ty + y * (tw / 2 - 0.006), fz + 0.006));
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+    parts.push(part({ kind: 'cyl', c: [Math.cos(a) * wr * 1.12, 0, 0], s: [0.0025, 0.003, 0.0025], tone: 1, rx: Math.PI / 2, color: '#c9a14a' }, wy + Math.sin(a) * wr * 1.12, fz + 0.003));
+  }
+  return parts;
+}
+
+/**
+ * A heating unit set into the wall (an air handler's cabinet): a moulded frame round an access door, and below it,
+ * unless left out, the return grille's rows of slats.
+ */
+function hvacParts(grille: boolean, w: number, h: number, d: number): Part[] {
+  const f = 0.035, z = -d / 2, parts: Part[] = [
+    // the frame, standing proud of the wall, and the recess behind the door and grille
+    { kind: 'box', c: [0, h - f / 2, 0], s: [w, f, d], tone: 1.02 }, { kind: 'box', c: [0, f / 2, 0], s: [w, f, d], tone: 1.02 },
+    { kind: 'box', c: [-w / 2 + f / 2, h / 2, 0], s: [f, h, d], tone: 1.02 }, { kind: 'box', c: [w / 2 - f / 2, h / 2, 0], s: [f, h, d], tone: 1.02 },
+    { kind: 'box', c: [0, h / 2, z + 0.002], s: [w - 2 * f, h - 2 * f, 0.004], tone: 0.8 },
+  ];
+  const iw = w - 2 * f - 0.012, gh = grille ? (h - 2 * f) * 0.38 : 0, doorH = h - 2 * f - gh - (grille ? 0.012 : 0.006) - 0.006;
+  // the door, with a shadow line round it
+  parts.push({ kind: 'box', c: [0, h - f - 0.003 - doorH / 2, z + d * 0.45], s: [iw, doorH, 0.012], tone: 1.04 });
+  if (grille) {
+    // the grille's frame and its slats, each tipped down, dark behind
+    const gy = f + 0.003 + gh / 2;
+    parts.push({ kind: 'box', c: [0, gy, z + 0.006], s: [iw, gh, 0.004], tone: 0.15, color: '#2a2b2d' });
+    const n = Math.max(4, Math.floor(gh / 0.022));
+    for (let k = 0; k < n; k++) {
+      const y = f + 0.006 + ((gh - 0.006) * (k + 0.5)) / n;
+      parts.push({ kind: 'box', c: [0, y, z + d * 0.45], s: [iw - 0.004, 0.003, 0.016], tone: 1.03, rot: [0.65, 0, 0] });
+    }
+    parts.push({ kind: 'box', c: [-iw / 2 + 0.004, gy, z + d * 0.45], s: [0.008, gh, 0.014], tone: 1.03 }, { kind: 'box', c: [iw / 2 - 0.004, gy, z + d * 0.45], s: [0.008, gh, 0.014], tone: 1.03 });
+  }
+  return parts;
+}
+
+/** A desk chair: five spokes on casters, the gas lift, a padded seat and back on a spine, and arms. */
+function deskChairParts(w: number, h: number, d: number): Part[] {
+  const DARK = '#1e2023', R = Math.min(w, d) / 2 - 0.03, hub = 0.1, seatY = Math.min(0.5, h * 0.44), parts: Part[] = [];
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    parts.push({ ...seg([0, hub, 0], [x, 0.075, z], 0.018, 1), color: DARK });
+    // the caster: a fork and a twin wheel
+    parts.push({ kind: 'cyl', c: [x, 0.06, z], s: [0.008, 0.03, 0.008], tone: 1, color: DARK });
+    parts.push({ kind: 'cyl', c: [x, 0.028, z], s: [0.028, 0.03, 0.028], tone: 1, rot: [Math.PI / 2, -a, 0], color: '#2a2c30' });
+  }
+  // the gas lift, the mechanism under the seat, the seat
+  parts.push({ kind: 'cyl', c: [0, hub + 0.03, 0], s: [0.03, 0.08, 0.03], tone: 1, color: DARK });
+  parts.push({ kind: 'cyl', c: [0, (hub + seatY) / 2 + 0.02, 0], s: [0.016, seatY - hub - 0.04, 0.016], tone: 1, metal: true });
+  parts.push({ kind: 'box', c: [0, seatY - 0.03, 0], s: [0.2, 0.04, 0.22], tone: 1, round: 0.01, color: DARK });
+  const sw = w * 0.72, sd = d * 0.72;
+  parts.push({ kind: 'box', c: [0, seatY + 0.035, 0.02], s: [sw, 0.08, sd], tone: 1, round: 0.035, soft: true, cloth: 'weave' });
+  // the spine from under the seat up the back, and the back itself, leaning back a little
+  const by = seatY + 0.1, top = h, bz = -sd / 2 + 0.01, lean = 0.12;
+  parts.push({ ...seg([0, seatY - 0.02, -0.08], [0, by + 0.08, bz - 0.06], 0.02, 1), color: DARK });
+  const bh = top - by, bc = by + bh / 2;
+  parts.push({ kind: 'box', c: [0, bc, bz - 0.04 - Math.sin(lean) * bh / 2], s: [w * 0.66, bh, 0.07], tone: 1, round: 0.03, soft: true, cloth: 'weave', rot: [-lean, 0, 0] });
+  // arms: a post from under the seat and a pad on top
+  for (const sx of [-1, 1]) {
+    const x = sx * (sw / 2 + 0.035);
+    parts.push({ kind: 'box', c: [sx * (sw / 2 - 0.01), seatY - 0.02, -0.02], s: [0.1, 0.02, 0.05], tone: 1, color: DARK });
+    parts.push({ kind: 'box', c: [x, seatY + 0.11, -0.02], s: [0.025, 0.25, 0.04], tone: 1, round: 0.008, color: DARK });
+    parts.push({ kind: 'box', c: [x, seatY + 0.245, 0], s: [0.06, 0.025, 0.24], tone: 1, round: 0.01, color: DARK });
+  }
+  return parts;
 }
 
 type P2 = [number, number];

@@ -25,6 +25,10 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
     case 'pendant':
       body = <>{glow(50, 62)}<rect x={20} y={8} width={60} height={3} fill="#5a5e65" /><line x1={50} y1={11} x2={50} y2={42} stroke="#9aa0a8" strokeWidth={1.2} /><path d="M36 60 Q36 42 50 42 Q64 42 64 60 Z" {...metal} />{bulb(50, 60, 5)}</>;
       break;
+    case 'concrete':
+      body = <>{glow(50, 64)}<rect x={20} y={8} width={60} height={3} fill="#5a5e65" /><line x1={50} y1={11} x2={50} y2={34} stroke="#1c1c1e" strokeWidth={1.6} />
+        <path d="M42 34 L58 34 L58 47 L64 51 L64 66 L36 66 L36 51 L42 47 Z" fill="#9c9b97" stroke="#86857f" strokeWidth={0.8} />{bulb(50, 65, 4)}</>;
+      break;
     case 'paper':
       body = <>{glow(50, 54, 34)}<rect x={20} y={8} width={60} height={3} fill="#5a5e65" /><line x1={50} y1={11} x2={50} y2={30} stroke="#9aa0a8" strokeWidth={1.2} />
         <circle cx={50} cy={54} r={22} fill="#fbf4e4" stroke="#d8cbb0" strokeWidth={1} />

@@ -66,7 +66,7 @@ export interface Lamp {
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete';
 
 export interface LightingLook {
   id: Id;

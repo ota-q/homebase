@@ -316,6 +316,16 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       box(t0 + 0.02, t1 - 0.02, y0 + 0.02, y1 - 0.02, 'mirror', -0.03, 0.01);
       break;
     case 'railing': {
+      if (it.rail === 'woodbars') {
+        // a wooden handrail on black bars running all the way down to the floor, every bar the same, no posts
+        const h = it.height, rail = 0.05, nb = Math.max(1, Math.round((t1 - t0) / Math.max(0.04, it.barGap ?? BAR_GAP)));
+        for (let k = 0; k <= nb; k++) {
+          const t = Math.min(t1 - 0.009, Math.max(t0 + 0.009, t0 + ((t1 - t0) * k) / nb));
+          box(t - 0.009, t + 0.009, 0, h - rail, 'rail', WALL / 2 - 0.009, 0.018, BAR_BLACK);
+        }
+        box(t0, t1, h - rail, h, 'doorWood', WALL / 2 - 0.035, 0.07);
+        break;
+      }
       // glass railings: a pane between each pair of posts; bars: posts every 1.2 m
       const h = it.height, glassy = it.rail !== 'bars', posts = Math.max(1, glassy && it.railPanes ? Math.round(it.railPanes) : Math.ceil(it.width / 1.2));
       for (let k = 0; k <= posts; k++) {
@@ -405,6 +415,9 @@ export function stairRailColor(st: Stair, homeRail?: string): string {
   return luma(tread) < 0.45 ? RAIL_LIGHT : RAIL_DARK;
 }
 
+/** The black of the bars under a wooden handrail. */
+const BAR_BLACK = '#1c1d20';
+
 function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail?: string) {
   // the stairs' own paint goes on their treads; railings take their own colour, set apart from the treads
   const railColor = stairRailColor(st, homeRail);
@@ -449,6 +462,17 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
           const u = -S / 2 + (S * (k + 0.5)) / n;
           out.push({ c: at(u * Math.cos(pitch), off, mid + 0.45 + u * Math.sin(pitch)), s: [S / n - (n > 1 ? 0.03 : 0), 0.9, 0.012], ry, rz: pitch, m: railing });
         }
+      }
+      else if (railing === 'woodbars') {
+        // black bars of one thickness from each tread up to a wooden handrail (their own colours, whatever the stairs')
+        const gap = Math.max(0.04, st.barGap ?? BAR_GAP), count = Math.max(2, Math.round(L / gap));
+        for (let k = 0; k <= count; k++) {
+          const along = -L / 2 + run / 2 + ((L - run) * k) / count, step = Math.min(n - 1, Math.max(0, Math.floor((along + L / 2) / run)));
+          const foot = base + (step + 1) * r, head = base + r + (rise - r) * ((along + L / 2 - run / 2) / Math.max(1e-3, L - run)) + 0.9;
+          solids.push({ c: at(along, off, (foot + head) / 2), s: [0.018, head - foot, 0.018], ry, m: 'rail', color: BAR_BLACK });
+        }
+        solids.push({ c: at(0, off, mid + 0.925), s: [slope + run, 0.05, 0.07], ry, rz: pitch, m: 'doorWood' });
+        continue;
       }
       else if (railing === 'bars') {
         // balusters from each tread up to the handrail, spaced as asked

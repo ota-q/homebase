@@ -4,7 +4,7 @@ import { BAR_GAP, STAIR_FINISHES, STAIR_STYLES, type Stair, type StairFinish, ty
 import { updateStair } from '../lib/planEdit';
 import { stairRailColor } from '../lib/houseModel';
 
-const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', rail: 'Handrail', none: 'None' } as const;
+const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', woodbars: 'Wood & bars', rail: 'Handrail', none: 'None' } as const;
 const TURNS = { straight: 'Straight', left: 'Turn left', right: 'Turn right' } as const;
 const WALLS = { auto: 'Auto', left: 'Left', right: 'Right', none: 'Neither' } as const;
 
@@ -35,7 +35,7 @@ export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan
       {seg('Style', STAIR_STYLES, style, (k: StairStyle) => up({ style: k }))}
       {seg('Finish', STAIR_FINISHES, stair.finish ?? 'wood', (k: StairFinish) => up({ finish: k }))}
       {seg('Railing', RAILINGS, railing, (k) => up({ railing: k }))}
-      {railing === 'bars' && <BarGap gap={stair.barGap ?? BAR_GAP} onChange={(barGap) => up({ barGap })} />}
+      {(railing === 'bars' || railing === 'woodbars') && <BarGap gap={stair.barGap ?? BAR_GAP} onChange={(barGap) => up({ barGap })} />}
       {(railing === 'glass' || railing === 'frosted') && <Panes n={stair.panes ?? 1} onChange={(panes) => up({ panes })} />}
       {seg('Wall side (looking up)', WALLS, stair.wall ?? 'auto', (k) => up({ wall: k === 'auto' ? undefined : k }))}
       <div className="row" style={{ marginTop: 6 }}>

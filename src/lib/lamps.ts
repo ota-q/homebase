@@ -10,6 +10,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   floor: { label: 'Floor lamp', hint: 'Tap the floor' },
   pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
   paper: { label: 'Paper lantern', hint: 'Hangs from the ceiling over where you tap' },
+  concrete: { label: 'Concrete pendant', hint: 'Hangs from the ceiling over where you tap, on a black cord' },
   strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf (shines down), a floor or shelf top (shines up), or a wall (shines out of it)' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
@@ -51,6 +52,7 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     case 'desk': return { position: [x, y + 0.36, z], mount: y, yaw: -(plan?.angle ?? 0) };
     case 'floor': return { position: [x, (plan?.levels[level]?.y ?? y) + 1.5, z], mount: plan?.levels[level]?.y ?? y };
     case 'pendant': return { position: [x, Math.max(y + 0.9, ceil - 0.7), z], mount: ceil };
+    case 'concrete': return { position: [x, Math.max(y + 0.9, ceil - 0.75), z], mount: ceil };
     case 'paper': return { position: [x, Math.max(y + 0.9, ceil - 0.65), z], mount: ceil };
     case 'pot': return { position: [x, ceil - 0.03, z], mount: ceil };
     // a ceiling rail square to the main walls (three turns the other way to the plan)

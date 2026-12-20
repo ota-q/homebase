@@ -10,6 +10,16 @@ export function unitStep(u: Units, fine = false): number {
   return fine ? 0.001 : 0.01;
 }
 
+/**
+ * How far one press of an arrow key moves something: 5 mm (¼ in); with Shift ten times that, with Alt (Option)
+ * the finest step, 1 mm (¹⁄₁₆ in).
+ */
+export function arrowStep(u: Units, keys: { shiftKey?: boolean; altKey?: boolean }): number {
+  const imperial = u === 'in' || u === 'ftin';
+  const one = keys.altKey ? (imperial ? IN / 16 : 0.001) : imperial ? IN / 4 : 0.005;
+  return one * (keys.shiftKey ? 10 : 1);
+}
+
 /** A length for reading: "1.25 m", "125 cm", "49¼ in", "4′ 1¼″". */
 export function fmtLen(m: number, u: Units): string {
   if (!Number.isFinite(m)) return '';

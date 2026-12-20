@@ -136,12 +136,13 @@ function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallIt
     const gap = it.barGap ?? BAR_GAP;
     return (
       <>
-        <div className="seg seg3" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
+        <div className="seg seg4" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
           <button className={!it.rail || it.rail === 'glass' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
           <button className={it.rail === 'frosted' ? 'active' : ''} onClick={() => up({ rail: 'frosted' })}>Frosted</button>
           <button className={it.rail === 'bars' ? 'active' : ''} onClick={() => up({ rail: 'bars' })}>Bars</button>
+          <button className={it.rail === 'woodbars' ? 'active' : ''} onClick={() => up({ rail: 'woodbars' })}>Wood &amp; bars</button>
         </div>
-        {it.rail === 'bars' ? <BarGap gap={gap} onChange={(barGap) => up({ barGap })} /> : <Panes n={it.railPanes ?? Math.max(1, Math.ceil(it.width / 1.2))} onChange={(railPanes) => up({ railPanes })} />}
+        {it.rail === 'bars' || it.rail === 'woodbars' ? <BarGap gap={gap} onChange={(barGap) => up({ barGap })} /> : <Panes n={it.railPanes ?? Math.max(1, Math.ceil(it.width / 1.2))} onChange={(railPanes) => up({ railPanes })} />}
       </>
     );
   }

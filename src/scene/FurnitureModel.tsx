@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { extent, fabricColor, furnitureParts, layBox, lieRotation, uprightExtent, type FabricPart, type Furniture, type Part } from '../lib/furniture';
+import { extent, fabricColor, furnitureParts, layBox, lieRotation, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part } from '../lib/furniture';
 import { clothMaps, motifTexture } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
@@ -56,6 +56,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
   const box = useMemo(() => (f.shape === 'rug' ? { min: [-f.size[0] / 2, 0, -f.size[2] / 2], max: [f.size[0] / 2, f.size[1], f.size[2] / 2] } : extent(f)), [f]);
   const lay = useMemo(() => ({ lie: f.shape === 'rug' ? undefined : f.lie, offset: f.lie && f.shape !== 'rug' ? layBox(f.lie, uprightExtent(f)).offset : [0, 0, 0] as [number, number, number] }), [f]);
+  const tilt = useMemo(() => tiltPivot(f, box as Parameters<typeof tiltPivot>[1]), [f, box]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
@@ -77,6 +78,8 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   };
   return (
     <group ref={root} position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
+      {/* tilted forward or back on the edge it rests on (see tiltPivot) */}
+      <group position={tilt.pivot} rotation={[tilt.angle, 0, 0]}><group position={[-tilt.pivot[0], -tilt.pivot[1], -tilt.pivot[2]]}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
       {selected && (
         <mesh position={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]} raycast={() => null}>
@@ -216,6 +219,7 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
         );
       })}
       </group>
+      </group></group>
     </group>
   );
 }

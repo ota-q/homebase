@@ -11,7 +11,7 @@ import { onStair } from '../lib/stairs';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
 import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
-import { fmtLen, unitStep } from '../lib/units';
+import { arrowStep, fmtLen } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
 import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight } from '../lib/pieceLight';
@@ -582,7 +582,7 @@ function WallPickLayer({ plan }: { plan: Plan }) {
         const cam = cameraRef.current, right = new THREE.Vector3(1, 0, 0);
         if (cam) right.applyQuaternion(cam.quaternion);
         const way = Math.sign(right.x * w.u[0] + right.z * w.u[1]) || 1;
-        const step = unitStep(useView.getState().units) * (e.shiftKey ? 10 : 1) * way * (e.key === 'ArrowRight' ? 1 : -1);
+        const step = arrowStep(useView.getState().units, e) * way * (e.key === 'ArrowRight' ? 1 : -1);
         const L = edgeLength(l.pts, f.item.edge), half = f.item.kind === 'railing' ? 0 : f.item.width / 2;
         const d = Math.max(half, Math.min(L - half, f.item.d + step));
         usePlan.getState().change(updateItem(p, item.level, item.id, { d: Math.round(d * 1000) / 1000, auto: false }));
@@ -982,10 +982,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
 
 /**
  * Where an arrow key moves something: away from you, towards you, left or right as the 3D view faces,
- * along the nearer of the plan's two wall directions. One step is 1 cm (or an inch); Shift is ten.
+ * along the nearer of the plan's two wall directions. One step is 5 mm (¼ in); Shift is ten, Alt the finest (see arrowStep).
  */
 function nudge(e: KeyboardEvent, at: [number, number], plan: Plan): [number, number] {
-  const u = useView.getState().units, step = unitStep(u) * (e.shiftKey ? 10 : 1);
+  const step = arrowStep(useView.getState().units, e);
   const cam = cameraRef.current, fwd = new THREE.Vector3(0, 0, -1);
   if (cam) cam.getWorldDirection(fwd);
   // the plan's axes, and which one is nearest the view's forward

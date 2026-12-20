@@ -44,8 +44,8 @@ export interface WallItem {
   slide?: number;
   /** Doors: what the leaf is made of; unset = painted. */
   make?: DoorMake;
-  /** Railings: glass panels (default) or bars. */
-  rail?: 'glass' | 'frosted' | 'bars';
+  /** Railings: glass panels (default), bars, or black bars under a wooden handrail. */
+  rail?: 'glass' | 'frosted' | 'bars' | 'woodbars';
   /** Glass railings: how many panes along it (unset: one per 1.2 m). */
   railPanes?: number;
   /** Railings with bars: space between bars, m. */
@@ -92,7 +92,7 @@ export interface Stair {
   style?: StairStyle;
   /** which side runs along a wall (looking up the stairs); found from the plan when unset */
   wall?: 'left' | 'right' | 'none';
-  railing?: 'none' | 'glass' | 'frosted' | 'rail' | 'bars';
+  railing?: 'none' | 'glass' | 'frosted' | 'rail' | 'bars' | 'woodbars';
   /** Glass railings: panes along each flight (unset: one). */
   panes?: number;
   /** Railing bars: space between them, m. */

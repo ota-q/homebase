@@ -10,7 +10,7 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
-import { CATALOG } from '../lib/furniture';
+import { CATALOG, MAX_PITCH, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -194,6 +194,27 @@ function StickerOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit
   );
 }
 
+/** Tip a piece forward or back: a slider like Turn's, right under how it stands. A wall speaker tips on its bracket. */
+function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const own = piece.shape === 'speaker', max = own ? SPEAKER_TILT : MAX_PITCH, deg = Math.round(piece.pitch ?? 0);
+  const to = (v: number) => { const d = Math.max(-max, Math.min(max, Math.round(v))); edit({ pitch: d || undefined }); };
+  return (
+    <>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor={'tilt' + piece.id}>Tilt</label>
+        <input id={'tilt' + piece.id} type="range" min={-max} max={max} step={1} value={deg} onChange={(e) => to(+e.target.value)} />
+        <input type="number" className="deg" aria-label="Tilt, degrees" min={-max} max={max} value={deg} onChange={(e) => to(+e.target.value)} />
+      </div>
+      <div className="btnrow">
+        <button className="pill" onClick={() => to(deg - 5)}>Back 5°</button>
+        <button className="pill" onClick={() => to(deg + 5)}>Forward 5°</button>
+        <button className="pill" onClick={() => to(0)}>Level</button>
+      </div>
+      {!compact && <p className="note">{own ? 'The speaker tips on its bracket’s hinge: forward to face down into the room, back to face up.' : 'Forward tips its top towards its front, back the other way. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.'}</p>}
+    </>
+  );
+}
+
 /** Load a picture (a file or a data URL) as an image. */
 async function loadImage(src: string): Promise<HTMLImageElement> {
   const img = new Image();
@@ -373,6 +394,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
             {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
           </div>
           {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+          <Tilt piece={piece} edit={edit} compact={compact} />
         </>
       )}
       <p className="note">IKEA's own model, in its own colours and materials. A different size stretches it.{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
@@ -393,6 +415,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
             {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
           </div>
           {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+          <Tilt piece={piece} edit={edit} compact={compact} />
         </>
       )}
       <div className="seglabel">Colour</div>
@@ -457,6 +480,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         }} />
       )}
       {piece.shape === 'nightlight' && <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
+      {piece.shape === 'hvac' && <Seg label="Grille" value={piece.variant === 'plain' ? 'plain' : 'grille'} options={{ grille: 'With grille', plain: 'Door only' }} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
       {piece.shape === 'projector' && (

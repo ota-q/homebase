@@ -109,7 +109,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'table': { const h = y - mount; return [[0, -h / 2 + 0.07, 0], [0.36, h + 0.2, 0.36]]; }
     case 'desk': { const h = y - mount; return [[0, (0.14 - h) / 2, -0.12], [0.24, h + 0.14, 0.42]]; }
     case 'floor': { const h = y - mount; return [[0, -h / 2 + 0.1, 0], [0.48, h + 0.28, 0.48]]; }
-    case 'pendant': case 'paper': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
+    case 'pendant': case 'paper': case 'concrete': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
     case 'puck': return l.sideways ? [[0, 0, 0], [0.1, 0.1, 0.03]] : [[0, 0, 0], [0.1, 0.03, 0.1]];
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
@@ -120,6 +120,9 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     default: return [[0, 0, 0], [0.2, 0.2, 0.2]];
   }
 }
+
+/** A concrete pendant's shade, from its open rim up: a wider skirt, a shoulder, then the narrower neck, closed at the top. */
+const CONCRETE_SHADE: [number, number][] = [[0.94, 0], [1, 0.03], [1, 0.46], [0.97, 0.5], [0.72, 0.56], [0.7, 0.6], [0.7, 0.98], [0.66, 1], [0, 1]];
 
 /**
  * One lamp: its fixture and its light, tagged so a tap can pick it. A picked lamp glows inside a bright box,
@@ -201,6 +204,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       );
     }
     case 'pendant':
+    case 'concrete':
     case 'paper': {
       const cord = Math.max(0.05, mount - y);
       return (
@@ -215,6 +219,15 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
               </mesh>
               <mesh position={[0, 0.205, 0]}><cylinderGeometry args={[0.035, 0.035, 0.012, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
               <mesh position={[0, -0.205, 0]}><cylinderGeometry args={[0.05, 0.05, 0.01, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+            </>
+          ) : f === 'concrete' ? (
+            <>
+              {/* a cast concrete shade: a narrow neck stepping out to a wider skirt, open below; a black cup where the cord goes in */}
+              <mesh geometry={latheGeometry(CONCRETE_SHADE, 2, 40)} position={[0, 0.075, 0]} scale={[0.055, 0.16, 0.055]} castShadow>
+                <meshStandardMaterial color="#9c9b97" roughness={1} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 0.158, 0]}><cylinderGeometry args={[0.009, 0.009, 0.006, 16]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
+              <mesh position={[0, 0.02, 0]}><sphereGeometry args={[0.026, 12, 10]} />{glow}</mesh>
             </>
           ) : (
             <mesh position={[0, 0.06, 0]} castShadow><cylinderGeometry args={[0.05, 0.2, 0.18, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.45} metalness={0.4} /></mesh>
