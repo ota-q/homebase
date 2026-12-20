@@ -9,11 +9,15 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Turn and pan in every tab**: drag the house to turn and tilt the view, drag off it to pan, in Furniture, Floors and Lighting too. A tap still does the tab's job.
 - **Pick through see-through walls**: with see-through walls on, taps reach the furniture, stairs, doors and windows behind them (in Walls and Floors, taps still land on the walls).
 - **Tap empty space to let go** of the picked piece, stairs, door or wall; its card fades out.
+- **Screens**: a computer monitor, a wide monitor, a laptop and a wall-mounted TV join the TV. Turn a screen on (Furniture panel, or the piece's card) and it lights up and glows on what's around it. Upload a GIF to play on it, or a picture to show; **Plain screen** goes back to the default desktop.
+- **Dishwasher** in the kitchen pieces.
+- **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- Walls, floors and ceilings no longer flicker while you turn, pan or zoom where two rooms share a wall or meet at a corner.
 - An uploaded picture now always shows in its frame (and a frameless canvas wraps the picture round its edges); a picked picture keeps its own colours.
 
 ## 2026-12-20: Walls tab, doors in 3D, mirrors, pictures, kitchen, units

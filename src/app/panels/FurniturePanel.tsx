@@ -8,7 +8,7 @@ import { ProductImport } from '../ProductImport';
 import { useView } from '../../store/useView';
 import { angleFor, turnOf } from '../../lib/furnitureMove';
 import { PAINTS } from '../../lib/paints';
-import { FRAME, MIRROR_SHAPES, PLANTS, SHAPES, STAIR_ENTRIES, type FurnitureType, type MirrorShape, type PlantKind } from '../../lib/furniture';
+import { FRAME, MIRROR_SHAPES, MOUNTED, PLANTS, SHAPES, STAIR_ENTRIES, furnitureParts, type FurnitureType, type MirrorShape, type PlantKind } from '../../lib/furniture';
 import { useThumbnail } from '../../scene/thumbnails';
 import { FINISHES, POTS, type Finish } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
@@ -83,6 +83,49 @@ async function smallImage(file: File, max = 1024): Promise<{ url: string; aspect
   } finally {
     URL.revokeObjectURL(src);
   }
+}
+
+/** Read a file as a data URL. */
+const dataUrl = (file: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+/** Biggest GIF kept with the plan, bytes (they're stored as they are, so they keep playing). */
+const MAX_GIF = 8 * 1024 * 1024;
+
+/** TVs, monitors and laptops: the screen on or off, and what it shows (a picture, or a GIF that plays). */
+function ScreenOptions({ piece, edit }: { piece: Furniture; edit: (patch: Partial<Furniture>) => void }) {
+  const [busy, setBusy] = useState('');
+  return (
+    <>
+      <div className="seglabel">Screen</div>
+      <div className="seg seg2" role="group" aria-label="Screen">
+        <button className={!piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: false })}>Off</button>
+        <button className={piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: true })}>On</button>
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <label className="pill filepick">
+          {piece.media ? 'Change what it shows' : 'Show a GIF or picture'}
+          <input type="file" accept="image/gif,image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+              if (file.type === 'image/gif') {
+                if (file.size > MAX_GIF) return setBusy(`That GIF is ${(file.size / 1048576).toFixed(1)} MB: choose one under 8 MB.`);
+                edit({ media: await dataUrl(file), screenOn: true });
+              } else {
+                edit({ media: (await smallImage(file, 1280)).url, screenOn: true });
+              }
+              setBusy('');
+            } catch {
+              setBusy('Could not read that file. Try a GIF, JPEG or PNG.');
+            }
+          }} />
+        </label>
+        {piece.media && <button className="link" onClick={() => edit({ media: undefined })}>Plain screen</button>}
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <p className="note">A lit screen glows and lights what's in front of it. GIFs play (in browsers that can decode them frame by frame; others show the first frame).</p>
+    </>
+  );
 }
 
 /** Mirrors and pictures: outline, frame width (or none), and the picture itself. */
@@ -169,7 +212,7 @@ export function FurniturePanel() {
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
             <Thumb type={c} />
             <span>{c.name}</span>
-            <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? ` · on the wall` : ''}</small>
+            <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? (MOUNTED.includes(c.shape) ? ' · on the wall' : ` · ${Math.round(c.lift * 100)} cm up`) : ''}</small>
             {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}
             {!c.builtIn && (
               <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); void removeFromCatalog(c.id); }}>×</span>
@@ -219,6 +262,7 @@ export function FurniturePanel() {
             </>
           )}
           {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
+          {furnitureParts(piece).some((p) => p.screen) && <ScreenOptions piece={piece} edit={edit} />}
           {piece.shape === 'rail' && (
             <div className="seg seg2" role="group" aria-label="Clothes" style={{ marginTop: 8 }}>
               <button className={piece.variant !== 'bare' ? 'active' : ''} onClick={() => edit({ variant: undefined })}>With clothes</button>
@@ -241,6 +285,7 @@ export function FurniturePanel() {
                 name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}),
                 ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
+                ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
               });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>

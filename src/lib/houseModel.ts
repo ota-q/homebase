@@ -70,23 +70,27 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   const below: Edge[] = [];
   const style = plan.style ?? {};
   const through = openingsOf(plan);
+  let nth = 0;
   plan.levels.forEach((lvl, li) => {
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
     lvl.rooms.forEach((room) => {
+      // each room's walls and floor sit a hair apart from the next room's, so where two rooms' walls or
+      // floors overlap (a shared wall, a doorway) no two faces share a plane and flicker as the view moves
+      const hair = JITTER * (nth++ % 6);
       const outdoor = room.kind === 'balcony';
       // a stairwell through this floor over each flight that climbs to it from below
       const wells = li > 0 ? (plan.levels[li - 1].stairs ?? []).filter((st) => Math.abs(plan.levels[li - 1].y + st.rise - yL) < 0.3).map(stairFootprint).filter((c) => c.every((q) => inside(room.outline, q))) : [];
       // floors and ceilings reach in under the walls: no gap at the edges for light to leak through
       const under = offsetLoop(room.outline, WALL * 0.95);
-      surfaces.push({ outline: under, holes: [...room.holes, ...wells], y: yL, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
+      surfaces.push({ outline: under, holes: [...room.holes, ...wells], y: yL + hair / 4, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
       const ceil = roomCeiling(room, lvl);
-      if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil, kind: 'ceiling' });
+      if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil - hair / 4, kind: 'ceiling' });
       [room.outline, ...room.holes].forEach((loop, k) => {
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor });
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
@@ -96,7 +100,9 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   return { solids, surfaces };
 }
 
-interface Paints { paint?: string; edge?: (i: number) => string | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean }
+interface Paints { paint?: string; edge?: (i: number) => string | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number }
+/** Step between neighbouring rooms' wall faces, m (see `hair`). */
+const JITTER = 0.0008;
 
 /** Subtracts intervals from [lo, hi]. */
 function subtract(lo: number, hi: number, cuts: [number, number][]): [number, number][] {
@@ -177,7 +183,10 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       out.push({ c: [hx + lx * mid, yL + (y0 + y1) / 2, hz + lz * mid], s: [w1 - w0, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}) });
     };
     // runs a hair past both ends so neighbouring walls overlap: no seam at the corners
-    const start = convex[i] ? -WALL : -0.004, end = L + (convex[(i + 1) % n] ? WALL : 0.004);
+    // at an outside corner both walls reach round it, one 1.5 mm and the other 3 mm short of the full
+    // thickness, so the end of one never lies in the plane of the other's face (that flickers)
+    const start = convex[i] ? -(WALL - 0.003) : -0.004, end = L + (convex[(i + 1) % n] ? WALL - 0.0015 : 0.004);
+    const hair = paints.hair ?? 0;
     // what each item takes out of the wall, as a rectangle: items may sit side by side or one above another
     const holes = onEdge
       .filter((it) => cutsWall(it.kind))
@@ -190,7 +199,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       if (q - p < 1e-4 || H < 0.05) continue;
       const cut = holes.filter((h) => h.t0 < m && m < h.t1).map((h) => [h.lo, h.hi] as [number, number]);
       for (const [y0, y1] of subtract(0, H, cut)) {
-        box(p, q, y0, y1, 'wall');
+        box(p, q, y0, y1 >= H - 1e-6 ? H - hair : y1, 'wall', 0, WALL - hair);
         // skirting along the room side where the wall meets the floor
         if (paints.indoor && y0 < 0.01 && H >= 1.3 && q - p > 0.05) box(Math.max(p, 0), Math.min(q, L), 0, Math.min(SKIRT, y1), 'trim', -SKIRT_D, SKIRT_D);
       }

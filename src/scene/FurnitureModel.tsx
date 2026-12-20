@@ -4,6 +4,7 @@ import { Edges, RoundedBox } from '@react-three/drei';
 import { furnitureParts, type Furniture, type Part } from '../lib/furniture';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
+import { useScreen } from './screenMedia';
 import { useThree } from '@react-three/fiber';
 
 export function tint(color: string, tone: number) {
@@ -15,7 +16,7 @@ export function tint(color: string, tone: number) {
 
 /** Which parts take the finish: the hard ones, or all of them when a piece is soft all over (a rug, a pouf). */
 export function finishedParts(parts: Part[]): boolean[] {
-  const own = (p: Part) => p.pot || p.mirror || p.art || p.dark;
+  const own = (p: Part) => p.pot || p.mirror || p.art || p.dark || p.screen;
   const hard = parts.some((p) => !p.soft && !own(p));
   return parts.map((p) => !own(p) && (hard ? !p.soft : true));
 }
@@ -50,7 +51,9 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
   const art = useArt(parts.some((p) => p.art) ? f.art ?? '' : undefined);
-  const env = useMemo(() => (parts.some((p) => p.mirror || p.dark) ? roomEnv(gl) : null), [parts, gl]);
+  const env = useMemo(() => (parts.some((p) => p.mirror || p.dark || p.screen) ? roomEnv(gl) : null), [parts, gl]);
+  const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
+  const shown = useScreen(f.media, on);
   return (
     <group position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
@@ -61,19 +64,28 @@ export function FurniturePiece({ f, y, selected }: { f: Furniture; y: number; se
           <Edges color="#ffc27a" raycast={() => null} />
         </mesh>
       )}
+      {on && screens.map((p, i) => {
+        // a lit screen throws a soft light on what's in front of it
+        const r = p.rot?.[0] ?? 0, area = p.s[0] * p.s[1];
+        return <pointLight key={'l' + i} position={[p.c[0], p.c[1] - Math.sin(r) * 0.25, p.c[2] + Math.cos(r) * 0.25]} color="#cfdcff" intensity={Math.min(2.2, 0.6 + area * 2)} distance={Math.max(1.5, Math.sqrt(area) * 4)} decay={2} />;
+      })}
       {parts.map((p, i) => {
         const fin = look && takes[i] ? look : undefined;
         const color = p.pot && f.pot ? tint(f.pot, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
         const glass = fin?.kind === 'glass';
         const lit = { emissive: selected ? '#ffb45c' : '#000000', emissiveIntensity: selected ? 0.35 : 0 };
         // mirror glass, the picture, and dark glass have looks of their own
-        const own = p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
+        const own = p.screen ? (on && shown
+          // lit: the picture glows by itself; off: black glass
+          ? <meshStandardMaterial key={shown.uuid} color="#000000" emissive="#ffffff" emissiveMap={shown} emissiveIntensity={1.15} roughness={0.25} toneMapped={false} />
+          : <meshStandardMaterial color="#0c0d10" roughness={0.08} metalness={0.3} envMap={env} envMapIntensity={0.5} {...lit} />)
+          : p.mirror ? <meshStandardMaterial color="#f4f6f8" metalness={1} roughness={0.04} envMap={env} envMapIntensity={1.1} {...lit} />
           : p.art ? <meshStandardMaterial key={art?.uuid} color="#ffffff" map={art} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} roughness={0.7} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
               : null;
         if (p.kind === 'plate') {
           return (
-            <mesh key={i} geometry={plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0)} position={p.c} castShadow receiveShadow dispose={null}>
+            <mesh key={i} geometry={plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0)} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]} castShadow={!p.screen} receiveShadow dispose={null}>
               {own ?? <meshStandardMaterial color={color} map={fin && map ? map : null} roughness={fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.7} metalness={fin?.kind === 'metal' ? 0.85 : 0} {...lit} />}
             </mesh>
           );

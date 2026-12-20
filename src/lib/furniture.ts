@@ -8,7 +8,8 @@ import type { Finish } from './finishes';
 export type Shape =
   | 'sofa' | 'sectional' | 'armchair' | 'bed' | 'table' | 'chair' | 'stool' | 'bench' | 'desk' | 'cabinet' | 'shelf' | 'rug' | 'plant' | 'lamp' | 'box' | 'tv' | 'counter'
   | 'toilet' | 'bathtub' | 'sink' | 'vanity' | 'standdesk' | 'wallshelf' | 'wallcab' | 'fridge' | 'record' | 'console' | 'rail' | 'washer' | 'dryer'
-  | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers';
+  | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
+  | 'monitor' | 'laptop' | 'walltv' | 'dishwasher';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -21,10 +22,11 @@ export const SHAPES: Record<Shape, string> = {
   console: 'Low console, credenza or media console', rail: 'Clothes rail', washer: 'Washing machine', dryer: 'Tumble dryer',
   mirror: 'Mirror (wall or floor)', picture: 'Picture frame, painting or poster', stove: 'Stove, range or cooker with oven', oven: 'Built-in wall oven',
   bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
+  monitor: 'Computer monitor or all-in-one computer', laptop: 'Laptop (open)', walltv: 'Wall-mounted TV', dishwasher: 'Dishwasher',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv'];
 
 /** Mirrors come rectangular, with rounded corners, or round. */
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
@@ -59,6 +61,9 @@ export interface Furniture {
   frame?: number;
   /** Pictures: the image in the frame (a small data URL), else a made-up painting. */
   art?: string;
+  /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). */
+  screenOn?: boolean;
+  media?: string;
 }
 
 export type PlantKind = 'bush' | 'fiddle' | 'monstera' | 'snake' | 'cactus' | 'olive' | 'palm' | 'trailing' | 'succulent';
@@ -84,6 +89,8 @@ export interface FurnitureType {
   pot?: string;
   frame?: number;
   art?: string;
+  screenOn?: boolean;
+  media?: string;
 }
 
 export const CATALOG: FurnitureType[] = [
@@ -132,6 +139,11 @@ export const CATALOG: FurnitureType[] = [
   { id: 'oven', name: 'Wall oven', shape: 'oven', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
   { id: 'microwave', name: 'Microwave', shape: 'microwave', size: [0.5, 0.3, 0.38], color: '#2b2d31', lift: 0.92 },
   { id: 'ricecooker', name: 'Rice cooker', shape: 'ricecooker', size: [0.28, 0.26, 0.3], color: '#f1f1ef', lift: 0.92 },
+  { id: 'dishwasher', name: 'Dishwasher', shape: 'dishwasher', size: [0.6, 0.85, 0.58], color: '#cfd1d4' },
+  { id: 'monitor', name: 'Computer monitor', shape: 'monitor', size: [0.62, 0.46, 0.2], color: '#26282c', lift: 0.75 },
+  { id: 'monitorwide', name: 'Wide monitor', shape: 'monitor', size: [0.86, 0.48, 0.24], color: '#26282c', lift: 0.75 },
+  { id: 'laptop', name: 'Laptop', shape: 'laptop', size: [0.34, 0.23, 0.24], color: '#b9bcc0', lift: 0.75 },
+  { id: 'walltv', name: 'Wall-mounted TV', shape: 'walltv', size: [1.45, 0.84, 0.05], color: '#1f2124', lift: 1.0 },
   { id: 'bin', name: 'Trash bin', shape: 'bin', size: [0.3, 0.65, 0.3], color: '#b9bcc0' },
   { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da' },
   { id: 'fridge', name: 'Fridge', shape: 'fridge', size: [0.7, 1.85, 0.7], color: '#cfd1d4' },
@@ -160,6 +172,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
     ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.pot ? { pot: type.pot } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
+    ...(type.screenOn ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}),
   };
 }
 
@@ -201,6 +214,8 @@ export interface Part {
   art?: boolean;
   /** glass, a cooktop or a display: dark and glossy whatever the piece's colour */
   dark?: boolean;
+  /** a device's screen (a plate facing front): dark glass when off, lit with its picture when on */
+  screen?: boolean;
 }
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
@@ -280,8 +295,51 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       for (let k = 0; k <= n; k++) parts.push(box(0, Math.min(h - 0.01, (h * k) / n + 0.01), 0, w, 0.02, d));
       return parts;
     }
-    case 'tv':
-      return [box(0, h / 2, 0, w, h, d), box(0, h + 0.45, -d / 2 + 0.1, Math.min(w * 0.85, 1.45), 0.84, 0.04, 0.15)];
+    case 'tv': {
+      // a stand with a TV on it
+      const tw = Math.min(w * 0.85, 1.45), th = 0.84, z = -d / 2 + 0.1;
+      return [
+        box(0, h / 2, 0, w, h, d), box(0, h + 0.025, z, 0.3, 0.05, 0.2, 0.2), box(0, h + 0.06, z, 0.06, 0.08, 0.03, 0.2),
+        box(0, h + 0.1 + th / 2, z, tw, th, 0.04, 0.15),
+        { kind: 'plate', c: [0, h + 0.1 + th / 2, z + 0.021], s: [tw - 0.02, th - 0.02, 0.002], tone: 1, screen: true },
+      ];
+    }
+    case 'walltv':
+      return [
+        box(0, h / 2, -0.005, w, h, d - 0.01, 0.6),
+        { kind: 'plate', c: [0, h / 2, d / 2 - 0.004], s: [w - 0.016, h - 0.016, 0.002], tone: 1, screen: true },
+      ];
+    case 'monitor': {
+      // a stand, its neck, and the panel at the back with the screen facing front
+      const ph = Math.min(h * 0.78, w * 0.62), py = h - ph / 2, pz = -d / 2 + 0.06, depth = 0.03;
+      return [
+        box(0, 0.006, -d / 2 + d * 0.45, Math.min(0.26, w * 0.4), 0.012, d * 0.8, 0.9),
+        box(0, (py - ph / 4) / 2 + 0.012, pz - 0.025, 0.05, py - ph / 4, 0.025, 0.9),
+        box(0, py, pz, w, ph, depth),
+        { kind: 'plate', c: [0, py + 0.006, pz + depth / 2 + 0.001], s: [w - 0.02, ph - 0.032, 0.002], tone: 1, screen: true },
+      ];
+    }
+    case 'laptop': {
+      // the base, and the lid leaning back from a hinge at the back
+      const t = 0.016, a = 0.3, lid = Math.max(0.05, (h - t) / Math.cos(a)), hz = -d / 2 + 0.008;
+      const cy = t + (lid / 2) * Math.cos(a), cz = hz - (lid / 2) * Math.sin(a);
+      const n: [number, number] = [Math.sin(a), Math.cos(a)]; // the screen's facing: forward and up
+      return [
+        box(0, t / 2, 0, w, t, d),
+        { ...box(0, t + 0.0005, 0.02, w * 0.86, 0.001, d * 0.45, 0.35) },
+        box(0, t + 0.0005, d / 2 - 0.05, w * 0.3, 0.001, 0.06, 0.8),
+        { kind: 'box', c: [0, cy, cz], s: [w, lid, 0.008], tone: 1, rot: [-a, 0, 0] },
+        { kind: 'plate', c: [0, cy + n[0] * 0 + 0.0045 * n[0], cz + 0.0045 * n[1]], s: [w - 0.03, lid - 0.03, 0.002], tone: 1, screen: true, rot: [-a, 0, 0] },
+      ];
+    }
+    case 'dishwasher':
+      return [
+        box(0, h / 2, -0.01, w, h, d - 0.02, 0.95),
+        box(0, (h - 0.1) / 2 + 0.05, d / 2 - 0.01, w - 0.01, h - 0.14, 0.02, 1.04),
+        box(0, h - 0.045, d / 2 - 0.01, w - 0.01, 0.07, 0.02, 0.75),
+        box(0, h - 0.13, d / 2 + 0.015, w * 0.7, 0.02, 0.02, 0.55),
+        box(0, 0.025, d / 2 - 0.03, w - 0.02, 0.05, 0.02, 0.4),
+      ];
     case 'counter':
       return [box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), box(0, h - 0.02, 0, w, 0.04, d, 1.15)];
     case 'rug':

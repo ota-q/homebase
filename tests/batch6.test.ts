@@ -102,3 +102,22 @@ describe('units', () => {
     expect(parseLen('35 in', 'm')).toBeCloseTo(0.889);
   });
 });
+
+describe('screens and flicker', () => {
+  it('TVs, monitors and laptops have a screen; a dishwasher does not', () => {
+    for (const shape of ['tv', 'walltv', 'monitor', 'laptop'] as const) {
+      const c = CATALOG.find((x) => x.shape === shape)!;
+      expect(furnitureParts(c).filter((p) => p.screen)).toHaveLength(1);
+    }
+    expect(furnitureParts(CATALOG.find((x) => x.id === 'dishwasher')!).some((p) => p.screen)).toBe(false);
+  });
+  it('two rooms with a shared wall line never put wall faces in the same plane', () => {
+    const b = { ...sq(2.6), outline: [[0, -0.1], [4, -0.1], [4, -3], [0, -3]].reverse() as [number, number][] };
+    const p: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [sq(2.6), b] }] };
+    const onLine = houseModel(p).solids.filter((s) => s.m === 'wall' && Math.abs(s.c[2] + 0.05) < 0.01 && s.s[0] > 1);
+    expect(onLine.length).toBe(2);
+    const faces = onLine.map((s) => [s.c[2] - s.s[2] / 2, s.c[2] + s.s[2] / 2, s.c[1] + s.s[1] / 2]);
+    expect(Math.abs(faces[0][0] - faces[1][0]) + Math.abs(faces[0][1] - faces[1][1])).toBeGreaterThan(0.0005);
+    expect(Math.abs(faces[0][2] - faces[1][2])).toBeGreaterThan(0.0005);
+  });
+});

@@ -12,7 +12,7 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { fmtLen, unitStep } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { placeFurniture, type Furniture } from '../lib/furniture';
+import { furnitureParts, MOUNTED, placeFurniture, type Furniture } from '../lib/furniture';
 import { placeLamp } from '../lib/lamps';
 import { angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Plan } from '../db/schema';
@@ -352,6 +352,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         <div className="row">
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
           <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+          {furnitureParts(f).some((p) => p.screen) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{f.screenOn ? 'Screen off' : 'Screen on'}</button>}
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>
         <small className="mute">Drag or use the arrow keys to move it</small>
@@ -592,6 +593,20 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (!hit || !plan) return t.set({ selected: undefined, stair: undefined });
       let o: THREE.Object3D | null = hit.object;
       while (o && !o.userData.furnitureId) o = o.parent;
+      const ready = usePresets.getState().catalog.find((c) => c.id === t.armed);
+      if (o && ready && !MOUNTED.includes(ready.shape)) {
+        // a piece tapped while another is ready to place: set the new one on top of it (a monitor on a desk)
+        const under = (plan.furniture ?? []).find((x) => x.id === o!.userData.furnitureId);
+        if (under && under.shape !== 'rug') {
+          let f = placeFurniture(ready, under.level, [Math.round(hit.point.x * 100) / 100, Math.round(hit.point.z * 100) / 100], under.angle);
+          f = { ...f, lift: Math.round(((under.lift ?? 0) + under.size[1]) * 1000) / 1000 };
+          const inside = placeInRoom(plan, f);
+          if (!inside) return onMessage('Place it inside a room.');
+          usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), { ...f, at: inside }] });
+          t.set({ selected: f.id, armed: undefined });
+          return onMessage(`${ready.name} placed on the ${under.name.toLowerCase()}.`);
+        }
+      }
       if (o) return t.set({ selected: o.userData.furnitureId, stair: undefined });
       const stairs = STAIR_ENTRIES.find((x) => x.id === t.armed);
       if (stairs) {
@@ -714,7 +729,8 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       shadows="soft"
       dpr={[1, 2]}
       camera={{ position: [4.5, 4, 5], fov: 50, near: 0.05, far: 300 }}
-      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      // a logarithmic depth buffer keeps near-together faces apart at any distance (no flicker as the view moves)
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, logarithmicDepthBuffer: true }}
       style={{ cursor: action ? (tool === 'furniture' && useTool.getState().armed ? 'copy' : 'crosshair') : 'default' }}
       // a tap on empty space (not a drag) lets go of whatever was picked
       onPointerMissed={(e) => { if (e.type === 'click') useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined }); }}

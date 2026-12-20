@@ -31,14 +31,14 @@ function draw(type: FurnitureType): string {
   scene.add(sun);
   const parts = furnitureParts(type), takes = finishedParts(parts);
   const look = type.finish ? FINISHES[type.finish] : undefined, map = type.finish ? finishTexture(type.finish) : null;
-  const env = parts.some((p) => p.mirror || p.dark) ? roomEnv(renderer) : null;
+  const env = parts.some((p) => p.mirror || p.dark || p.screen) ? roomEnv(renderer) : null;
   const group = new THREE.Group();
   parts.forEach((p, i) => {
     const fin = look && takes[i] ? look : undefined;
     const color = p.pot && type.pot ? tint(type.pot, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
     const glass = fin?.kind === 'glass';
     const mat = p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
-      : p.dark ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 })
+      : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 })
         : p.art ? new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.8 })
           : new THREE.MeshStandardMaterial({
             color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
