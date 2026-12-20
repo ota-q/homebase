@@ -39,7 +39,9 @@ export interface WallItem {
   /** Doors: what the leaf is made of; unset = painted. */
   make?: DoorMake;
   /** Railings: glass panels (default) or bars. */
-  rail?: 'glass' | 'bars';
+  rail?: 'glass' | 'frosted' | 'bars';
+  /** Glass railings: how many panes along it (unset: one per 1.2 m). */
+  railPanes?: number;
   /** Railings with bars: space between bars, m. */
   barGap?: number;
 }
@@ -82,7 +84,9 @@ export interface Stair {
   style?: StairStyle;
   /** which side runs along a wall (looking up the stairs); found from the plan when unset */
   wall?: 'left' | 'right' | 'none';
-  railing?: 'none' | 'glass' | 'rail' | 'bars';
+  railing?: 'none' | 'glass' | 'frosted' | 'rail' | 'bars';
+  /** Glass railings: panes along each flight (unset: one). */
+  panes?: number;
   /** Railing bars: space between them, m. */
   barGap?: number;
   /** A corner landing: the stairs turn 90° to the left or right (looking up) partway. */

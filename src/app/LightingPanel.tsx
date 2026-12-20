@@ -31,11 +31,18 @@ function LampControls({ lamp }: { lamp: Lamp }) {
         <input id="power" type="range" min={0} max={20} step={0.5} value={lamp.intensity} onChange={(e) => up({ intensity: +e.target.value })} />
         <output>{lamp.intensity}</output>
       </div>
-      {fixture === 'strip' && (
+      {(fixture === 'strip' || fixture === 'track') && (
         <div className="row">
-          <label htmlFor="slen">Length</label>
-          <input id="slen" type="range" min={0.3} max={5} step={0.1} value={lamp.length ?? 1.5} onChange={(e) => up({ length: +e.target.value })} />
+          <label htmlFor={'slen' + lamp.id}>Length</label>
+          <input id={'slen' + lamp.id} type="range" min={0.3} max={5} step={0.1} value={lamp.length ?? 1.5} onChange={(e) => up({ length: +e.target.value })} />
           <output>{(lamp.length ?? 1.5).toFixed(1)} m</output>
+        </div>
+      )}
+      {fixture === 'track' && (
+        <div className="row">
+          <label htmlFor={'heads' + lamp.id}>Spots</label>
+          <input id={'heads' + lamp.id} type="range" min={1} max={8} step={1} value={lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))} onChange={(e) => up({ heads: +e.target.value })} />
+          <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
         </div>
       )}
       <div className="seg seg2" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>

@@ -1,11 +1,63 @@
 import { useMemo } from 'react';
+import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
+import { latheGeometry } from './partGeometry';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
 
 const SHADE = '#efe9df', METAL = '#2b2d31';
+
+/** Ribs of a paper lantern's wire spiral, top to bottom. */
+const RIBS = 16;
+let lantern: THREE.BufferGeometry | null = null, paper: THREE.Texture | null = null;
+/** A globe lantern open at top and bottom, its paper pulled in slightly at each rib. */
+function lanternGeometry() {
+  if (lantern) return lantern;
+  const prof: [number, number][] = [];
+  for (let k = 0; k <= 96; k++) {
+    const t = 0.07 + (0.86 * k) / 96, phi = t * Math.PI;
+    prof.push([Math.sin(phi) * (1 - 0.035 * Math.abs(Math.sin(RIBS * Math.PI * t))), (1 - Math.cos(phi)) / 2]);
+  }
+  lantern = latheGeometry(prof, 2, 40);
+  return lantern;
+}
+/** Rice paper: soft fibres, a darker line along each rib (the wire behind it), and a few vertical panel seams. */
+function paperTexture() {
+  if (paper) return paper;
+  const W = 256, H = 512, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#f7f3ea'; g.fillRect(0, 0, W, H);
+  // fibres: short faint strokes every which way
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 900; k++) {
+    const x = rnd() * W, y = rnd() * H, a = rnd() * Math.PI, l = 4 + rnd() * 14;
+    g.strokeStyle = `rgba(${rnd() < 0.5 ? '120,105,80' : '255,255,255'},${0.05 + rnd() * 0.08})`;
+    g.lineWidth = 0.6 + rnd();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  // the ribs (the profile runs 0.07..0.93 of the globe; the texture runs along the profile)
+  for (let k = 1; k < RIBS; k++) {
+    const t = k / RIBS;
+    if (t < 0.07 || t > 0.93) continue;
+    const y = ((t - 0.07) / 0.86) * H;
+    g.fillStyle = 'rgba(90,80,64,0.32)'; g.fillRect(0, y - 1.5, W, 3);
+    g.fillStyle = 'rgba(90,80,64,0.1)'; g.fillRect(0, y - 4, W, 8);
+  }
+  // panel seams, where sheets overlap: a slightly darker double line
+  for (let k = 0; k < 4; k++) {
+    const x = (k / 4) * W + 3;
+    g.fillStyle = 'rgba(110,95,70,0.14)'; g.fillRect(x, 0, 6, H);
+    g.fillStyle = 'rgba(110,95,70,0.22)'; g.fillRect(x + 5, 0, 1.2, H);
+  }
+  paper = new THREE.CanvasTexture(cv);
+  paper.colorSpace = THREE.SRGBColorSpace;
+  paper.anisotropy = 4;
+  return paper;
+}
 
 /** A spotlight pointing straight down from where it is. */
 function Down({ l, c, angle, sel }: { l: Lamp; c: THREE.Color; angle: number; sel: boolean }) {
@@ -31,8 +83,47 @@ const point = (l: Lamp, c: THREE.Color, scale = 1) => (
   <pointLight intensity={l.intensity * scale} color={c} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />
 );
 
-/** One lamp: its fixture and its light. The group sits at the light's position. */
+const noHit = () => null;
+
+/** Roughly the space a lamp's fixture takes, from its light's position (in its own turned frame): centre and size. */
+export function lampBounds(l: Lamp): [[number, number, number], [number, number, number]] {
+  const f = l.fixture ?? 'bulb', y = l.position[1], mount = l.mount ?? y, L = l.length ?? 1.5;
+  switch (f) {
+    case 'table': { const h = y - mount; return [[0, -h / 2 + 0.07, 0], [0.36, h + 0.2, 0.36]]; }
+    case 'floor': { const h = y - mount; return [[0, -h / 2 + 0.1, 0], [0.48, h + 0.28, 0.48]]; }
+    case 'pendant': case 'paper': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
+    case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
+    case 'puck': return [[0, 0, 0], [0.1, 0.03, 0.1]];
+    case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
+    case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
+    case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
+    default: return [[0, 0, 0], [0.2, 0.2, 0.2]];
+  }
+}
+
+/**
+ * One lamp: its fixture and its light, tagged so a tap can pick it. A picked lamp glows inside a bright box,
+ * like a picked piece of furniture.
+ */
 export function LampFixture({ l, selected }: { l: Lamp; selected: boolean }) {
+  const [c, size] = lampBounds(l);
+  return (
+    <group userData={{ lampId: l.id }}>
+      <Fixture l={l} selected={false} />
+      {selected && (
+        <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+          <mesh position={c} raycast={noHit}>
+            <boxGeometry args={size} />
+            <meshBasicMaterial color="#ffb45c" transparent opacity={0.1} depthWrite={false} />
+            <Edges color="#ffc27a" raycast={noHit} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
   const c = lampColor(l), glow = <meshBasicMaterial color={c} toneMapped={false} />;
   const f = l.fixture ?? 'bulb', [, y] = l.position, mount = l.mount ?? y;
   const key = l.id + (l.castShadow ? 's' : '') + f;
@@ -69,7 +160,14 @@ export function LampFixture({ l, selected }: { l: Lamp; selected: boolean }) {
           {point(l, c)}
           <mesh position={[0, cord / 2, 0]}><cylinderGeometry args={[0.005, 0.005, cord, 6]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
           {f === 'paper' ? (
-            <mesh><sphereGeometry args={[0.22, 28, 20]} /><meshStandardMaterial color="#fbf8f2" emissive={c} emissiveIntensity={0.9} roughness={1} transparent opacity={0.96} /></mesh>
+            <>
+              {/* rice paper over a wire spiral: the body bulges a little between ribs, the paper shows its fibres and panel seams */}
+              <mesh geometry={lanternGeometry()} scale={[0.22, 0.42, 0.22]}>
+                <meshStandardMaterial color="#fbf8f2" map={paperTexture()} emissive={c} emissiveMap={paperTexture()} emissiveIntensity={0.9} roughness={1} transparent opacity={0.97} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 0.205, 0]}><cylinderGeometry args={[0.035, 0.035, 0.012, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+              <mesh position={[0, -0.205, 0]}><cylinderGeometry args={[0.05, 0.05, 0.01, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+            </>
           ) : (
             <mesh position={[0, 0.06, 0]} castShadow><cylinderGeometry args={[0.05, 0.2, 0.18, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.45} metalness={0.4} /></mesh>
           )}
@@ -112,6 +210,28 @@ export function LampFixture({ l, selected }: { l: Lamp; selected: boolean }) {
             <pointLight key={k} position={[-L / 2 + (L * (k + 0.5)) / n, 0, 0]} intensity={(l.intensity * 0.9) / n} color={c} decay={2} />
           ))}
           {selected && <Halo />}
+        </group>
+      );
+    }
+    case 'track': {
+      // a ceiling rail with spot heads along it, each tipped a little to one side or the other
+      const L = l.length ?? 1.5, n = Math.max(1, l.heads ?? Math.max(2, Math.round(L / 0.45)));
+      return (
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+          <mesh castShadow><boxGeometry args={[L, 0.022, 0.034]} /><meshStandardMaterial color={METAL} roughness={0.4} metalness={0.6} /></mesh>
+          {Array.from({ length: n }, (_, k) => {
+            const x = -L / 2 + (L * (k + 0.5)) / n, tilt = (k % 2 ? 1 : -1) * 0.22;
+            return (
+              <group key={k} position={[x, -0.03, 0]}>
+                <mesh position={[0, 0, 0]}><cylinderGeometry args={[0.006, 0.006, 0.04, 8]} /><meshStandardMaterial color={METAL} /></mesh>
+                <group position={[0, -0.05, 0]} rotation={[tilt, 0, 0]}>
+                  <mesh castShadow><cylinderGeometry args={[0.032, 0.036, 0.1, 20]} /><meshStandardMaterial color={METAL} roughness={0.35} metalness={0.6} /></mesh>
+                  <mesh position={[0, -0.051, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.03, 20]} />{glow}</mesh>
+                  <Down l={{ ...l, intensity: l.intensity * 0.75, castShadow: l.castShadow && k === 0 }} c={c} angle={0.42} sel={false} />
+                </group>
+              </group>
+            );
+          })}
         </group>
       );
     }

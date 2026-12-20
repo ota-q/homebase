@@ -3,7 +3,7 @@ import { landingSteps, stepCount } from '../lib/stairs';
 import { BAR_GAP, STAIR_FINISHES, STAIR_STYLES, type Stair, type StairFinish, type StairStyle } from '../lib/openings';
 import { updateStair } from '../lib/planEdit';
 
-const RAILINGS = { glass: 'Glass', bars: 'Bars', rail: 'Handrail', none: 'None' } as const;
+const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', rail: 'Handrail', none: 'None' } as const;
 const TURNS = { straight: 'Straight', left: 'Turn left', right: 'Turn right' } as const;
 const WALLS = { auto: 'Auto', left: 'Left', right: 'Right', none: 'Neither' } as const;
 
@@ -35,11 +35,26 @@ export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan
       {seg('Finish', STAIR_FINISHES, stair.finish ?? 'wood', (k: StairFinish) => up({ finish: k }))}
       {seg('Railing', RAILINGS, railing, (k) => up({ railing: k }))}
       {railing === 'bars' && <BarGap gap={stair.barGap ?? BAR_GAP} onChange={(barGap) => up({ barGap })} />}
+      {(railing === 'glass' || railing === 'frosted') && <Panes n={stair.panes ?? 1} onChange={(panes) => up({ panes })} />}
       {seg('Wall side (looking up)', WALLS, stair.wall ?? 'auto', (k) => up({ wall: k === 'auto' ? undefined : k }))}
       <div className="row" style={{ marginTop: 6 }}>
         <label className="num">Tread colour<input type="color" value={stair.color ?? '#a58c6f'} onChange={(e) => up({ color: e.target.value })} /></label>
         {stair.color && <button className="link" onClick={() => up({ color: undefined })}>Reset colour</button>}
       </div>
+    </div>
+  );
+}
+
+/** How many glass panes a railing has along it. */
+export function Panes({ n, onChange }: { n: number; onChange: (n: number) => void }) {
+  return (
+    <div className="row" style={{ marginTop: 6 }}>
+      <span>Glass panes</span>
+      <div className="seg seg2" role="group" aria-label="Glass panes" style={{ flex: 'none' }}>
+        <button aria-label="Fewer panes" disabled={n <= 1} onClick={() => onChange(Math.max(1, n - 1))}>−</button>
+        <button aria-label="More panes" disabled={n >= 12} onClick={() => onChange(Math.min(12, n + 1))}>+</button>
+      </div>
+      <output>{n}</output>
     </div>
   );
 }

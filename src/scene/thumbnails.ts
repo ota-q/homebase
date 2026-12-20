@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { FINISHES } from '../lib/finishes';
 import { furnitureParts, type FurnitureType } from '../lib/furniture';
 import { finishTexture, roomEnv } from './finishTextures';
-import { finishedParts, plateGeometry, tint } from './FurnitureModel';
+import { finishedParts, tint } from './FurnitureModel';
+import { latheGeometry, plateGeometry, torusGeometry } from './partGeometry';
 
 /**
  * Small pictures of catalogue pieces, drawn from the same parts as the 3D view, one at a time off
@@ -15,7 +16,7 @@ const cache = new Map<string, string>();
 const waiting = new Map<string, { type: FurnitureType; done: Set<(url: string) => void> }>();
 let renderer: THREE.WebGLRenderer | null = null, busy = false;
 
-const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length]);
+const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang]);
 
 function draw(type: FurnitureType): string {
   if (!renderer) {
@@ -31,22 +32,26 @@ function draw(type: FurnitureType): string {
   scene.add(sun);
   const parts = furnitureParts(type), takes = finishedParts(parts);
   const look = type.finish ? FINISHES[type.finish] : undefined, map = type.finish ? finishTexture(type.finish) : null;
-  const env = parts.some((p) => p.mirror || p.dark || p.screen) ? roomEnv(renderer) : null;
+  const env = parts.some((p) => p.mirror || p.dark || p.screen || p.metal) ? roomEnv(renderer) : null;
   const group = new THREE.Group();
   parts.forEach((p, i) => {
     const fin = look && takes[i] ? look : undefined;
-    const color = p.pot && type.pot ? tint(type.pot, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
+    const color = p.pot && type.pot ? tint(type.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
     const glass = fin?.kind === 'glass';
-    const mat = p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
-      : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 })
+    const side = p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide;
+    const mat = p.metal ? new THREE.MeshStandardMaterial({ color: '#d4d8dd', metalness: 1, roughness: 0.18, envMap: env, side })
+      : p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
+      : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6, side })
         : p.art ? new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.8 })
           : new THREE.MeshStandardMaterial({
-            color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
+            side, color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
             metalness: fin?.kind === 'metal' ? 0.85 : 0, transparent: glass, opacity: glass ? 0.32 : 1,
           });
     made.push(mat);
     let geo: THREE.BufferGeometry;
-    if (p.kind === 'plate') geo = plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0);
+    if (p.kind === 'plate') geo = plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt);
+    else if (p.kind === 'lathe') geo = latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq);
+    else if (p.kind === 'torus') geo = torusGeometry(p.s[0], p.s[1], p.s[2]);
     else {
       geo = p.kind === 'box'
         ? p.round ? new RoundedBoxGeometry(p.s[0], p.s[1], p.s[2], 3, Math.max(0.001, Math.min(p.round, Math.min(...p.s) / 2 - 1e-3))) : new THREE.BoxGeometry(...p.s)
@@ -57,7 +62,7 @@ function draw(type: FurnitureType): string {
     m.position.set(...p.c);
     const r = p.rot ?? [p.rx ?? 0, 0, 0];
     m.rotation.set(r[0], r[1], r[2]);
-    if (p.kind === 'ball') m.scale.set(...p.s);
+    if (p.kind === 'ball' || p.kind === 'lathe') m.scale.set(...p.s);
     group.add(m);
   });
   scene.add(group);

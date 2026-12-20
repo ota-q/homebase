@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import {
+  FAUCETS, FRAME, HANDLED, HANDLES, HANGS, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
+} from '../lib/furniture';
+import { FINISHES, POTS, type Finish } from '../lib/finishes';
+import { PAINTS } from '../lib/paints';
+import { NumberField } from './NumberField';
+
+type Edit = (patch: Partial<Furniture>) => void;
+
+/** Shrink a picture to at most `max` pixels across, as a JPEG data URL small enough to keep with the plan. */
+export async function smallImage(file: File, max = 1024): Promise<{ url: string; aspect: number }> {
+  // decode with an <img> (it reads whatever the browser can show), then shrink on a canvas
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); // transparent parts show white, not black
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    return { url: cv.toDataURL('image/jpeg', 0.85), aspect: img.naturalHeight / img.naturalWidth };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+/** Read a file as a data URL. */
+export const dataUrl = (file: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+/** Biggest GIF kept with the plan, bytes (they're stored as they are, so they keep playing). */
+const MAX_GIF = 8 * 1024 * 1024;
+
+/** TVs, monitors and laptops: the screen on or off, and what it shows (a picture, or a GIF that plays). */
+function ScreenOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const [busy, setBusy] = useState('');
+  return (
+    <>
+      <div className="seg seg2" role="group" aria-label="Screen">
+        <button className={!piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: false })}>Off</button>
+        <button className={piece.screenOn ? 'active' : ''} onClick={() => edit({ screenOn: true })}>On</button>
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <label className="pill filepick">
+          {piece.media ? 'Change what it shows' : 'Show a GIF or picture'}
+          <input type="file" accept="image/gif,image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+              if (file.type === 'image/gif') {
+                if (file.size > MAX_GIF) return setBusy(`That GIF is ${(file.size / 1048576).toFixed(1)} MB: choose one under 8 MB.`);
+                edit({ media: await dataUrl(file), screenOn: true });
+              } else {
+                edit({ media: (await smallImage(file, 1280)).url, screenOn: true });
+              }
+              setBusy('');
+            } catch {
+              setBusy('Could not read that file. Try a GIF, JPEG or PNG.');
+            }
+          }} />
+        </label>
+        {piece.media && <button className="link" onClick={() => edit({ media: undefined })}>Plain screen</button>}
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <p className="note">A lit screen glows and lights what's in front of it. GIFs play (in browsers that can decode them frame by frame; others show the first frame).</p>
+    </>
+  );
+}
+
+/** Mirrors and pictures: outline, frame width (or none), and the picture itself. */
+function FrameOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const [busy, setBusy] = useState('');
+  const fw = piece.frame ?? FRAME;
+  return (
+    <>
+      {piece.shape === 'mirror' && (
+        <div className="seg seg3" role="group" aria-label="Mirror shape" style={{ marginTop: 8 }}>
+          {(Object.keys(MIRROR_SHAPES) as MirrorShape[]).map((k) => (
+            <button key={k} className={(piece.variant ?? 'rect') === k ? 'active' : ''} onClick={() => edit(k === 'circle' ? { variant: k, size: [Math.min(piece.size[0], piece.size[1]), Math.min(piece.size[0], piece.size[1]), piece.size[2]] } : { variant: k })}>{MIRROR_SHAPES[k]}</button>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
+        <NumberField label="Frame" value={fw} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.2, v)) })} />
+        <label className="row" style={{ gap: 4 }}>
+          <input type="checkbox" checked={fw === 0} onChange={(e) => edit({ frame: e.target.checked ? 0 : FRAME })} /> {piece.shape === 'mirror' ? 'Frameless' : 'No frame (canvas)'}
+        </label>
+      </div>
+      {piece.shape === 'picture' && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <label className="pill filepick">
+            {piece.art ? 'Change picture' : 'Upload a picture'}
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setBusy('Reading…');
+              try {
+                const { url: art, aspect } = await smallImage(file);
+                // keep the frame's width; its height follows the picture's shape
+                const fwm = piece.frame ?? FRAME, inner = piece.size[0] - 2 * fwm;
+                const h = Math.round((inner * aspect + 2 * fwm) * 100) / 100;
+                edit({ art, size: [piece.size[0], Math.max(0.1, h), piece.size[2]] });
+                setBusy('');
+              } catch {
+                setBusy('Could not read that picture. Try a JPEG or PNG.');
+              }
+            }} />
+          </label>
+          {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Use the sample painting</button>}
+        </div>
+      )}
+      {busy && <p className="note">{busy}</p>}
+      <p className="note">The colour and finish above are the frame's{piece.shape === 'mirror' ? ' (wood, metal, brass…)' : ''}. Width and height are in Size.</p>
+    </>
+  );
+}
+
+/** Buttons for one choice among a few, with the chosen one lit. */
+function Seg<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: Record<K, string>; onPick: (k: K) => void }) {
+  const keys = Object.keys(options) as K[];
+  return (
+    <>
+      <div className="seglabel">{label}</div>
+      <div className={'seg seg' + keys.length} role="group" aria-label={label}>
+        {keys.map((k) => <button key={k} className={value === k ? 'active' : ''} aria-pressed={value === k} onClick={() => onPick(k)}>{options[k]}</button>)}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Everything about a piece that can be changed, for the Furniture panel and for the card beside a piece in 3D:
+ * its size and height off the floor, colour and finish, and what its kind offers (the plant and its pot, a
+ * mirror's shape and frame, a screen or a humidifier switched on, seats, the tap, the handles, what hangs on a rail).
+ * `compact` leaves out the longer notes.
+ */
+export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const screen = furnitureParts(piece).some((p) => p.screen), handles = HANDLED[piece.shape];
+  return (
+    <div className="pieceopts">
+      <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+        {(['Width', 'Height', 'Depth'] as const).map((l, i) => (
+          <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'] })} />
+        ))}
+        <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
+      </div>
+      <div className="seglabel">Colour</div>
+      <div className="swatches">
+        {PAINTS.map(([name, c]) => (
+          <button key={c} className={'sw' + (piece.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (furniture)`} onClick={() => edit({ color: c })} />
+        ))}
+        <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
+      </div>
+      <div className="seglabel">Finish{piece.finish || compact ? '' : ' (frame, legs, tops and doors)'}</div>
+      <div className="swatches">
+        <button className={'sw fin' + (!piece.finish ? ' active' : '')} style={{ background: piece.color }} title="Its colour" aria-label="No finish: its colour" onClick={() => edit({ finish: undefined })}>∅</button>
+        {(Object.keys(FINISHES) as Finish[]).map((k) => (
+          <button key={k} className={'sw fin fin-' + k + (piece.finish === k ? ' active' : '')} style={{ background: FINISHES[k].base }} title={FINISHES[k].label} aria-label={`${FINISHES[k].label} finish`} onClick={() => edit({ finish: k })} />
+        ))}
+      </div>
+      {piece.finish && !compact && <p className="note">{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</p>}
+      {piece.shape === 'plant' && (
+        <>
+          <div className="seglabel">Plant</div>
+          <select aria-label="Plant" value={piece.variant ?? 'bush'} onChange={(e) => edit({ variant: e.target.value as PlantKind })}>
+            {(Object.keys(PLANTS) as PlantKind[]).map((k) => <option key={k} value={k}>{PLANTS[k]}</option>)}
+          </select>
+          <SecondColour label="Pot" piece={piece} edit={edit} />
+        </>
+      )}
+      {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
+      {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
+      {piece.shape === 'humidifier' && (
+        <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
+      )}
+      {piece.shape === 'sofa' && (
+        <>
+          <Seg label="Seats" value={String(sofaSeats(piece)) as '1'} options={{ 1: '1', 2: '2', 3: '3', 4: '4' } as Record<'1', string>} onPick={(k) => edit({ seats: +k })} />
+          {!compact && <p className="note">Cushions stay this many wide however long the sofa is.</p>}
+        </>
+      )}
+      {piece.shape === 'rail' && (
+        <Seg label="Clothes" value={piece.variant === 'bare' ? 'bare' : 'with'} options={{ with: 'With clothes', bare: 'Empty' }} onPick={(k) => edit({ variant: k === 'bare' ? 'bare' : undefined })} />
+      )}
+      {piece.shape === 'wallrail' && (
+        <>
+          <Seg<HangStyle> label="Hanging on it" value={piece.hang ?? 'clothes'} options={HANGS} onPick={(k) => edit({ hang: k })} />
+          {(piece.hang ?? 'clothes') !== 'none' && <SecondColour label={(piece.hang ?? 'clothes') === 'plants' ? 'Pots' : 'Their colour'} piece={piece} edit={edit} clear />}
+        </>
+      )}
+      {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
+      {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
+    </div>
+  );
+}
+
+/** A second colour: a plant's pot, or what hangs on a rail (cleared, they go back to their own mixed colours). */
+function SecondColour({ label, piece, edit, clear }: { label: string; piece: Furniture; edit: Edit; clear?: boolean }) {
+  return (
+    <>
+      <div className="seglabel">{label}</div>
+      <div className="swatches">
+        {clear && <button className={'sw' + (!piece.pot ? ' active' : '')} title="Mixed" aria-label={`${label}: mixed`} onClick={() => edit({ pot: undefined })}>∅</button>}
+        {POTS.map(([name, c]) => (
+          <button key={c} className={'sw' + (piece.pot === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} ${label.toLowerCase()}`} onClick={() => edit({ pot: c })} />
+        ))}
+        <label className="sw custom" title="Any colour"><input type="color" aria-label={`${label} colour`} value={piece.pot ?? '#b8664a'} onChange={(e) => edit({ pot: e.target.value })} /></label>
+      </div>
+    </>
+  );
+}

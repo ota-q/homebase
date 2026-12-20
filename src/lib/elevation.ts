@@ -110,14 +110,15 @@ function pieceShapes(f: Furniture, y: number, across: (p: Pt) => number, depth: 
   return parts
     .map((p, i) => {
       // half sizes in the piece's frame; a cylinder turned about x lies on its side
-      let [hx, hy, hz] = p.kind === 'box' ? [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2] : p.kind === 'ball' ? p.s : p.rx ? [p.s[0], p.s[0], p.s[1] / 2] : [p.s[0], p.s[1] / 2, p.s[0]];
+      let [hx, hy, hz] = p.kind === 'box' || p.kind === 'plate' ? [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2] : p.kind === 'ball' ? p.s : p.kind === 'lathe' ? [p.s[0], p.s[1] / 2, p.s[2]]
+        : p.kind === 'torus' ? [p.s[0] + p.s[1], p.s[0] + p.s[1], p.s[1]] : p.rx ? [p.s[0], p.s[0], p.s[1] / 2] : [p.s[0], p.s[1] / 2, p.s[0]];
       // a turned part (a leaf): the extent of its turned box
       if (p.rot) [hx, hy, hz] = turnedExtent(p.rot, p.kind === 'cyl' ? [p.s[0], p.s[1] / 2, p.s[0]] : [hx, hy, hz]);
       const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => world(p.c[0] + x, p.c[2] + z));
       const ax = corners.map(across), xa = Math.min(...ax), xb = Math.max(...ax), ya = lift + p.c[1] - hy, yb = lift + p.c[1] + hy;
       const fin = f.finish && takes[i] ? FINISHES[f.finish] : undefined;
-      const fill = p.pot && f.pot ? tint(f.pot, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
-      const sh: ElevShape = { kind: 'part', what: f.name, fill, pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball', ...(p.round ? { round: p.round } : {}) };
+      const fill = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      const sh: ElevShape = { kind: 'part', what: f.name, fill, pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball' || (p.kind === 'lathe' && (p.sq ?? 2) <= 2 && !!p.rot), ...(p.round ? { round: p.round } : {}) };
       return { d: depth(world(p.c[0], p.c[2])), sh };
     })
     .sort((p, q) => q.d - p.d)

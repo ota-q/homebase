@@ -688,7 +688,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const wl = levelAt(plan, hit.point.y - 0.31);
       const w = nearestWall(plan, wl, p, 0.4);
       if (!w) return;
-      if (m === 'door' || m === 'frame' || m === 'glass' || m === 'mirror') {
+      if (m === 'door' || m === 'frame' || m === 'glass' || m === 'frosted' || m === 'mirror') {
         const it = (plan.levels[wl].rooms[w.ref.room].items ?? []).find((x) => x.loop === w.ref.loop && x.edge === w.edge && Math.abs(x.d - w.d) <= x.width / 2 + 0.25);
         if (it) { change(updateItem(plan, wl, it.id, { color: paint })); return onMessage('Painted.'); }
       }
@@ -797,7 +797,7 @@ function nearestEdge(r: { outline: [number, number][]; holes: [number, number][]
 /** Part of a stair: treads, stringers, landings and railings (railings may also be a balcony's: stairAt decides). */
 function isStairPart(o: THREE.Object3D): boolean {
   const m = o.userData.material as string | undefined;
-  return !!m && (m.startsWith('stair') || m === 'rail' || m === 'glass');
+  return !!m && (m.startsWith('stair') || m === 'rail' || m === 'glass' || m === 'frosted');
 }
 
 /** Tabs where a tap or drag in 3D picks and moves things (the others' taps lay floors, paint or light). */
@@ -805,7 +805,7 @@ const picks = (t: string) => t !== 'walls' && (!ACTION_TOOLS.includes(t as never
 /** See-through walls let taps through to what's behind them, except in the tabs that work on walls. */
 const throughGhost = (o: THREE.Object3D, tool: string) => !!o.userData.ghost && tool !== 'walls' && tool !== 'floors';
 /** Looks that belong to doors, windows, mirrors and railings. */
-const ITEM_LOOKS = ['door', 'doorWood', 'doorMetal', 'frame', 'glass', 'mirror', 'rail'];
+const ITEM_LOOKS = ['door', 'doorWood', 'doorMetal', 'frame', 'glass', 'frosted', 'mirror', 'rail'];
 
 /** Visible all the way up (three's raycaster also hits objects inside hidden groups). */
 function isShown(o: THREE.Object3D | null): boolean {

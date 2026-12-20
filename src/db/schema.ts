@@ -46,11 +46,13 @@ export interface Lamp {
   mount?: number;
   /** Which way it faces (sconces) or runs (light strips), radians. */
   yaw?: number;
-  /** Light strips: length, m. */
+  /** Light strips and track lights: length, m. */
   length?: number;
+  /** Track lights: how many spot heads along it. */
+  heads?: number;
 }
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track';
 
 export interface LightingLook {
   id: Id;

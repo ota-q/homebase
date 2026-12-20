@@ -12,6 +12,8 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
   trim: { color: '#f4f4f2', roughness: 0.55 },
   frame: { color: '#d6d8dc', roughness: 0.6 },
   glass: { color: '#cfd8e0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false },
+  // frosted: milky and soft, you see shapes through it but not detail
+  frosted: { color: '#eef2f4', roughness: 0.9, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false },
   door: { color: '#b9b3aa', roughness: 0.7 },
   doorWood: { color: '#9b7653', roughness: 0.6 },
   doorMetal: { color: '#8a8f96', roughness: 0.32, metalness: 0.75 },
@@ -114,7 +116,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false }: { plan: 
         // see-through walls: still there for the light, but you can look through them
         const ghost = seeThrough && (m === 'wall' || m === 'trim');
         return (
-          <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass'} receiveShadow={!ghost} userData={{ material: m, ghost }}>
+          <mesh key={mat + (ghost ? '~' : '')} geometry={geometry} castShadow={m !== 'glass' && m !== 'frosted'} receiveShadow={!ghost} userData={{ material: m, ghost }}>
             <meshStandardMaterial dispose={grain ? null : undefined} {...fade(ghost ? { ...look, transparent: true, opacity: 0.16, depthWrite: false } : look)} />
           </mesh>
         );

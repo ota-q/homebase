@@ -13,6 +13,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf, or a floor spot' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
+  track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
 /** Coloured light presets, besides white at a colour temperature. */
@@ -47,6 +48,8 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     case 'pendant': return { position: [x, Math.max(y + 0.9, ceil - 0.7), z], mount: ceil };
     case 'paper': return { position: [x, Math.max(y + 0.9, ceil - 0.65), z], mount: ceil };
     case 'pot': return { position: [x, ceil - 0.03, z], mount: ceil };
+    // a ceiling rail square to the main walls (three turns the other way to the plan)
+    case 'track': return { position: [x, ceil - 0.02, z], mount: ceil, yaw: -(plan?.angle ?? 0), length: 1.5 };
     case 'puck': return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y } : { position: [x, y + 0.02, z], mount: y };
     case 'sconce': {
       if (onWall) return { position: [x + n[0] * 0.12, Math.min(Math.max(y, (plan?.levels[level]?.y ?? 0) + 1.6), ceil - 0.3), z + n[2] * 0.12], yaw: facing };

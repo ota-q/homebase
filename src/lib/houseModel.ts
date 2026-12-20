@@ -9,7 +9,7 @@ import { BAR_GAP, cutsWall, paneCounts, stackItems, type Stair, type StairFinish
  * be tested; the 3D view turns it into meshes.
  */
 
-export type Material = 'wall' | 'trim' | 'glass' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
+export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
 export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; m: Material; color?: string }
@@ -290,7 +290,8 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       box(t0 + 0.02, t1 - 0.02, y0 + 0.02, y1 - 0.02, 'mirror', -0.03, 0.01);
       break;
     case 'railing': {
-      const h = it.height, posts = Math.max(1, Math.ceil(it.width / 1.2));
+      // glass railings: a pane between each pair of posts; bars: posts every 1.2 m
+      const h = it.height, glassy = it.rail !== 'bars', posts = Math.max(1, glassy && it.railPanes ? Math.round(it.railPanes) : Math.ceil(it.width / 1.2));
       for (let k = 0; k <= posts; k++) {
         const t = t0 + ((t1 - t0) * k) / posts;
         box(Math.max(t0, t - 0.02), Math.min(t1, t + 0.02), 0, h, 'rail', WALL / 2 - 0.02, 0.04, col);
@@ -300,7 +301,12 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       if (it.rail === 'bars') {
         const nb = Math.max(2, Math.round((t1 - t0) / Math.max(0.04, it.barGap ?? BAR_GAP)));
         for (let k = 1; k < nb; k++) { const t = t0 + ((t1 - t0) * k) / nb; box(t - 0.008, t + 0.008, 0.11, h - 0.04, 'rail', WALL / 2 - 0.008, 0.016, col); }
-      } else box(t0 + 0.02, t1 - 0.02, 0.11, h - 0.04, 'glass', WALL / 2 - 0.005, 0.01);
+      } else {
+        for (let k = 0; k < posts; k++) {
+          const a = t0 + ((t1 - t0) * k) / posts, b = t0 + ((t1 - t0) * (k + 1)) / posts;
+          box(a + 0.025, b - 0.025, 0.11, h - 0.04, it.rail === 'frosted' ? 'frosted' : 'glass', WALL / 2 - 0.005, 0.01);
+        }
+      }
       break;
     }
   }
@@ -356,12 +362,13 @@ export function stairWall(st: Stair, lvl: PlanLevel): 'left' | 'right' | 'none' 
  */
 function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, railColor?: string) {
   // the stairs' own paint goes on their treads; railings take the home's rail colour
-  const out = { push: (x: Solid) => solids.push(x.m === 'rail' && railColor ? { ...x, color: railColor } : x.m !== 'rail' && x.m !== 'glass' && st.color ? { ...x, color: st.color } : x) };
+  const out = { push: (x: Solid) => solids.push(x.m === 'rail' && railColor ? { ...x, color: railColor } : x.m !== 'rail' && x.m !== 'glass' && x.m !== 'frosted' && st.color ? { ...x, color: st.color } : x) };
   const shape = stairShape(st), r = shape.riser;
   const style = st.style ?? 'solid', m = FINISH[st.finish ?? 'wood'];
   const railing = st.railing ?? (style === 'solid' ? 'rail' : 'glass');
-  for (const f of shape.flights) {
-    if (f.steps < 1 || f.length < 0.01) continue;
+  const turnSide = st.turn === 'right' ? 1 : st.turn === 'left' ? -1 : 0;
+  shape.flights.forEach((f, fi) => {
+    if (f.steps < 1 || f.length < 0.01) return;
     const n = f.steps, run = f.length / n, rise = n * r;
     const ux = Math.cos(f.angle), uz = Math.sin(f.angle), rx = -uz, rz = ux, ry = -f.angle;
     const at = (along: number, across: number, y: number): [number, number, number] => [f.at[0] + ux * along + rx * across, y, f.at[1] + uz * along + rz * across];
@@ -379,13 +386,22 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, railColo
       for (const side of [-1, 1])
         out.push({ c: at(0, side * (f.width / 2 - 0.025), base + (rise + r) / 2 - 0.12), s: [slope + 0.2, 0.25, 0.05], ry, rz: pitch, m: m === 'stair' ? 'stair' : 'rail' });
     }
-    if (railing === 'none') continue;
+    if (railing === 'none') return;
     // which side is against a wall: set by hand (looking up), or found for this flight
     const wall = st.wall ?? stairWall({ ...st, at: f.at, angle: f.angle, length: f.length, width: f.width, wall: undefined }, lvl);
     for (const side of [-1, 1]) {
       if ((side === 1 && wall === 'right') || (side === -1 && wall === 'left')) continue;
+      // a corner stair's short flight after the landing has no rail on the outer side: it only ever came out as a stub
+      if (turnSide && fi === 1 && side === -turnSide) continue;
       const off = side * (f.width / 2 - 0.02), mid = base + (rise + r) / 2;
-      if (railing === 'glass') out.push({ c: at(0, off, mid + 0.45), s: [slope + run, 0.9, 0.012], ry, rz: pitch, m: 'glass' });
+      if (railing === 'glass' || railing === 'frosted') {
+        // one pane, or several along the flight with a small gap between, each tilted with the stairs
+        const S = slope + run, n = Math.max(1, Math.round(st.panes ?? 1));
+        for (let k = 0; k < n; k++) {
+          const u = -S / 2 + (S * (k + 0.5)) / n;
+          out.push({ c: at(u * Math.cos(pitch), off, mid + 0.45 + u * Math.sin(pitch)), s: [S / n - (n > 1 ? 0.03 : 0), 0.9, 0.012], ry, rz: pitch, m: railing });
+        }
+      }
       else if (railing === 'bars') {
         // balusters from each tread up to the handrail, spaced as asked
         const gap = Math.max(0.04, st.barGap ?? BAR_GAP), count = Math.max(2, Math.round(L / gap));
@@ -397,7 +413,7 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, railColo
       } else for (let k = 0; k < n; k += 3) out.push({ c: at(-L / 2 + (k + 0.5) * run, off, base + (k + 1) * r + 0.45), s: [0.03, 0.9, 0.03], ry, m: 'rail' });
       out.push({ c: at(0, off, mid + 0.92), s: [slope + run, 0.04, 0.04], ry, rz: pitch, m: 'rail' });
     }
-  }
+  });
   const ld = shape.landing;
   if (ld) {
     const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;

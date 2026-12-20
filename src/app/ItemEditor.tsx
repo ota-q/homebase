@@ -4,7 +4,7 @@ import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
 import { useView } from '../store/useView';
 import { NumberField } from './NumberField';
-import { BarGap } from './StairOptions';
+import { BarGap, Panes } from './StairOptions';
 
 /** Paint a door, frame or railing gets when it has none of its own. */
 export function itemColour(it: WallItem): string {
@@ -134,11 +134,12 @@ function ItemShapeOptions({ it, up }: { it: WallItem; up: (patch: Partial<WallIt
     const gap = it.barGap ?? BAR_GAP;
     return (
       <>
-        <div className="seg seg2" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
-          <button className={it.rail !== 'bars' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
+        <div className="seg seg3" role="group" aria-label="Railing" style={{ marginTop: 6 }}>
+          <button className={!it.rail || it.rail === 'glass' ? 'active' : ''} onClick={() => up({ rail: 'glass' })}>Glass</button>
+          <button className={it.rail === 'frosted' ? 'active' : ''} onClick={() => up({ rail: 'frosted' })}>Frosted</button>
           <button className={it.rail === 'bars' ? 'active' : ''} onClick={() => up({ rail: 'bars' })}>Bars</button>
         </div>
-        {it.rail === 'bars' && <BarGap gap={gap} onChange={(barGap) => up({ barGap })} />}
+        {it.rail === 'bars' ? <BarGap gap={gap} onChange={(barGap) => up({ barGap })} /> : <Panes n={it.railPanes ?? Math.max(1, Math.ceil(it.width / 1.2))} onChange={(railPanes) => up({ railPanes })} />}
       </>
     );
   }
