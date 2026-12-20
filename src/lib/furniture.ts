@@ -520,8 +520,8 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
       for (let k = 0; k < n; k++) {
         const x = n === 1 ? 0 : (k ? 1 : -1) * (pw / 2 + 0.03);
-        // propped a little against the headboard
-        const pl: Part = { ...pillow(x, h + 0.09, z0 + 0.2, pw, 0.15, 0.4), rot: [-0.3, 0, 0], fabric: 'pillows', face: 'top' };
+        // propped a little against the headboard: the back edge raised, the front edge resting on the mattress
+        const pl: Part = { ...pillow(x, h + 0.08, z0 + 0.2, pw, 0.15, 0.4), rot: [PILLOW_PROP, 0, 0], fabric: 'pillows', face: 'top' };
         parts.push(pl, { ...piping(pl), face: undefined });
       }
       return parts;
@@ -1232,6 +1232,8 @@ function pillow(x: number, y: number, z: number, w: number, t: number, l: number
 function piping(p: Part): Part {
   return { ...p, tone: p.tone * 0.86, plush: true, model: undefined, seam: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
 }
+/** How far a bed pillow leans back on the headboard (radians about x: positive lifts its back edge). */
+export const PILLOW_PROP = 0.3;
 const PILLOW: [number, number][] = [[0, 0], [0.5, 0.012], [0.75, 0.05], [0.9, 0.18], [0.97, 0.35], [1, 0.5], [0.97, 0.65], [0.9, 0.82], [0.75, 0.95], [0.5, 0.988], [0, 1]];
 
 function seg(a: [number, number, number], b: [number, number, number], r: number, tone: number): Part {

@@ -50,3 +50,21 @@ describe('ghosting', () => {
     expect(b.transparent).toBe(true); expect(b.opacity).toBe(0.5); expect(b.depthWrite).toBe(false);
   });
 });
+
+describe('bed pillows', () => {
+  it('lean back on the headboard: back edge up, front edge down on the mattress', async () => {
+    const { CATALOG, furnitureParts, placeFurniture } = await import('../src/lib/furniture');
+    for (const id of ['bedq', 'bedplatform', 'beds']) {
+      const f = placeFurniture(CATALOG.find((c) => c.id === id)!, 0, [0, 0], 0);
+      const pillows = furnitureParts(f).filter((p) => p.fabric === 'pillows' && !p.seam);
+      expect(pillows.length).toBeGreaterThan(0);
+      for (const p of pillows) {
+        // the pillow's back edge (local z = −half length) after its turn about x
+        const a = p.rot![0], half = p.s[2];
+        const back = p.c[1] + half * Math.sin(a), front = p.c[1] - half * Math.sin(a);
+        expect(back).toBeGreaterThan(front);
+        expect(front).toBeGreaterThan(f.size[1] - 0.01); // resting on, not sunk in, the mattress top
+      }
+    }
+  });
+});
