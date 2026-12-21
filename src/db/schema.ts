@@ -31,6 +31,8 @@ export interface Lamp {
   id: Id;
   roomId?: Id;
   name: string;
+  /** The light group it belongs to (a smart-home room or scene, say "Living room ceiling"); none when unset. */
+  group?: string;
   kind: 'point' | 'spot' | 'strip' | 'area';
   position: [number, number, number];
   target?: [number, number, number];

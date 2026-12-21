@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
@@ -10,8 +11,44 @@ import { LampThumb } from './LampThumb';
 import { useTool } from '../store/useTool';
 import { byName } from '../lib/catalogSearch';
 
+/** A name the app gave it ("Pot light 3"), not one typed in: that follows the lamp's kind when the kind changes. */
+export const defaultName = (name: string) => ['Lamp', ...Object.values(FIXTURES).map((x) => x.label)].some((l) => new RegExp(`^${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(name));
+
 /** Lamp kinds A–Z by name. */
 const FIXTURE_KINDS = (Object.keys(FIXTURES) as LampFixture[]).sort((a, b) => byName(FIXTURES[a].label, FIXTURES[b].label));
+
+/** A text box that saves when you leave it or press Enter (so typing a name is one undo step, not one a letter). */
+function TextCommit({ label, value, placeholder, list, onCommit }: { label: string; value: string; placeholder?: string; list?: string; onCommit: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const commit = () => { if (text.trim() !== value) onCommit(text.trim()); };
+  return (
+    <label className="num wide" style={{ flex: 1 }}>
+      {label}
+      <input type="text" aria-label={label} value={text} placeholder={placeholder} list={list} onChange={(e) => setText(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') setText(value); e.stopPropagation(); }} />
+    </label>
+  );
+}
+
+/** The light groups in use, A–Z. */
+export const lampGroups = (lamps: Lamp[]): string[] => [...new Set(lamps.map((l) => l.group).filter((g): g is string => !!g))].sort(byName);
+
+/** A lamp's name and light group, to type. */
+export function LampName({ lamp }: { lamp: Lamp }) {
+  const lamps = useView((s) => s.lamps), up = (patch: Partial<Lamp>) => useView.getState().updateLamp(lamp.id, patch);
+  const groups = lampGroups(lamps), inGroup = lamp.group ? lamps.filter((l) => l.group === lamp.group).length : 0;
+  return (
+    <>
+      <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
+        <TextCommit label="Name" value={lamp.name} onCommit={(name) => name && up({ name })} />
+        <TextCommit label="Group" value={lamp.group ?? ''} placeholder="None" list="lamp-groups" onCommit={(g) => up({ group: g || undefined })} />
+        <datalist id="lamp-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+      </div>
+      {lamp.group && <small className="mute">{inGroup === 1 ? 'The only light' : `One of ${inGroup} lights`} in {lamp.group}.</small>}
+    </>
+  );
+}
 
 /** How high the lamp is off its floor, to type or nudge (none for lights set into the ceiling). */
 export function LampLift({ lamp }: { lamp: Lamp }) {
@@ -29,10 +66,11 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
   const setFixture = (f: LampFixture) => {
     const floorY = plan ? plan.levels[levelAt(plan, lamp.position[1] - 0.4)]?.y ?? 0 : 0;
     const base: [number, number, number] = f === 'table' ? [lamp.position[0], floorY + 0.75, lamp.position[2]] : [lamp.position[0], floorY, lamp.position[2]];
-    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), name: lamp.name.startsWith('Lamp ') || Object.values(FIXTURES).some((x) => lamp.name.startsWith(x.label)) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
+    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), name: defaultName(lamp.name) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
   };
   return (
     <>
+      {card && <LampName lamp={lamp} />}
       <div className="seglabel" style={{ marginTop: 10 }}>Kind</div>
       <div className="fixtures" role="group" aria-label="Lamp kind">
         {FIXTURE_KINDS.map((f) => (
@@ -281,9 +319,18 @@ export function LightingPanel() {
       <div className="pillrow">
         <button className="pill mini" disabled={!lamp} onClick={() => lamp && v.removeLamp(lamp.id)}>Remove</button>
         <select aria-label="Selected lamp" value={lamp?.id ?? ''} onChange={(e) => v.set({ selectedLamp: e.target.value })}>
-          {[...v.lamps].sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {lampGroups(v.lamps).map((g) => (
+            <optgroup key={g} label={g}>
+              {v.lamps.filter((l) => l.group === g).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </optgroup>
+          ))}
+          {(() => {
+            const loose = v.lamps.filter((l) => !l.group).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>);
+            return v.lamps.some((l) => l.group) && loose.length ? <optgroup label="No group">{loose}</optgroup> : loose;
+          })()}
         </select>
       </div>
+      {lamp && <LampName key={lamp.id} lamp={lamp} />}
       {lamp && <LampControls lamp={lamp} />}
 
       <div className="seglabel" style={{ marginTop: 10 }}>Saved looks</div>

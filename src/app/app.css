@@ -109,6 +109,8 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); m
 label.check.inline { margin: 0 0 0 4px; }
 label.num { display: flex; flex-direction: column; gap: 3px; margin: 0 6px 8px 0; font: 500 10px/1.3 "Space Grotesk", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 label.num input[type=text] { width: 5.2em; }
+label.num.wide { min-width: 0; }
+label.num.wide input[type=text] { width: 100%; box-sizing: border-box; }
 label.num span { display: flex; align-items: center; gap: 4px; color: var(--mute); font: 400 12px "Source Sans 3", sans-serif; text-transform: none; }
 .filepick { position: relative; overflow: hidden; margin: 4px 0; }
 .filepick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -470,7 +470,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="row"><b>{l.name}</b><span className="mute">{FIXTURES[l.fixture ?? 'bulb'].label} · {lampTurn(l, planAngle)}°</span></div>
+        <div className="row"><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label} · {lampTurn(l, planAngle)}°</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
           <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
