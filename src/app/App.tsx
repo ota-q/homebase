@@ -5,7 +5,6 @@ import { usePlan } from '../store/usePlan';
 import { usePresets } from '../store/usePresets';
 import { useTool } from '../store/useTool';
 import { useView } from '../store/useView';
-import { LightingPanel } from './LightingPanel';
 import { ScansPanel } from './ScansPanel';
 import { PlanEditor } from './PlanEditor';
 import { ElevationView } from './ElevationView';
@@ -92,7 +91,6 @@ export function App() {
           {tool === 'walls' && <WallsPanel />}
           {tool === 'floors' && <FloorsPanel />}
           {tool === 'furniture' && <FurniturePanel />}
-          {tool === 'lighting' && <LightingPanel />}
           {tool === 'settings' && <SettingsPanel />}
         </aside>
       )}

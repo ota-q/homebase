@@ -7,14 +7,14 @@ import type { WallItemKind } from '../lib/openings';
  * The tab picked on the rail. In View, dragging turns the 3D view; with the others, one finger (or the
  * left button) does the tab's job and two fingers (or the right button and wheel) still pan and zoom.
  */
-export type Tool = 'upload' | 'view' | 'walls' | 'floors' | 'furniture' | 'lighting' | 'settings';
-export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 'lighting', 'settings'];
+export type Tool = 'upload' | 'view' | 'walls' | 'floors' | 'furniture' | 'settings';
+export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 'settings'];
 
 /** A wall picked in the Walls tab: one room's wall (edge of its outline, or of a hole), and where on it. */
 export interface WallSel { level: number; room: number; loop: number; edge: number; d: number }
 
 /** Tabs whose tap does a job (place, lay a floor, light); a drag still moves the view. */
-export const ACTION_TOOLS: Tool[] = ['furniture', 'floors', 'lighting'];
+export const ACTION_TOOLS: Tool[] = ['furniture', 'floors'];
 
 interface ToolState {
   tool: Tool;
@@ -34,7 +34,7 @@ interface ToolState {
   wallKind?: WallItemKind;
   /** A door, window, opening, mirror or railing picked in the scene (any tab that picks). */
   item?: { level: number; id: string };
-  /** Lighting: the next tap on a surface puts the selected lamp there (after + Add lamp, or Move on its card). */
+  /** Furniture: the next tap on a surface puts the selected lamp there (after + Add lamp, or Move on its card). */
   lampPlacing?: boolean;
   /** Floors: the finish a tap puts down. */
   floor: FloorFinish;
@@ -62,12 +62,13 @@ export const useTool = create<ToolState>()(
             : patch),
     }),
     {
-      name: 'rp-tool', version: 2,
+      name: 'rp-tool', version: 3,
       partialize: (s) => ({ tool: s.tool, panel: s.panel, floor: s.floor, paint: s.paint, paintScope: s.paintScope }),
-      // tabs from before (Move, Label, Paint, Plan, Presets) open View
+      // tabs from before (Move, Label, Paint, Plan, Presets) open View; Lighting is part of Furniture now
       migrate: (old) => {
         const o = (old ?? {}) as Partial<ToolState>;
-        return { ...o, tool: TOOLS.includes(o.tool as Tool) ? o.tool : 'view' } as ToolState;
+        const tool = (o.tool as string) === 'lighting' ? 'furniture' : TOOLS.includes(o.tool as Tool) ? o.tool : 'view';
+        return { ...o, tool } as ToolState;
       },
     },
   ),

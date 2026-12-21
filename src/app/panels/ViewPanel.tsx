@@ -1,6 +1,7 @@
 import { levelName } from '../../lib/planSvg';
 import type { Side } from '../../lib/floorplan';
 import { usePlan } from '../../store/usePlan';
+import { SunControls } from '../LightingPanel';
 import { useView, type Display, type ViewMode } from '../../store/useView';
 
 const MODES: [ViewMode, string][] = [['plan', 'Plan'], ['elevation', 'Elevation'], ['3d', '3D']];
@@ -99,6 +100,12 @@ export function ViewPanel() {
           )}
           {walls === 'near' && <p className="note">Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</p>}
           <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
+        </>
+      )}
+      {mode === '3d' && (
+        <>
+          <div className="seglabel" style={{ marginTop: 12 }}>Sun and time</div>
+          <SunControls />
         </>
       )}
     </section>

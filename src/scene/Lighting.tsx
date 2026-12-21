@@ -54,16 +54,17 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         shadow-camera-bottom={-15}
         shadow-camera-far={60}
       />
-      {/* in the Lighting tab a tap on a lamp picks it (and stops there, so the surface behind it isn't tapped too) */}
+      {/* in the Furniture tab a tap on a lamp picks it (and stops there, so the surface behind it isn't tapped too) */}
       <group onClick={(e) => {
-        if (tab !== 'lighting' || useTool.getState().lampPlacing) return;
+        if (tab !== 'furniture' || useTool.getState().lampPlacing || useTool.getState().armed) return;
         let o: THREE.Object3D | null = e.object;
         while (o && !o.userData.lampId) o = o.parent;
         if (!o) return;
         e.stopPropagation();
+        useTool.getState().set({ selected: undefined, stair: undefined, item: undefined });
         useView.getState().set({ selectedLamp: o.userData.lampId as string });
       }}>
-        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'lighting' && l.id === selectedLamp} ghost={see ? !!plan && lampAgainstWall(plan, l) : walls === 'near' && byNearWall(near.keys, near.edges, [l.position[0], l.position[2]], 0.25, l.position[1])} />)}
+        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'furniture' && l.id === selectedLamp} ghost={see ? !!plan && lampAgainstWall(plan, l) : walls === 'near' && byNearWall(near.keys, near.edges, [l.position[0], l.position[2]], 0.25, l.position[1])} />)}
       </group>
     </>
   );

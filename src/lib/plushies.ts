@@ -1,9 +1,9 @@
 import { blobBounds, frontZ, type BlobSpec, type Paint, type Prim, type V3 } from './blob';
 import type { Part } from './furniture';
 
-/** Plush toys: a little red octopus, a pink starfish in green shorts, a fire spirit with flames on top. */
-export type PlushKind = 'tako' | 'patrick' | 'calcifer';
-export const PLUSHES: Record<PlushKind, string> = { tako: 'Octopus (Tako)', patrick: 'Starfish (Patrick)', calcifer: 'Fire (Calcifer)' };
+/** Plush toys: a little red octopus, an apricot starfish, a drop of flame. */
+export type PlushKind = 'tako' | 'star' | 'flame';
+export const PLUSHES: Record<PlushKind, string> = { tako: 'Octopus (Tako)', star: 'Starfish', flame: 'Flame' };
 
 const EYE = '#16171a', WHITE = '#f7f6f2';
 
@@ -35,8 +35,9 @@ function eye(x: number, y: number, z: number, r: number, white = 0): Part[] {
 
 export function plushParts(kind: PlushKind, w: number, h: number, d: number): Part[] {
   if (kind === 'tako') return tako(w, h, d);
-  if (kind === 'patrick') return patrick(w, h, d);
-  return calcifer(w, h, d);
+  // the starfish and fire plushies saved before had other names
+  if (kind === 'star' || (kind as string) === 'patrick') return star(w, h, d);
+  return flame(w, h, d);
 }
 
 /** A round ball of an octopus, eight little nub legs peeping out round its bottom, a cream belly, bead eyes. */
@@ -58,68 +59,45 @@ function tako(w: number, h: number, d: number): Part[] {
   return parts;
 }
 
-/** A plump starfish in one piece: a pointed head, arms and legs swelling out of the body, green shorts with purple flowers. */
-function patrick(w: number, h: number, d: number): Part[] {
-  const fl = Math.min(1, (d * 0.42) / (w * 0.2));
-  const prims: Prim[] = [
-    // belly, the head tapering up to a soft point
-    { t: 'ell', c: [0, h * 0.36, 0], r: [w * 0.23, h * 0.2, d * 0.42] },
-    { t: 'rod', a: [0, h * 0.42, 0], b: [0, h * 0.9, 0], ra: w * 0.19, rb: w * 0.055, sz: fl * 0.8, k: 0.05 },
-  ];
-  for (const sx of [-1, 1]) {
-    // arms out and a little down, ending in a round point
-    prims.push({ t: 'rod', a: [sx * w * 0.12, h * 0.56, 0], b: [sx * w * 0.42, h * 0.43, 0], ra: w * 0.11, rb: w * 0.055, sz: fl * 0.75, k: 0.045 });
-    // stubby legs, feet on the floor
-    const rf = w * 0.1;
-    prims.push({ t: 'rod', a: [sx * w * 0.1, h * 0.26, 0], b: [sx * w * 0.16, rf + 0.002, 0], ra: w * 0.13, rb: rf, sz: fl * 0.85, k: 0.04 });
+/** A five-armed starfish standing on two of its arms, apricot with pale freckles, bead eyes and a small smile. */
+function star(w: number, h: number, d: number): Part[] {
+  const cy = h * 0.5, R = Math.min(w, h) * 0.5, th = d * 0.42;
+  const prims: Prim[] = [{ t: 'ell', c: [0, cy, 0], r: [R * 0.36, R * 0.36, th] }];
+  for (let i = 0; i < 5; i++) {
+    // one arm straight up, the others round it; the two lower ones stand it on the floor
+    const a = Math.PI / 2 + (i * Math.PI * 2) / 5, ca = Math.cos(a), sa = Math.sin(a);
+    const tip = R * 0.86;
+    prims.push({ t: 'rod', a: [ca * R * 0.12, cy + sa * R * 0.12, 0], b: [ca * tip, cy + sa * tip, 0], ra: R * 0.26, rb: R * 0.1, sz: (th / (R * 0.26)) * 0.9, k: 0.04 });
   }
-  const top = (x: number, y: number): V3 => [x * w, y * h, d * 0.42];
-  const paints: Paint[] = [
-    { t: 'band', y0: h * 0.17, y1: h * 0.37, color: '#9ccf4a', edge: 0.006 },
-    ...([[0.04, 0.3], [-0.14, 0.23], [0.15, 0.21], [-0.05, 0.19]] as const).map(([x, y]): Paint => ({ t: 'ell', c: top(x, y), r: [w * 0.035, h * 0.028, d * 0.6], color: '#7b4fa3', edge: 0.004 })),
-    // an open mouth with a pink tongue in it
-    { t: 'ell', c: top(0, 0.49), r: [w * 0.1, h * 0.04, d * 0.6], color: '#6b2430', edge: 0.004 },
-    { t: 'ell', c: top(0, 0.465), r: [w * 0.055, h * 0.018, d * 0.6], color: '#e8858f', edge: 0.004 },
-  ];
-  const { part, front } = soft(prims, paints, 0.05, w, h);
-  const parts = [part];
-  const ey = h * 0.63, ex = w * 0.055, er = Math.min(w, h) * 0.05;
-  for (const sx of [-1, 1]) {
-    parts.push(...eye(sx * ex, ey, front(sx * ex, ey), er * 0.42, er));
-    const by = ey + er * 1.55, bx = sx * ex * 1.2;
-    parts.push({ kind: 'box', c: [bx, by, front(bx, by) - 0.002], s: [er * 0.95, er * 0.2, 0.008], tone: 1, round: 0.002, color: '#2a1e22', rot: [0, 0, sx * -0.25] });
-  }
+  const paints: Paint[] = ([[-0.5, 0.35], [0.45, 0.4], [-0.15, 0.72], [0.2, -0.5], [-0.4, -0.3], [0.62, -0.05], [-0.68, 0.05], [0.05, 0.62]] as const)
+    .map(([x, y]): Paint => ({ t: 'ell', c: [x * R, cy + y * R, th], r: [R * 0.045, R * 0.045, d * 0.6], color: '#ffe2bd', edge: 0.003 }));
+  const { part, front } = soft(prims, paints, 0.04, w, h);
+  const ey = cy + R * 0.08, ex = R * 0.13, er = R * 0.045;
+  const parts = [part, ...eye(-ex, ey, front(-ex, ey), er), ...eye(ex, ey, front(ex, ey), er)];
+  const my = ey - R * 0.11;
+  parts.push({ kind: 'torus', c: [0, my + R * 0.03, front(0, my) + 0.001], s: [R * 0.05, 0.0028, Math.PI * 0.7], tone: 1, color: EYE, rot: [0, 0, Math.PI * 1.15] });
   return parts;
 }
 
-/** A round little fire: a soft body whose top rises into fat flame tongues, each swaying and curling to a round tip, yellow towards the top. */
-function calcifer(w: number, h: number, d: number): Part[] {
-  const bodyR: V3 = [w * 0.36, h * 0.27, d * 0.44], by = bodyR[1] + 0.002;
+/** A single drop of flame: a round coral body drawing up to one soft tip that curls over, peach towards the top, rosy cheeks. */
+function flame(w: number, h: number, d: number): Part[] {
+  const bodyR: V3 = [w * 0.42, h * 0.3, d * 0.44], by = bodyR[1] + 0.002;
   const prims: Prim[] = [{ t: 'ell', c: [0, by, 0], r: bodyR }];
-  const fsz = 0.62;
-  // [x at the base (of w), how high the tip reaches (of h), how far it leans out (of w), its sway, its thickness (of w)]
-  const flames: [number, number, number, number, number][] = [
-    [0, 0.99, 0.0, 0.06, 0.15], [-0.15, 0.88, -0.1, -0.05, 0.125], [0.15, 0.9, 0.11, 0.05, 0.125], [-0.27, 0.72, -0.15, 0.04, 0.105], [0.27, 0.74, 0.16, -0.04, 0.105],
-  ];
-  for (const [fx, reach, lean, sway, th] of flames) {
-    const x0 = fx * w, y0 = by + bodyR[1] * 0.1 * Math.sqrt(Math.max(0, 1 - (x0 / bodyR[0]) ** 2)), top = h * reach;
-    const r0 = th * w, rs = [r0, r0 * 0.86, r0 * 0.64, r0 * 0.42, r0 * 0.26];
-    const ts = [0, 0.3, 0.55, 0.78, 1];
-    // a lick of flame: out along its lean, swaying one way then flicking back at its tip
-    const pts: V3[] = ts.map((t) => [x0 + lean * w * t + sway * w * Math.sin(t * Math.PI * 1.5), y0 + (top - rs[4] - y0) * t, 0] as V3);
-    for (let i = 0; i < 4; i++) prims.push({ t: 'rod', a: pts[i], b: pts[i + 1], ra: rs[i], rb: rs[i + 1], sz: fsz, k: i === 0 ? 0.04 : 0.012 });
-  }
-  // little licks of flame up the cheeks
-  for (const sx of [-1, 1]) prims.push({ t: 'rod', a: [sx * w * 0.32, h * 0.36, 0], b: [sx * w * 0.45, h * 0.55, 0], ra: w * 0.07, rb: w * 0.028, sz: fsz, k: 0.035 });
+  // the tip: up from the body, leaning over to one side at the top
+  const pts: V3[] = [[0, by, 0], [w * 0.02, h * 0.55, 0], [w * 0.08, h * 0.76, 0], [w * 0.16, h * 0.9, 0], [w * 0.22, h * 0.97, 0]];
+  const rs = [w * 0.36, w * 0.25, w * 0.15, w * 0.08, w * 0.04];
+  for (let i = 0; i < 4; i++) prims.push({ t: 'rod', a: pts[i], b: pts[i + 1], ra: rs[i], rb: rs[i + 1], sz: 0.8, k: i === 0 ? 0.05 : 0.02 });
+  // a little flick on the other side
+  prims.push({ t: 'rod', a: [-w * 0.2, h * 0.45, 0], b: [-w * 0.3, h * 0.66, 0], ra: w * 0.1, rb: w * 0.035, sz: 0.7, k: 0.04 });
   const paints: Paint[] = [
-    { t: 'band', y0: h * 0.58, y1: h * 1.2, color: '#ffb540', edge: 0.03 },
-    { t: 'band', y0: h * 0.78, y1: h * 1.2, color: '#ffea92', edge: 0.03 },
-    // a wide open mouth
-    { t: 'ell', c: [0, h * 0.17, d * 0.44], r: [w * 0.13, h * 0.05, d * 0.5], color: '#b3171a', edge: 0.005 },
+    { t: 'band', y0: h * 0.5, y1: h * 1.2, color: '#ff9a76', edge: 0.04 },
+    { t: 'band', y0: h * 0.74, y1: h * 1.2, color: '#ffd3a5', edge: 0.04 },
+    ...[-1, 1].map((sx): Paint => ({ t: 'ell', c: [sx * w * 0.2, h * 0.22, d * 0.44], r: [w * 0.06, h * 0.035, d * 0.5], color: '#ff8fa3', edge: 0.006 })),
   ];
   const { part, front } = soft(prims, paints, 0.04, w, h);
-  const parts = [part];
-  const ey = h * 0.34, ex = w * 0.14, er = Math.min(w, h) * 0.085;
-  for (const sx of [-1, 1]) parts.push(...eye(sx * ex, ey, front(sx * ex, ey), er * 0.42, er));
+  const ey = h * 0.3, ex = w * 0.11, er = Math.min(w, h) * 0.035;
+  const parts = [part, ...eye(-ex, ey, front(-ex, ey), er), ...eye(ex, ey, front(ex, ey), er)];
+  const my = ey - h * 0.07;
+  parts.push({ kind: 'torus', c: [0, my + h * 0.02, front(0, my) + 0.001], s: [w * 0.04, 0.0028, Math.PI * 0.7], tone: 1, color: EYE, rot: [0, 0, Math.PI * 1.15] });
   return parts;
 }

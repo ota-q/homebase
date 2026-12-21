@@ -3,7 +3,7 @@ import { CATALOG, extent, furnitureParts, placeFurniture, weaveOf } from '../src
 import { PLUSHES } from '../src/lib/plushies';
 
 describe('plushies', () => {
-  for (const id of ['tako', 'patrick', 'calcifer']) {
+  for (const id of ['tako', 'starplush', 'flameplush']) {
     it(`${id} is in the catalogue and stays inside its size`, () => {
       const t = CATALOG.find((c) => c.id === id)!;
       expect(t.shape).toBe('plush');
@@ -23,7 +23,11 @@ describe('plushies', () => {
       expect(parts.filter((p) => p.color === '#16171a').length).toBeGreaterThanOrEqual(2);
     });
   }
+  it('draws the plushies saved under their old names', () => {
+    const t = CATALOG.find((c) => c.id === 'tako')!;
+    expect(furnitureParts({ ...placeFurniture(t, 0, [0, 0]), variant: 'patrick' as never }).some((p) => p.blob)).toBe(true);
+  });
   it('can be switched between the three', () => {
-    expect(Object.keys(PLUSHES)).toEqual(['tako', 'patrick', 'calcifer']);
+    expect(Object.keys(PLUSHES)).toEqual(['tako', 'star', 'flame']);
   });
 });

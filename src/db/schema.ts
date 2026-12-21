@@ -115,6 +115,8 @@ export interface Plan extends Floorplan {
   editedAt?: number;
   /** Furniture placed in the house. */
   furniture?: Furniture[];
+  /** The lamps in the house (saved with it, undone with it). Plans from before lamps were kept here have none. */
+  lamps?: Lamp[];
 }
 
 /** A whole house saved to start from again: plan, furniture and lighting. */

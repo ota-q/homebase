@@ -8,7 +8,6 @@ import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_CO
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
-import { LampThumb } from './LampThumb';
 import { useTool } from '../store/useTool';
 import { byName } from '../lib/catalogSearch';
 
@@ -16,7 +15,7 @@ import { byName } from '../lib/catalogSearch';
 export const defaultName = (name: string) => ['Lamp', ...Object.values(FIXTURES).map((x) => x.label)].some((l) => new RegExp(`^${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(name));
 
 /** Lamp kinds A–Z by name. */
-const FIXTURE_KINDS = (Object.keys(FIXTURES) as LampFixture[]).sort((a, b) => byName(FIXTURES[a].label, FIXTURES[b].label));
+export const FIXTURE_KINDS = (Object.keys(FIXTURES) as LampFixture[]).sort((a, b) => byName(FIXTURES[a].label, FIXTURES[b].label));
 
 /** A text box that saves when you leave it or press Enter (so typing a name is one undo step, not one a letter). */
 function TextCommit({ label, value, placeholder, list, onCommit }: { label: string; value: string; placeholder?: string; list?: string; onCommit: (v: string) => void }) {
@@ -286,22 +285,21 @@ function GalaxyControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) =
   );
 }
 
-export function LightingPanel() {
-  const v = useView();
-  const lamp = v.lamps.find((l) => l.id === v.selectedLamp) ?? v.lamps[0];
-  const placing = useTool((s) => s.lampPlacing);
-  // like the furniture catalogue: pick a kind, then tap where it goes
-  const addKind = (f: LampFixture) => {
-    v.addLamp([0.6, 1.6, 0]);
-    const s = useView.getState(), id = s.selectedLamp!;
-    s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}`, ...(f === 'luna' ? { lunaMode: 'gradient' as const, gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string], kelvin: 6500 } : {}), ...GLOW_START[f] });
-    useTool.getState().set({ lampPlacing: true });
-  };
+/** Pick a kind of lamp to place: it's made, picked, and goes where the next tap lands (like a piece of furniture). */
+export function addLampKind(f: LampFixture) {
+  const v = useView.getState();
+  useTool.getState().set({ armed: undefined, selected: undefined, stair: undefined });
+  v.addLamp([0.6, 1.6, 0]);
+  const s = useView.getState(), id = s.selectedLamp!;
+  s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}`, ...(f === 'luna' ? { lunaMode: 'gradient' as const, gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string], kelvin: 6500 } : {}), ...GLOW_START[f] });
+  useTool.getState().set({ lampPlacing: true });
+}
 
+/** The sun: the time at the home, and where the sun comes from (or the home's place on the map). */
+export function SunControls() {
+  const v = useView();
   return (
-    <section>
-      <h2>Lighting</h2>
-      <p className="note">Pick a lamp below, then tap where it goes. Tap a lamp in the view to pick it; hold it a moment, then drag to slide it (a quick drag turns the view). Arrow keys slide it too, its card has the rest, and Cmd+Z (Ctrl+Z) undoes lamp changes. Time is clock time at the home.</p>
+    <>
       <div className="row">
         <label htmlFor="time">Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
@@ -315,44 +313,50 @@ export function LightingPanel() {
         </div>
       )}
       <SiteControls />
+    </>
+  );
+}
 
-      <div className="seglabel">Add a lamp</div>
-      <div className="catalog lamps" role="listbox" aria-label="Lamps to place">
-        {FIXTURE_KINDS.map((f) => {
-          const on = placing && lamp?.fixture === f && lamp?.id === v.selectedLamp;
-          return (
-            <button key={f} className={'tile' + (on ? ' active' : '')} role="option" aria-selected={on} title={FIXTURES[f].hint} onClick={() => addKind(f)}>
-              <LampThumb kind={f} />
-              {FIXTURES[f].label}
-            </button>
-          );
-        })}
-      </div>
-      {placing && <p className="note">{FIXTURES[lamp?.fixture ?? 'bulb'].hint} to put it there.</p>}
-      <div className="seglabel">Lamps</div>
-      <div className="pillrow">
-        <button className="pill mini" disabled={!lamp} onClick={() => lamp && v.removeLamp(lamp.id)}>Remove</button>
-        <select aria-label="Selected lamp" value={lamp?.id ?? ''} onChange={(e) => v.set({ selectedLamp: e.target.value })}>
-          {lampGroups(v.lamps).map((g) => (
-            <optgroup key={g} label={g}>
-              {v.lamps.filter((l) => l.group === g).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </optgroup>
-          ))}
-          {(() => {
-            const loose = v.lamps.filter((l) => !l.group).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>);
-            return v.lamps.some((l) => l.group) && loose.length ? <optgroup label="No group">{loose}</optgroup> : loose;
-          })()}
-        </select>
-      </div>
-      {lamp && <LampName key={lamp.id} lamp={lamp} />}
-      {lamp && <LampControls lamp={lamp} />}
+/** The picked lamp's settings, in the Furniture panel where a picked piece's go. */
+export function SelectedLamp({ lamp }: { lamp: Lamp }) {
+  const v = useView(), placing = useTool((s) => s.lampPlacing);
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 14 }}>Selected light</div>
+      {placing && <p className="note">{FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.</p>}
+      <LampName key={lamp.id} lamp={lamp} />
+      <LampControls lamp={lamp} />
+      <div className="btnrow"><button className="pill mini" onClick={() => v.removeLamp(lamp.id)}>Remove light</button></div>
+    </>
+  );
+}
 
+/** Every lamp in the home, by group, to pick one; and saved looks (the lamps and the time, to come back to). */
+export function LightsList() {
+  const v = useView();
+  if (!v.lamps.length && !v.looks.length) return null;
+  const pickLamp = (id: string) => { useTool.getState().set({ selected: undefined, stair: undefined, armed: undefined }); v.set({ selectedLamp: id || undefined }); };
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 14 }}>Lights in this home</div>
+      <select aria-label="Pick a light" value={v.selectedLamp ?? ''} onChange={(e) => pickLamp(e.target.value)}>
+        <option value="">{v.lamps.length} light{v.lamps.length === 1 ? '' : 's'}: pick one…</option>
+        {lampGroups(v.lamps).map((g) => (
+          <optgroup key={g} label={g}>
+            {v.lamps.filter((l) => l.group === g).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </optgroup>
+        ))}
+        {(() => {
+          const loose = v.lamps.filter((l) => !l.group).sort((a, b) => byName(a.name, b.name)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>);
+          return v.lamps.some((l) => l.group) && loose.length ? <optgroup label="No group">{loose}</optgroup> : loose;
+        })()}
+      </select>
       <div className="seglabel" style={{ marginTop: 10 }}>Saved looks</div>
       <div className="btnrow">
         <button className="pill mini" onClick={v.saveLook}>Save this look</button>
         {v.looks.map((l) => <button className="pill mini" key={l.id} onClick={() => v.applyLook(l.id)}>{l.name}</button>)}
         {v.looks.length > 0 && <button className="pill mini" onClick={() => v.deleteLook(v.looks.at(-1)!.id)}>Delete last</button>}
       </div>
-    </section>
+    </>
   );
 }

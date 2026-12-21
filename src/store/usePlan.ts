@@ -1,18 +1,19 @@
+import { useTool } from './useTool';
 import { create } from 'zustand';
 import { db } from '../db/db';
-import { newId, type Plan } from '../db/schema';
+import { newId, type Lamp, type Plan } from '../db/schema';
 import type { Floorplan, PlanRoom } from '../lib/floorplan';
 import type { Furniture } from '../lib/furniture';
 import { floorplanInWorker } from '../scene/geometryClient';
 import { sampleScan } from '../scene/scanSampling';
 import { useScans } from './useScans';
-import { useView } from './useView';
+import { lampSink, useView } from './useView';
 
 /** Undo remembers this many steps. */
 export const HISTORY = 30;
 
 /** The plan plus what's placed in it. */
-export type House = Floorplan & { furniture?: Furniture[] };
+export type House = Floorplan & { furniture?: Furniture[]; lamps?: Lamp[] };
 
 interface PlanState {
   plan?: Plan;
@@ -33,6 +34,8 @@ interface PlanState {
   setEditing: (editing: boolean) => void;
   /** Replace the plan with an edited version (undoable, saved). */
   change: (next: House) => void;
+  /** Change the plan as part of the last undo step (a slider sweep, a drag), saved. */
+  amend: (next: House) => void;
   /** Start over from a saved house (a preset), or from nothing. */
   adopt: (house: House) => Promise<void>;
   startBlank: () => Promise<void>;
@@ -95,7 +98,7 @@ export const usePlan = create<PlanState>((set, get) => ({
       if (!fp.levels.length) throw new Error('No floor found. Check the scans are upright.');
       const old = get().plan;
       // furniture stays where it was
-      const plan: Plan = { ...fp, id: newId(), createdAt: Date.now(), scanIds: scans.map((s) => s.id), furniture: old?.furniture };
+      const plan: Plan = { ...fp, id: newId(), createdAt: Date.now(), scanIds: scans.map((s) => s.id), furniture: old?.furniture, lamps: old?.lamps };
       await db.transaction('rw', db.plans, async () => {
         if (old) await db.plans.delete(old.id);
         await db.plans.put(plan);
@@ -143,6 +146,13 @@ export const usePlan = create<PlanState>((set, get) => ({
     set({ plan, past: [...get().past, cur].slice(-HISTORY), future: [], level: Math.min(get().level, Math.max(0, plan.levels.length - 1)) });
     saveSoon(plan);
   },
+  amend(next) {
+    const cur = get().plan;
+    if (!cur || next === cur) return;
+    const plan: Plan = { ...cur, ...next, editedAt: Date.now() };
+    set({ plan });
+    saveSoon(plan);
+  },
   undo() {
     const { past, plan, future } = get();
     if (!past.length || !plan) return;
@@ -158,3 +168,31 @@ export const usePlan = create<PlanState>((set, get) => ({
     saveSoon(next);
   },
 }));
+
+// The lamps live in the plan, so they're saved with the house and undone along with the furniture. The Lighting
+// store keeps a copy to draw from: lamp changes made there are written into the plan, and the plan's lamps
+// (after an undo, or another house) are copied back.
+lampSink.write = (lamps, merge) => {
+  const s = usePlan.getState(), p = s.plan;
+  if (!p) return false;
+  if (merge) s.amend({ ...p, lamps }); else s.change({ ...p, lamps });
+  return true;
+};
+usePlan.subscribe((s, prev) => {
+  const p = s.plan;
+  if (!p || p === prev.plan) return;
+  // a plan from before lamps were kept in it takes the lamps there were
+  if (!p.lamps) { queueMicrotask(() => { const now = usePlan.getState().plan; if (now && !now.lamps) usePlan.getState().amend({ ...now, lamps: useView.getState().lamps }); }); return; }
+  if (p.lamps !== useView.getState().lamps) {
+    const lamps: Lamp[] = p.lamps, sel = useView.getState().selectedLamp;
+    useView.setState({ lamps, selectedLamp: sel && lamps.some((l) => l.id === sel) ? sel : undefined });
+  }
+});
+
+// one thing is picked at a time: picking a piece or stairs (or arming a new one) lets go of the light
+useTool.subscribe((s, p) => {
+  if ((s.selected && s.selected !== p.selected) || (s.stair && s.stair !== p.stair) || (s.armed && s.armed !== p.armed)) {
+    if (useView.getState().selectedLamp) useView.setState({ selectedLamp: undefined });
+    if (s.lampPlacing) useTool.setState({ lampPlacing: false });
+  }
+});

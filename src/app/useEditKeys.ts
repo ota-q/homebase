@@ -47,11 +47,6 @@ export function useEditKeys() {
         if (copySelected()) e.preventDefault();
       } else if (k === 'v') {
         if (pasteCopied()) e.preventDefault();
-      } else if ((k === 'z' || k === 'y') && useTool.getState().tool === 'lighting') {
-        // in the Lighting tab undo takes back lamp changes (the lamps aren't part of the plan)
-        e.preventDefault();
-        const v = useView.getState();
-        if (k === 'y' || e.shiftKey) v.redoLamps(); else v.undoLamps();
       } else if ((k === 'z' || k === 'y') && useView.getState().mode !== 'plan') {
         e.preventDefault();
         const s = usePlan.getState();

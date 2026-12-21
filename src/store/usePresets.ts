@@ -58,9 +58,9 @@ export const usePresets = create<PresetState>((set, get) => ({
   async apply(id) {
     const p = get().presets.find((x) => x.id === id);
     if (!p) return;
-    await usePlan.getState().adopt(structuredClone(p.plan));
+    await usePlan.getState().adopt({ ...structuredClone(p.plan), lamps: structuredClone(p.lamps) });
     useView.getState().set({ timeOfDay: p.timeOfDay, sunAzimuth: p.sunAzimuth, ...(p.site ? { site: p.site } : {}) });
-    useView.setState({ lamps: p.lamps, looks: p.looks, selectedLamp: p.lamps[0]?.id });
+    useView.setState({ looks: p.looks, selectedLamp: undefined });
   },
   async rename(id, name) {
     await db.presets.update(id, { name });

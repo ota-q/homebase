@@ -19,6 +19,9 @@ import { stepCount } from '../../lib/stairs';
 import { StairOptions } from '../StairOptions';
 import { PieceOptions } from '../PieceOptions';
 import { NumberField } from '../NumberField';
+import { addLampKind, FIXTURE_KINDS, LightsList, SelectedLamp } from '../LightingPanel';
+import { LampThumb } from '../LampThumb';
+import { FIXTURES } from '../../lib/lamps';
 import type { Plan } from '../../db/schema';
 import type { Stair } from '../../lib/openings';
 
@@ -81,6 +84,12 @@ export function FurniturePanel() {
   const [source, setSource] = useState<'ours' | 'ikea'>('ours');
   const shown = searchCatalog(catalog, query);
   const stairs = STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
+  // lights are placed from the same list, in among the furniture by name
+  const v = useView(), placing = useTool((s) => s.lampPlacing);
+  const lamp = v.lamps.find((l) => l.id === v.selectedLamp);
+  const lights = FIXTURE_KINDS.filter((k) => matches(FIXTURES[k].label + ' light lamp', query));
+  const tiles: ({ type: FurnitureType } | { light: (typeof FIXTURE_KINDS)[number] })[] = [...shown.map((type) => ({ type })), ...lights.map((light) => ({ light }))]
+    .sort((a, b) => byName('type' in a ? a.type.name : FIXTURES[a.light].label, 'type' in b ? b.type.name : FIXTURES[b.light].label));
 
   const edit = (patch: Partial<Furniture>) => {
     if (!plan || !piece) return;
@@ -89,11 +98,11 @@ export function FurniturePanel() {
 
   return (
     <section>
-      <h2>Furniture</h2>
+      <h2>Furniture and lights</h2>
       {!plan ? (
         <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one, in Settings.</p>
       ) : (
-        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : 'Pick a piece, then tap the floor. Hold a placed piece a moment, then drag to move it.'}</p>
+        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : placing && lamp ? `${FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.` : 'Pick a piece or a light, then tap where it goes. Hold a placed one a moment, then drag to move it.'}</p>
       )}
       <div className="seg" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
         <button className={source === 'ours' ? 'active' : ''} aria-pressed={source === 'ours'} onClick={() => setSource('ours')}>Furniture</button>
@@ -101,9 +110,9 @@ export function FurniturePanel() {
       </div>
       {source === 'ikea' ? <IkeaCatalog disabled={!plan} /> : (<>
       <ProductImport />
-      <input className="search" type="search" placeholder="Search furniture…" aria-label="Search furniture" value={query}
+      <input className="search" type="search" placeholder="Search furniture and lights…" aria-label="Search furniture and lights" value={query}
         onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); e.stopPropagation(); }} />
-      {query && !shown.length && !stairs.length && <p className="note">Nothing called “{query}”.</p>}
+      {query && !tiles.length && !stairs.length && <p className="note">Nothing called “{query}”.</p>}
       <div className="catalog" role="listbox" aria-label="Furniture to place">
         {stairs.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined, stair: undefined })}>
@@ -112,7 +121,19 @@ export function FurniturePanel() {
             <small>to the floor above</small>
           </button>
         ))}
-        {shown.map((c) => (
+        {tiles.map((t) => {
+          if ('light' in t) {
+            const f = t.light, on = !!placing && lamp?.fixture === f;
+            return (
+              <button key={'light:' + f} role="option" aria-selected={on} className={'tile' + (on ? ' active' : '')} title={FIXTURES[f].hint} onClick={() => addLampKind(f)}>
+                <LampThumb kind={f} />
+                <span>{FIXTURES[f].label}</span>
+                <small>light</small>
+              </button>
+            );
+          }
+          const c = t.type;
+          return (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined })} title={SHAPES[c.shape]}>
             <Thumb type={c} />
             <span>{c.name}</span>
@@ -122,9 +143,10 @@ export function FurniturePanel() {
               <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); void removeFromCatalog(c.id); }}>×</span>
             )}
           </button>
-        ))}
+        ); })}
       </div>
       </>)}
+      {lamp && !piece && <SelectedLamp lamp={lamp} />}
       {st && stair && plan && <StairEditor plan={plan} level={stair.level} st={st} />}
       {piece && plan && (
         <>
@@ -187,6 +209,7 @@ export function FurniturePanel() {
           <p className="note">Undo with Ctrl+Z in View → Plan.</p>
         </details>
       ) : null}
+      <LightsList />
     </section>
   );
 }

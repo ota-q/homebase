@@ -24,7 +24,7 @@ import { NearWalls, byNearWall, useNearWalls } from './nearWalls';
 import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
-import { useView } from '../store/useView';
+import { freshLamp, joinLampEdit, useView } from '../store/useView';
 import { usePlan } from '../store/usePlan';
 import { useStitch } from '../store/useStitch';
 import { useTool, ACTION_TOOLS } from '../store/useTool';
@@ -159,11 +159,10 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       if (ev.target !== gl.domElement || ev.button !== 0 || pointers > 1) return;
       const first = under(ev);
       if (!first) return panFrom(controls as unknown as Orbit);
-      // in the Lighting tab a lamp held a moment drags, like a piece of furniture
-      if (tool === 'lighting') {
-        const lampId = lampUnder(first.object);
-        if (lampId && !useTool.getState().lampPlacing) holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
-        return;
+      // in the Furniture tab a lamp held a moment drags, like a piece of furniture
+      if (tool === 'furniture') {
+        const lampId = lampUnder(first.object), t = useTool.getState();
+        if (lampId && !t.lampPlacing && !t.armed) return holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
       }
       if (!picks(tool) || useTool.getState().armed) return;
       let o: THREE.Object3D | null = first?.object ?? null;
@@ -309,7 +308,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         let o: THREE.Object3D | null = h?.object ?? null;
         while (o && !o.userData.furnitureId) o = o.parent;
         const t = live.current.tool;
-        const lamp = t === 'lighting' && h && lampUnder(h.object) && !useTool.getState().lampPlacing;
+        const lamp = t === 'furniture' && h && lampUnder(h.object) && !useTool.getState().lampPlacing;
         gl.domElement.style.cursor = !h ? 'grab' : lamp || (o && picks(t) && !useTool.getState().armed) ? 'move' : '';
       });
     };
@@ -732,10 +731,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     e.stopPropagation();
     if (e.delta > 6) return;
     const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
-    // In the Lighting tab a tap on a lamp picks it. Its own handler can't do this when a see-through wall is in
+    // In the Furniture tab a tap on a lamp picks it. Its own handler can't do this when a see-through wall is in
     // front: the wall is hit first, the tap comes here, and this handler stops it.
-    const lampId = tool === 'lighting' && !useTool.getState().lampPlacing && hit ? lampUnder(hit.object) : undefined;
-    if (lampId) { useView.getState().set({ selectedLamp: lampId }); return; }
+    const lampId = tool === 'furniture' && !useTool.getState().lampPlacing && !useTool.getState().armed && hit ? lampUnder(hit.object) : undefined;
+    if (lampId) { pickLamp(lampId); return; }
     // the door, window, mirror or railing a tap landed on, if any
     const itemHit = () => {
       if (!hit || !plan || !ITEM_LOOKS.includes(hit.object.userData.material)) return undefined;
@@ -784,8 +783,23 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       useTool.getState().set({ selected: o?.userData.furnitureId, stair: st && { level: st.level, id: st.st.id }, item: undefined });
       return;
     }
+    if (tool === 'furniture' && useTool.getState().lampPlacing) {
+      // a light waiting to be put down goes where the tap lands, facing out from the surface
+      const { selectedLamp, lamps, updateLamp } = useView.getState();
+      if (!hit?.face) return;
+      useTool.getState().set({ lampPlacing: false });
+      const lamp = lamps.find((l) => l.id === selectedLamp);
+      if (!lamp) return;
+      const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      if (n.dot(e.ray.direction) > 0) n.negate();
+      // a light just added goes down in the same undo step; one moved goes down as its own
+      if (freshLamp.id === lamp.id) { joinLampEdit(); freshLamp.id = undefined; }
+      updateLamp(lamp.id, placeLamp(lamp.fixture ?? 'bulb', plan, hit.point.toArray() as [number, number, number], n.toArray() as [number, number, number]));
+      return;
+    }
     if (tool === 'furniture') {
       const t = useTool.getState();
+      useView.getState().set({ selectedLamp: undefined });
       if (!hit || !plan) return t.set({ selected: undefined, stair: undefined });
       let o: THREE.Object3D | null = hit.object;
       while (o && !o.userData.furnitureId) o = o.parent;
@@ -913,19 +927,6 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       change(paintWall(plan, wl, room, e2.loop, e2.edge, paint));
       return onMessage(`${r.name ?? 'Room'}: one wall painted.`);
     }
-    if (tool === 'lighting') {
-      // like furniture: a tap on a surface lets go of the lamp, unless one is waiting to be put down
-      const { selectedLamp, lamps, updateLamp, set: setView } = useView.getState();
-      if (!useTool.getState().lampPlacing) { setView({ selectedLamp: undefined }); return; }
-      if (!hit?.face) return;
-      const id = lamps.find((l) => l.id === selectedLamp)?.id;
-      useTool.getState().set({ lampPlacing: false });
-      if (!id) return;
-      const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-      if (n.dot(e.ray.direction) > 0) n.negate();
-      const lamp = lamps.find((l) => l.id === id)!;
-      updateLamp(id, placeLamp(lamp.fixture ?? 'bulb', plan, hit.point.toArray() as [number, number, number], n.toArray() as [number, number, number]));
-    }
   };
 
   const stairDraft = useTool((s) => s.stairDraft);
@@ -949,7 +950,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       onPointerMissed={(e) => {
         if (e.type !== 'click') return;
         useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined, lampPlacing: false });
-        if (useTool.getState().tool === 'lighting') useView.getState().set({ selectedLamp: undefined });
+        if (useTool.getState().tool === 'furniture') useView.getState().set({ selectedLamp: undefined });
       }}
     >
       <Cutaway height={cutaway} />
@@ -963,7 +964,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {showPlan && <CleanModel plan={shownPlan!} seeThrough={walls === 'see'} near={walls === 'near' ? nearKeys : undefined} />}
         {showPlan && <NearWalls plan={shownPlan!} on={walls === 'near'} />}
         {plan && <FurnitureLayer plan={plan} />}
-        {tool === 'lighting' && <LampLayer />}
+        {tool === 'furniture' && <LampLayer />}
         {plan && <StairLayer plan={plan} />}
         {plan && <WallPickLayer plan={plan} />}
         {plan && <RoomNames plan={plan} cutaway={cutaway} />}
@@ -1026,6 +1027,8 @@ function lampUnder(o: THREE.Object3D | null): string | undefined {
   while (o && !o.userData.lampId) o = o.parent;
   return o?.userData.lampId as string | undefined;
 }
+/** Pick a light in the scene (and let go of any piece of furniture). */
+const pickLamp = (id: string) => { useTool.getState().set({ selected: undefined, stair: undefined, item: undefined }); useView.getState().set({ selectedLamp: id }); };
 const picks = (t: string) => t !== 'walls' && (!ACTION_TOOLS.includes(t as never) || t === 'furniture');
 /** See-through walls let taps through to what's behind them, except in the tabs that work on walls. */
 const throughGhost = (o: THREE.Object3D, tool: string) => !!o.userData.ghost && tool !== 'walls' && tool !== 'floors';
