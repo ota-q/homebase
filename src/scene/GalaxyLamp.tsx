@@ -1,38 +1,35 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import type { Lamp } from '../db/schema';
 import { GALAXY_SPREAD, GALAXY_STAND, GALAXY_TILT, galaxyColors } from '../lib/lamps';
 import { landOnRoom } from './ProjectedPicture';
 import { usePlan } from '../store/usePlan';
-import { inRoom, levelAt } from '../lib/planEdit';
+import { beamRays, drapeGeometry, type Hit } from './drape';
 
-/** The room over a point on a ceiling: how far it reaches each way along u and along v (unit, horizontal) from it. */
-function roomSpan(at: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3): { u: [number, number]; v: [number, number] } | undefined {
-  const plan = usePlan.getState().plan;
-  if (!plan) return undefined;
-  const room = plan.levels[levelAt(plan, at.y - 0.3)]?.rooms.find((r) => inRoom(r, [at.x, at.z]));
-  if (!room) return undefined;
-  const us = room.outline.map(([x, z]) => (x - at.x) * u.x + (z - at.z) * u.z), vs = room.outline.map(([x, z]) => (x - at.x) * v.x + (z - at.z) * v.z);
-  return { u: [Math.min(...us), Math.max(...us)], v: [Math.min(...vs), Math.max(...vs)] };
-}
 import { torusGeometry } from './partGeometry';
 
 const BODY = '#2e3239';
-const UP = new THREE.Vector3(0, 1, 0);
 /** Where the body turns on its stand, below the light, m. */
 const PIVOT = -0.035;
 const noHit = () => null;
 
 /** The nebula: clouds folded over themselves drifting slowly, bright ridges with rainbow edges, stars twinkling. */
 const vertex = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
 varying vec2 vUv;
-void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+void main() {
+  vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}
 `;
 const fragment = /* glsl */ `
 uniform float uTime, uStars, uBright, uAspect;
 uniform vec3 uA, uB, uC;
 varying vec2 vUv;
+// the view draws with a logarithmic depth buffer: so must this, or it's hidden behind (or shows through) walls
+#include <logdepthbuf_pars_fragment>
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -44,6 +41,7 @@ float fbm(vec2 p) {
   return v;
 }
 void main() {
+  #include <logdepthbuf_fragment>
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 3.2;
   float t = uTime;
   // the clouds, folded over themselves twice so they swirl as they drift
@@ -64,26 +62,28 @@ void main() {
   float star = step(0.84, h) * smoothstep(0.08, 0.0, length(f - off * 0.6)) * (0.5 + 0.5 * sin(t * 2.5 + h * 40.0)) * uStars;
   // a soft round edge, fading out
   float d = length((vUv - 0.5) * 2.0);
-  float edge = pow(smoothstep(1.0, 0.25, d), 1.5);
+  float edge = pow(smoothstep(1.0, 0.55, d), 1.3);
   gl_FragColor = vec4((col * lum + vec3(star) * 1.4) * edge * uBright, 1.0);
   #include <colorspace_fragment>
 }
 `;
 
-interface Landing { c: THREE.Vector3; q: THREE.Quaternion; w: number; h: number; n: THREE.Vector3 }
+/** Rays across the beam each way: the nebula is laid over whatever they land on. */
+const GRID = 28;
 
 /**
- * The nebula a galaxy projector throws: along `lens`'s +y onto the first surface it meets (the ceiling, mostly),
- * wide, drifting and twinkling, adding its light to what's there. Its colours light the room faintly, shifting as
- * the clouds drift. Drawn in the room, where it lands.
+ * The nebula a galaxy projector throws: its whole beam laid over whatever it lands on, the ceiling and the walls
+ * round it alike, so tipped towards a corner it runs on over all of them, wide, drifting and twinkling, adding its
+ * light to what's there. Its colours light the room faintly, shifting as the clouds drift. Drawn in the room.
  */
 function Nebula({ lens, l }: { lens: React.RefObject<THREE.Object3D | null>; l: Lamp }) {
   const scene = useThree((t) => t.scene);
+  const plan = usePlan((s) => s.plan);
   const colors = galaxyColors(l);
-  const [land, setLand] = useState<Landing | null>(null);
-  const tick = useRef(0), light = useRef<THREE.PointLight>(null);
+  const [land, setLand] = useState<{ geo: THREE.BufferGeometry; c: THREE.Vector3 } | null>(null);
+  const tick = useRef(0), light = useRef<THREE.PointLight>(null), seen = useRef<{ m: THREE.Matrix4; plan: unknown } | null>(null);
   const mat = useMemo(() => new THREE.ShaderMaterial({
-    vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     uniforms: { uTime: { value: Math.random() * 100 }, uStars: { value: 1 }, uBright: { value: 1 }, uAspect: { value: 1 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() } },
   }), []);
@@ -92,6 +92,7 @@ function Nebula({ lens, l }: { lens: React.RefObject<THREE.Object3D | null>; l: 
   mat.uniforms.uStars.value = l.stars === false ? 0 : 1;
   mat.uniforms.uBright.value = Math.min(1.2, 0.2 + l.intensity * 0.09);
   const shade = useMemo(() => new THREE.Color(), []);
+  useEffect(() => () => land?.geo.dispose(), [land]);
 
   useFrame((_, dt) => {
     const flow = l.flow ?? 0.5;
@@ -102,36 +103,28 @@ function Nebula({ lens, l }: { lens: React.RefObject<THREE.Object3D | null>; l: 
       light.current.color.copy(shade.copy(cols[1]).lerp(cols[2], k * 0.6).lerp(cols[0], 0.15));
     }
     if (!lens.current || tick.current++ % 20) return;
-    const m = lens.current.matrixWorld, from = new THREE.Vector3().setFromMatrixPosition(m);
-    const d = new THREE.Vector3(0, 1, 0).transformDirection(m);
-    const hit = landOnRoom(scene, from, d, { near: 0.05 });
-    if (!hit) { if (land) setLand(null); return; }
-    const slant = Math.max(0.45, Math.abs(hit.n.dot(d))), along = d.clone().addScaledVector(hit.n, -hit.n.dot(d));
-    const u = along.lengthSq() > 1e-6 ? along.normalize() : (Math.abs(hit.n.y) < 0.9 ? UP.clone() : new THREE.Vector3(1, 0, 0)).cross(hit.n).normalize();
-    const v = hit.n.clone().cross(u).normalize();
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, hit.n));
-    // as wide as the throw makes it; on a ceiling, no wider than the room it lands in and slid back inside it, so
-    // it doesn't run on through the walls
-    let size = Math.max(0.8, hit.distance * GALAXY_SPREAD), w = size / slant;
-    const c = hit.point.clone().addScaledVector(hit.n, 0.006);
-    const box = Math.abs(hit.n.y) > 0.9 ? roomSpan(hit.point, u, v) : undefined;
-    if (box) {
-      w = Math.min(w, box.u[1] - box.u[0] + 0.1); size = Math.min(size, box.v[1] - box.v[0] + 0.1);
-      const inside = (half: number, [lo, hi]: [number, number]) => Math.min(Math.max(0, lo + half - 0.05), Math.max(lo + half - 0.05, hi - half + 0.05));
-      c.addScaledVector(u, inside(w / 2, box.u)).addScaledVector(v, inside(size / 2, box.v));
-    }
-    if (land && land.c.distanceTo(c) < 0.002 && Math.abs(land.h - size) < 0.002 && Math.abs(land.w - w) < 0.002 && land.q.angleTo(q) < 0.002) return;
-    setLand({ c, q, w, h: size, n: hit.n.clone() });
+    // cast the beam again only when the projector (or the room) has moved
+    const m = lens.current.matrixWorld;
+    if (seen.current && seen.current.plan === plan && seen.current.m.equals(m)) return;
+    seen.current = { m: m.clone(), plan };
+    const from = new THREE.Vector3().setFromMatrixPosition(m), d = new THREE.Vector3(0, 1, 0).transformDirection(m).normalize();
+    const hits: (Hit | undefined)[] = beamRays(d, GALAXY_SPREAD / 2, GRID).map((r) => landOnRoom(scene, from, r, { near: 0.05 }));
+    // nothing there yet (the room is still being built): look again next time
+    if (!hits.some(Boolean)) { seen.current = null; setLand(null); return; }
+    const g = drapeGeometry(hits, GRID), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(g.position, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
+    geo.setIndex(g.index);
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const mid = hits[(GRID / 2) * (GRID + 1) + GRID / 2] ?? hits.find(Boolean)!;
+    setLand({ geo, c: mid.point.clone().addScaledVector(mid.n, 0.6) });
   });
 
   if (!land) return null;
-  mat.uniforms.uAspect.value = land.w / land.h;
   return createPortal(
     <group>
-      <mesh position={land.c} quaternion={land.q} material={mat} raycast={noHit} renderOrder={2}>
-        <planeGeometry args={[land.w, land.h]} />
-      </mesh>
-      <pointLight ref={light} position={land.c.clone().addScaledVector(land.n, 0.6)} intensity={l.intensity * 0.3} distance={4.5} decay={2} />
+      <mesh geometry={land.geo} material={mat} raycast={noHit} renderOrder={2} frustumCulled={false} />
+      <pointLight ref={light} position={land.c} intensity={l.intensity * 0.3} distance={4.5} decay={2} />
     </group>,
     scene,
   );
