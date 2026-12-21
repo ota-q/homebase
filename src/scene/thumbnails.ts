@@ -5,6 +5,7 @@ import { FINISHES } from '../lib/finishes';
 import { fabricColor, furnitureParts, type FurnitureType } from '../lib/furniture';
 import { finishTexture, roomEnv } from './finishTextures';
 import { finishedParts, tint } from './FurnitureModel';
+import { blobGeometry } from './batchParts';
 import { latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 
 /**
@@ -51,6 +52,16 @@ function draw(type: FurnitureType): string {
           });
     made.push(mat);
     let geo: THREE.BufferGeometry;
+    if (p.blob) {
+      // a soft shape: placed in the piece already, coloured point by point
+      const g = blobGeometry(p.blob, new THREE.Color(color as THREE.ColorRepresentation));
+      g.setAttribute('color', g.getAttribute('blobColor'));
+      made.push(g);
+      const soft = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+      made.push(soft);
+      group.add(new THREE.Mesh(g, soft));
+      return;
+    }
     if (p.kind === 'plate') geo = p.outline ? outlineGeometry(p.outline, p.s[2], p.holes) : plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt);
     else if (p.kind === 'lathe') geo = latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq);
     else if (p.kind === 'torus') geo = torusGeometry(p.s[0], p.s[1], p.s[2]);

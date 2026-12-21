@@ -42,8 +42,8 @@ describe('wall rail out from the wall', () => {
 });
 
 describe('textiles', () => {
-  it('offers the five weaves, each with a look', () => {
-    expect(Object.keys(WEAVES).sort()).toEqual(['canvas', 'corduroy', 'cotton', 'knit', 'organza']);
+  it('offers the six weaves, each with a look', () => {
+    expect(Object.keys(WEAVES).sort()).toEqual(['canvas', 'corduroy', 'cotton', 'knit', 'minky', 'organza']);
     for (const w of Object.keys(WEAVES) as (keyof typeof WEAVES)[]) expect(WEAVE_LOOK[w].per).toBeGreaterThan(0);
     expect(WEAVE_LOOK.organza.opacity).toBeLessThan(1);
     expect(WEAVE_LOOK.corduroy.opacity).toBe(1);

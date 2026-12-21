@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG, extent, furnitureParts, placeFurniture } from '../src/lib/furniture';
+import { CATALOG, extent, furnitureParts, placeFurniture, weaveOf } from '../src/lib/furniture';
 import { PLUSHES } from '../src/lib/plushies';
 
 describe('plushies', () => {
@@ -8,7 +8,12 @@ describe('plushies', () => {
       const t = CATALOG.find((c) => c.id === id)!;
       expect(t.shape).toBe('plush');
       const f = placeFurniture(t, 0, [0, 0]), parts = furnitureParts(f), e = extent(f);
-      expect(parts.length).toBeGreaterThan(6);
+      // one soft body sewn in one piece, in plush fabric (minky unless another is picked)
+      const body = parts.filter((p) => p.blob);
+      expect(body.length).toBe(1);
+      expect(body[0].cloth).toBe('plush');
+      expect(weaveOf(f, body[0])).toBe('minky');
+      expect(weaveOf({ ...f, textile: 'knit' }, body[0])).toBe('knit');
       for (let i = 0; i < 3; i++) {
         expect(e.max[i] - e.min[i]).toBeLessThan(f.size[i] * 1.2);
         expect(e.max[i] - e.min[i]).toBeGreaterThan(f.size[i] * 0.7);

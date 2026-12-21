@@ -70,18 +70,20 @@ export function motifTexture(motif: Motif, color: string, ink: string): THREE.Te
 }
 
 /** What a cloth surface is like, for its fine detail: woven upholstery, a garment, or a terry towel; or a chosen weave. */
-export type Cloth = 'weave' | 'garment' | 'towel' | 'canvas' | 'corduroy' | 'knit' | 'organza';
+export type Cloth = 'weave' | 'garment' | 'towel' | 'canvas' | 'corduroy' | 'knit' | 'organza' | 'minky';
 
 /**
  * How each weave looks: the detail drawn for it, how many copies of it to a metre, how deep its bump, how rough
  * (corduroy's pile and organza's silk catch the light), and how much light gets through (organza is sheer).
  */
-export const WEAVE_LOOK: Record<Weave, { cloth: Cloth; per: number; bump: number; roughness: number; opacity: number }> = {
+/** `sheen`: a soft pile that catches the light at its edges (velvet, minky), not a shine. */
+export const WEAVE_LOOK: Record<Weave, { cloth: Cloth; per: number; bump: number; roughness: number; opacity: number; sheen?: boolean }> = {
   cotton: { cloth: 'weave', per: 30, bump: 0.5, roughness: 0.95, opacity: 1 },
   canvas: { cloth: 'canvas', per: 12, bump: 1.4, roughness: 0.97, opacity: 1 },
   corduroy: { cloth: 'corduroy', per: 16, bump: 3, roughness: 0.78, opacity: 1 },
   knit: { cloth: 'knit', per: 9, bump: 3.5, roughness: 0.96, opacity: 1 },
   organza: { cloth: 'organza', per: 40, bump: 0.3, roughness: 0.35, opacity: 0.42 },
+  minky: { cloth: 'minky', per: 7, bump: 1.6, roughness: 1, opacity: 1, sheen: true },
 };
 
 const clothCache = new Map<string, { map: THREE.Texture; bump: THREE.Texture }>();
@@ -90,7 +92,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /** Draws a cloth's detail in greys (white is the plain colour; darker marks shade it), for a map and a bump map. */
 function drawCloth(kind: Cloth): HTMLCanvasElement {
-  seed = { weave: 11, garment: 23, towel: 37, canvas: 41, corduroy: 53, knit: 67, organza: 79 }[kind];
+  seed = { weave: 11, garment: 23, towel: 37, canvas: 41, corduroy: 53, knit: 67, organza: 79, minky: 97 }[kind];
   const P = kind === 'garment' || kind === 'towel' ? 512 : 128, cv = document.createElement('canvas');
   cv.width = cv.height = P;
   const g = cv.getContext('2d')!;
@@ -131,6 +133,22 @@ function drawCloth(kind: Cloth): HTMLCanvasElement {
       g.beginPath(); g.ellipse(cx, cy, cw * 0.2, rh * 0.62, side * -0.5, 0, Math.PI * 2); g.fill();
     }
     for (let k = 0; k < 400; k++) { g.fillStyle = grey(0, 0.05); g.fillRect(rnd() * P, rnd() * P, 1, 1); }
+    return cv;
+  }
+  if (kind === 'minky') {
+    // a short, dense pile: soft mottling where the fibres lie a little differently, and fine flecks of fibre tips
+    g.fillStyle = grey(236); g.fillRect(0, 0, P, P);
+    for (let k = 0; k < 60; k++) {
+      const x = rnd() * P, y = rnd() * P, r = 6 + rnd() * 18, v = rnd() < 0.5 ? 255 : 214;
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, grey(v, 0.35)); grd.addColorStop(1, grey(v, 0));
+      g.fillStyle = grd;
+      for (const [dx, dy] of [[0, 0], [P, 0], [-P, 0], [0, P], [0, -P]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill(); }
+    }
+    for (let k = 0; k < 5000; k++) {
+      const v = rnd() < 0.5 ? 255 : 150 + Math.round(rnd() * 50), a = rnd() * Math.PI * 2, L = 1 + rnd() * 2.2, x = rnd() * P, y = rnd() * P;
+      g.strokeStyle = grey(v, 0.3); g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    }
     return cv;
   }
   if (kind === 'organza') {

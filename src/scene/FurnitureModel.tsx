@@ -68,10 +68,10 @@ function clothFor(f: Pick<Furniture, 'fabrics' | 'textile'>, p: Part, span: [num
   if (!p.cloth && !p.fabric) return null;
   const weave = weaveOf(f, p);
   if (!weave && (p.cloth === 'garment' || p.cloth === 'towel')) {
-    return { ...clothMaps(p.cloth, p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]), bumpScale: 2, roughness: 0.85, opacity: 1 };
+    return { ...clothMaps(p.cloth, p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]), bumpScale: 2, roughness: 0.85, opacity: 1, sheen: false };
   }
   const L = WEAVE_LOOK[weave ?? 'cotton'];
-  return { ...clothMaps(L.cloth, [L.per * span[0], L.per * span[1]]), bumpScale: L.bump, roughness: weave || p.fabric ? L.roughness : 0.85, opacity: L.opacity };
+  return { ...clothMaps(L.cloth, [L.per * span[0], L.per * span[1]]), bumpScale: L.bump, roughness: weave || p.fabric ? L.roughness : 0.85, opacity: L.opacity, sheen: !!L.sheen };
 }
 
 /** One piece of furniture on its floor. */
@@ -139,19 +139,23 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         const roughness = cl ? cl.roughness : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : flat ? (p.kind === 'plate' ? 0.7 : 0.45) : 0.85;
         const metal = fin?.kind === 'metal', sheer = !!cl && cl.opacity < 1;
         params = { map: tex, bumpMap: cl?.bump ?? null, bumpScale: cl ? cl.bumpScale : 1, roughness, metalness: metal ? 0.85 : 0, envMap: metal ? env : null, ...(sheer ? { transparent: true, opacity: cl.opacity, depthWrite: false } : {}) };
-        key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}|${cl?.opacity ?? 1}`;
+        // a soft pile (minky): light catches the fibres at its edges, the way a stuffed toy's fur looks
+        if (cl?.sheen) Object.assign(params, { sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') });
+        key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}|${cl?.opacity ?? 1}|${!!cl?.sheen}`;
       }
       const side = p.kind === 'lathe' || params.transparent ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut && !params.transparent;
       key += `|${side}|${cast}`;
       let grp = groups.get(key);
       if (!grp) groups.set(key, grp = { params: { ...params, side }, glow, cast, list: [] });
-      grp.list.push({ g: partGeometry(p, pillow), color });
+      // a soft shape is coloured point by point (its own colours, and the piece's where it has none)
+      if (p.blob) grp.list.push({ g: partGeometry(p, pillow, color), color: new THREE.Color(1, 1, 1) });
+      else grp.list.push({ g: partGeometry(p, pillow), color });
       done.add(i);
     });
     const meshes = [...groups.entries()].map(([key, g]) => ({
       key, cast: g.cast, glow: g.glow,
       geometry: mergeParts(g.list),
-      material: new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
+      material: 'sheen' in g.params ? new THREE.MeshPhysicalMaterial({ ...(g.params as THREE.MeshPhysicalMaterialParameters), color: '#ffffff', vertexColors: true }) : new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
     }));
     return { done, meshes };
   }, [parts, f.shape, f.color, f.pot, f.screenOn, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);

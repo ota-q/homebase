@@ -2,6 +2,7 @@ import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
 import { plushParts, type PlushKind } from './plushies';
+import type { BlobSpec } from './blob';
 
 /**
  * Furniture: simple, recognisable pieces placed on a floor level. Sizes are metres:
@@ -291,8 +292,8 @@ export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard';
 export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
 export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
 /** What a cloth is woven or knitted like. */
-export type Weave = 'cotton' | 'canvas' | 'corduroy' | 'knit' | 'organza';
-export const WEAVES: Record<Weave, string> = { cotton: 'Cotton', canvas: 'Canvas', corduroy: 'Corduroy', knit: 'Knit', organza: 'Organza' };
+export type Weave = 'cotton' | 'canvas' | 'corduroy' | 'knit' | 'organza' | 'minky';
+export const WEAVES: Record<Weave, string> = { cotton: 'Cotton', canvas: 'Canvas', corduroy: 'Corduroy', knit: 'Knit', minky: 'Minky plush', organza: 'Organza' };
 /** One textile: its colour, what it's woven like, a pattern in a second colour, or a picture printed on its face. */
 export interface Textile { color?: string; weave?: Weave; motif?: Motif; ink?: string; image?: string }
 export type Fabrics = Partial<Record<FabricPart, Textile>>;
@@ -307,10 +308,10 @@ export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPa
 export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'] };
 /** The cloth a part is made of, if it's cloth that can be woven differently: a textile's own, else the piece's (towels stay terry). */
 export const weaveOf = (f: { fabrics?: Fabrics; textile?: Weave }, p: Pick<Part, 'fabric' | 'cloth'>): Weave | undefined =>
-  p.fabric ? f.fabrics?.[p.fabric]?.weave : p.cloth === 'weave' || p.cloth === 'garment' ? f.textile : undefined;
+  p.fabric ? f.fabrics?.[p.fabric]?.weave : p.cloth === 'plush' ? f.textile ?? 'minky' : p.cloth === 'weave' || p.cloth === 'garment' ? f.textile : undefined;
 /** Whether a piece has upholstery or clothes (cloth outside its named textiles), and so a fabric to choose for them. */
-export const clothOf = (parts: Pick<Part, 'fabric' | 'cloth'>[]): 'upholstery' | 'clothes' | undefined =>
-  parts.some((p) => !p.fabric && p.cloth === 'weave') ? 'upholstery' : parts.some((p) => !p.fabric && p.cloth === 'garment') ? 'clothes' : undefined;
+export const clothOf = (parts: Pick<Part, 'fabric' | 'cloth'>[]): 'upholstery' | 'clothes' | 'plush' | undefined =>
+  parts.some((p) => p.cloth === 'plush') ? 'plush' : parts.some((p) => !p.fabric && p.cloth === 'weave') ? 'upholstery' : parts.some((p) => !p.fabric && p.cloth === 'garment') ? 'clothes' : undefined;
 /** The textiles a piece has: a platform bed's upholstered headboard as well as its bedding. */
 export const fabricPartsOf = (f: { shape: Shape; variant?: Variant }): FabricPart[] =>
   f.shape === 'bed' && f.variant === 'platform' ? ['headboard', 'duvet', 'pillows'] : FABRIC_PARTS[f.shape] ?? [];
@@ -614,8 +615,11 @@ export interface Part {
   screen?: boolean;
   /** a pane of glass, clear or frosted */
   glass?: GlassKind;
-  /** cloth, for its fine detail: woven upholstery, a garment (folds, creases, seams) or a terry towel */
-  cloth?: 'weave' | 'garment' | 'towel';
+  /** cloth, for its fine detail: woven upholstery, a garment (folds, creases, seams), a terry towel, or a stuffed
+   *  toy's (soft minky pile unless another fabric is picked) */
+  cloth?: 'weave' | 'garment' | 'towel' | 'plush';
+  /** balls: drawn as this soft shape instead (shapes melted together, see blob.ts), `c` and `s` being the box it fits in */
+  blob?: BlobSpec;
   /** a pillow, puffed unevenly with creases to its corners (lathes) */
   plush?: boolean;
   /** a pillow drawn with the sculpted pillow model (when it has loaded) instead of its lathe */

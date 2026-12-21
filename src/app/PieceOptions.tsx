@@ -613,10 +613,13 @@ const SHEER = 'Organza is sheer: light, and what\'s behind it, show through.';
 function ClothOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const kind = useMemo(() => clothOf(furnitureParts(piece)), [piece]);
   if (!kind) return null;
-  const weave: Weave = piece.textile ?? 'cotton';
+  // a plush toy is minky unless another is picked, and isn't sewn from sheer organza
+  const base: Weave = kind === 'plush' ? 'minky' : 'cotton', weave: Weave = piece.textile ?? base;
+  const options = kind === 'plush' ? (Object.fromEntries(Object.entries(WEAVES).filter(([k]) => k !== 'organza')) as Record<Weave, string>) : WEAVES;
+  const label = kind === 'clothes' ? 'Clothes fabric' : kind === 'plush' ? 'Plush fabric' : 'Upholstery fabric';
   return (
     <>
-      <Seg<Weave> label={kind === 'clothes' ? 'Clothes fabric' : 'Upholstery fabric'} value={weave} options={WEAVES} onPick={(k) => edit({ textile: k === 'cotton' ? undefined : k })} />
+      <Seg<Weave> label={label} value={weave} options={options} onPick={(k) => edit({ textile: k === base ? undefined : k })} />
       {!compact && weave === 'organza' && <p className="note">{SHEER}</p>}
     </>
   );
