@@ -62,11 +62,15 @@ export interface Lamp {
   lunaMode?: LunaMode;
   /** LIFX Luna: hung across (long side level) instead of upright. */
   across?: boolean;
+  /** Galaxy projector: stars twinkling over its nebula (unset: on). */
+  stars?: boolean;
+  /** Galaxy projector: how fast its nebula drifts, 0–1 (unset: half). */
+  flow?: number;
 }
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy';
 
 export interface LightingLook {
   id: Id;

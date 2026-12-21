@@ -376,3 +376,17 @@ div:has(> .card3d), div:has(> .chip3d) { pointer-events: none; }
 .card3d, .chip3d { pointer-events: auto; }
 .ezone path { fill: #7fb3ff; fill-opacity: .14; stroke: #9cc4ff; stroke-width: 1.5; stroke-dasharray: 7 5; }
 .ezone.sel path { fill-opacity: .26; stroke-width: 2; }
+
+/* opening the app: a house drawing itself while the real one is rendered */
+#rendering { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 45%, #14171c 0%, var(--bg) 70%); transition: opacity .6s ease; }
+#rendering.out { opacity: 0; pointer-events: none; }
+#rendering svg { overflow: visible; }
+#rendering .lines path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 400; stroke-dashoffset: 400; opacity: .9; animation: rp-draw 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * .22s); }
+#rendering .scan { stroke: #9fc4ff; stroke-width: 1; opacity: .55; filter: drop-shadow(0 0 4px #9fc4ff); animation: rp-scan 1.8s ease-in-out infinite alternate; }
+#rendering .title { margin-top: 6px; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+#rendering .step { font-size: 13px; color: var(--mute); min-height: 20px; }
+#rendering .bar { width: 180px; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#rendering .bar i { display: block; height: 100%; background: var(--ink); border-radius: 3px; transition: width .4s ease; }
+@keyframes rp-draw { 0% { stroke-dashoffset: 400; } 45%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -400; } }
+@keyframes rp-scan { from { transform: translateY(18px); } to { transform: translateY(142px); } }
+@media (prefers-reduced-motion: reduce) { #rendering .lines path { stroke-dashoffset: 0; } }

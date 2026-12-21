@@ -17,6 +17,7 @@ import { FloorsPanel } from './panels/FloorsPanel';
 import { SettingsPanel } from './panels/SettingsPanel';
 import { DevMode } from './DevMode';
 import { useEditKeys } from './useEditKeys';
+import { Rendering } from './Rendering';
 
 /** Is the window wide enough for the plan and elevation to sit beside the open panel? */
 function useWide() {
@@ -33,7 +34,7 @@ function useWide() {
 }
 
 export function App() {
-  const [message, setMessage] = useState('Sample room. Add your scans with Upload, or start a blank plan in Settings.');
+  const [message, setMessage] = useState('');
   const load = useScans((s) => s.load);
   const loadPlan = usePlan((s) => s.load);
   const loadPresets = usePresets((s) => s.load);
@@ -43,7 +44,10 @@ export function App() {
   const { tool, panel, pick } = useTool();
   const wide = useWide();
   useEffect(() => {
-    loadPlan().catch(console.error);
+    loadPlan().then(() => {
+      // nothing saved yet: say where to start
+      if (!usePlan.getState().plan && !useScans.getState().scans.length) setMessage('Add your scans with Upload, or start a blank plan in Settings.');
+    }).catch(console.error);
     loadPresets().catch(console.error);
     load().catch((e) => {
       console.error(e);
@@ -79,6 +83,7 @@ export function App() {
       {mode === 'elevation' && plan && <ElevationView />}
       <Rail />
       <DevMode />
+      <Rendering />
       {panel && (
         <aside id="side" aria-label={`${tool} panel`}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>

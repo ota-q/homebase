@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { setZone, zoneAt } from '../lib/zones';
 import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
@@ -31,7 +31,8 @@ import { useTool, ACTION_TOOLS } from '../store/useTool';
 import { armedType } from '../store/useIkea';
 import { Cutaway } from './Cutaway';
 import { Lighting } from './Lighting';
-import { SampleRoom } from './SampleRoom';
+import { FirstDraw } from './FirstDraw';
+import { ShadowBudget } from './ShadowBudget';
 import { ScanModel } from './ScanModel';
 import { CleanModel } from './CleanModel';
 import { FurniturePiece } from './FurnitureModel';
@@ -933,10 +934,13 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const showPlan = !!plan && display !== 'scans';
   const showScans = !showPlan || display === 'both';
   const action = ACTION_TOOLS.includes(tool);
+  // sharp on a high-resolution screen while it keeps up; plain resolution when frames start taking too long
+  const sharp = Math.min(2, window.devicePixelRatio || 1);
+  const [dpr, setDpr] = useState(sharp);
   return (
     <Canvas
       shadows="soft"
-      dpr={[1, 2]}
+      dpr={dpr}
       camera={{ position: [4.5, 4, 5], fov: 50, near: 0.05, far: 300 }}
       // a logarithmic depth buffer keeps near-together faces apart at any distance (no flicker as the view moves)
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, logarithmicDepthBuffer: true }}
@@ -951,6 +955,9 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <Cutaway height={cutaway} />
       <Lighting target={target} />
       <ShareCamera />
+      <ShadowBudget />
+      <FirstDraw />
+      <PerformanceMonitor flipflops={3} onDecline={() => setDpr(1)} onIncline={() => setDpr(sharp)} onFallback={() => setDpr(1)} />
       <Framer frameKey={frameKey} content={content} />
       <group onClick={onClick} ref={content}>
         {showPlan && <CleanModel plan={shownPlan!} seeThrough={walls === 'see'} near={walls === 'near' ? nearKeys : undefined} />}
@@ -963,9 +970,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {plan && grid && <PlanGrid plan={plan} cutaway={cutaway} />}
         {/* scans stay mounted when hidden, so they don't reload when switching views */}
         <group visible={showScans}>
-          {shown.length
-            ? shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} faded={showPlan} onLoaded={reframe} mask={mask} />)
-            : !showPlan && <SampleRoom />}
+          {shown.map((s) => <ScanModel key={s.id} scan={s} data={data[s.id]} onError={onError} faded={showPlan} onLoaded={reframe} mask={mask} />)}
         </group>
       </group>
       <OrbitControls

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { extent, fabricColor, furnitureParts, layBox, lieRotation, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part } from '../lib/furniture';
@@ -16,6 +16,7 @@ import { ProjectedPicture } from './ProjectedPicture';
 import { useGhost } from './ghost';
 import { IkeaPiece } from './IkeaPiece';
 import { PieceLightRig } from './PieceLightRig';
+import { mergeParts, partGeometry } from './batchParts';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -46,17 +47,31 @@ function spanned(t: THREE.Texture, span: [number, number]): THREE.Texture {
 /** How much light and sheen a screen gives off, against how it started (it glared). */
 const SCREEN_GLOW = 0.05;
 
+/** Where a piece stands: none of it changes the piece's own shape. */
+const PLACE: (keyof Furniture)[] = ['at', 'angle', 'lift', 'level'];
+
+/** The piece as last seen, while only where it stands has changed since. */
+function useSameShape(f: Furniture): Furniture {
+  const last = useRef(f);
+  const a = last.current as unknown as Record<string, unknown>, b = f as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) if (!PLACE.includes(k as keyof Furniture) && a[k] !== b[k]) { last.current = f; break; }
+  return last.current;
+}
+
 /** One piece of furniture on its floor. */
 /** `ghost`: it stands against a see-through wall, so it's faded too (unless it's the picked piece). */
-export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture; y: number; selected?: boolean; ghost?: boolean }) {
+export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture; y: number; selected?: boolean; ghost?: boolean }) {
   const root = useRef<THREE.Group>(null);
   useGhost(root, ghost && !selected);
-  const parts = useMemo(() => furnitureParts(f), [f]);
+  // where it stands doesn't change its shape: moving or turning it (a drag, every frame) keeps the parts it had
+  const shape = useSameShape(f);
+  const parts = useMemo(() => furnitureParts(shape), [shape]);
   const takes = useMemo(() => finishedParts(parts), [parts]);
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
-  const box = useMemo(() => (f.shape === 'rug' ? { min: [-f.size[0] / 2, 0, -f.size[2] / 2], max: [f.size[0] / 2, f.size[1], f.size[2] / 2] } : extent(f)), [f]);
-  const lay = useMemo(() => ({ lie: f.shape === 'rug' ? undefined : f.lie, offset: f.lie && f.shape !== 'rug' ? layBox(f.lie, uprightExtent(f)).offset : [0, 0, 0] as [number, number, number] }), [f]);
-  const tilt = useMemo(() => tiltPivot(f, box as Parameters<typeof tiltPivot>[1]), [f, box]);
+  const box = useMemo(() => (shape.shape === 'rug' ? { min: [-shape.size[0] / 2, 0, -shape.size[2] / 2], max: [shape.size[0] / 2, shape.size[1], shape.size[2] / 2] } : extent(shape)), [shape]);
+  const lay = useMemo(() => ({ lie: shape.shape === 'rug' ? undefined : shape.lie, offset: shape.lie && shape.shape !== 'rug' ? layBox(shape.lie, uprightExtent(shape)).offset : [0, 0, 0] as [number, number, number] }), [shape]);
+  const tilt = useMemo(() => tiltPivot(shape, box as Parameters<typeof tiltPivot>[1]), [shape, box]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
   const gl = useThree((t) => t.gl);
@@ -76,6 +91,55 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
   const prints: Record<FabricPart, THREE.Texture | null> = {
     duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined),
   };
+  // the plain parts, drawn together: one mesh for each look, each part in its own colour (see batchParts)
+  const batch = useMemo(() => {
+    const groups = new Map<string, { params: THREE.MeshStandardMaterialParameters; glow: boolean; cast: boolean; list: { g: THREE.BufferGeometry; color: THREE.Color }[] }>();
+    const done = new Set<number>();
+    if (f.shape !== 'rug') parts.forEach((p, i) => {
+      if (p.seam && pillow) { done.add(i); return; }
+      const fin = look && takes[i] ? look : undefined;
+      // their own looks: textiles, screens, pictures, mirrors and glass stay as they are
+      if (p.fabric || p.screen || p.art || p.mirror || p.glass || fin?.kind === 'glass') return;
+      const flat = p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus';
+      let color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'metal' && !fin.grain ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      let key: string, params: THREE.MeshStandardMaterialParameters, glow = true;
+      if (p.metal) { key = 'metal'; color = new THREE.Color('#d4d8dd'); params = { metalness: 1, roughness: 0.18, envMap: env, envMapIntensity: 1 }; }
+      else if (p.lit) { key = 'lit' + p.lit; color = new THREE.Color(p.lit); glow = false; params = { emissive: new THREE.Color(p.lit), emissiveIntensity: 1.6, toneMapped: false }; }
+      else if (p.led) {
+        key = 'led' + ledOn; glow = !ledOn;
+        if (ledOn) { color = new THREE.Color('#ffffff'); params = { emissive: new THREE.Color('#eaf4ff'), emissiveIntensity: 2.4, toneMapped: false }; }
+        else { color = new THREE.Color('#cfd3d6'); params = { roughness: 0.4 }; }
+      }
+      else if (p.shade && f.screenOn) { key = 'shade'; color = tint(f.color, p.tone); glow = false; params = { roughness: 0.9, emissive: new THREE.Color('#ffd8a0'), emissiveIntensity: 0.85 }; }
+      else if (p.lens && projecting) { key = 'lens'; color = new THREE.Color('#2a2620'); glow = false; params = { emissive: new THREE.Color('#fff1d6'), emissiveIntensity: 2.2, roughness: 0.2, toneMapped: false }; }
+      else if (p.dark) { key = 'dark'; color = new THREE.Color('#1b1d21'); params = { roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 }; }
+      else {
+        const cl = p.cloth && !fin && !flat ? clothMaps(p.cloth, p.cloth === 'weave' ? [30, 30] : p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]) : null;
+        const tex = cl ? cl.map : fin && map ? map : null;
+        const roughness = fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : flat ? (p.kind === 'plate' ? 0.7 : 0.45) : 0.85;
+        const metal = fin?.kind === 'metal';
+        params = { map: tex, bumpMap: cl?.bump ?? null, bumpScale: cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1, roughness, metalness: metal ? 0.85 : 0, envMap: metal ? env : null };
+        key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}`;
+      }
+      const side = p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut;
+      key += `|${side}|${cast}`;
+      let grp = groups.get(key);
+      if (!grp) groups.set(key, grp = { params: { ...params, side }, glow, cast, list: [] });
+      grp.list.push({ g: partGeometry(p, pillow), color });
+      done.add(i);
+    });
+    const meshes = [...groups.entries()].map(([key, g]) => ({
+      key, cast: g.cast, glow: g.glow,
+      geometry: mergeParts(g.list),
+      material: new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
+    }));
+    return { done, meshes };
+  }, [parts, f.shape, f.color, f.pot, f.screenOn, look, takes, map, env, ledOn, projecting, pillow]);
+  useEffect(() => () => batch.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [batch]);
+  // picked: the plain parts glow warm like the rest
+  useEffect(() => {
+    for (const m of batch.meshes) if (m.glow) { m.material.emissive.set(selected ? '#ffb45c' : '#000000'); m.material.emissiveIntensity = selected ? 0.35 : 0; }
+  }, [batch, selected]);
   return (
     <group ref={root} position={[f.at[0], y + (f.lift ?? 0), f.at[1]]} rotation={[0, f.angle, 0]} userData={{ furnitureId: f.id }}>
       {/* tilted forward or back on the edge it rests on (see tiltPivot) */}
@@ -105,8 +169,9 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
       {f.ikea && <IkeaPiece f={f} glow={!!f.screenOn && !!f.light} />}
       {f.shape === 'rug' && !f.ikea && <RugModel f={f} selected={selected} />}
       {projecting && <ProjectedPicture f={f} />}
+      {batch.meshes.map((m) => <mesh key={m.key} geometry={m.geometry} material={m.material} castShadow={m.cast} receiveShadow dispose={null} />)}
       {f.shape !== 'rug' && parts.map((p, i) => {
-        if (p.seam && pillow) return null;
+        if (batch.done.has(i)) return null;
         const fin = look && takes[i] ? look : undefined;
         const color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || (fin.kind === 'metal' && !fin.grain) ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
         const glass = fin?.kind === 'glass';
@@ -222,4 +287,4 @@ export function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture
       </group></group>
     </group>
   );
-}
+});

@@ -48,6 +48,14 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
       body = <><circle cx={58} cy={38} r={30} fill="url(#lgSun)" /><rect x={14} y={84} width={72} height={3} rx={1} fill="#8a6a4f" /><ellipse cx={30} cy={82} rx={9} ry={2.5} {...metal} />
         <rect x={29} y={58} width={2.4} height={24} {...metal} /><g transform="rotate(40 30 56)"><rect x={23} y={51} width={14} height={9} rx={2} {...metal} /><rect x={24} y={49} width={12} height={2.5} fill="#ff7ad9" /></g></>;
       break;
+    case 'galaxy':
+      // a nebula on the ceiling over a dark capsule tipped up in its U-shaped stand
+      body = <><rect x={4} y={6} width={92} height={4} fill="#5a5e65" /><ellipse cx={50} cy={24} rx={44} ry={16} fill="url(#lgGalaxy)" />
+        {[[22, 18], [40, 28], [63, 16], [78, 27], [32, 32], [56, 30]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={0.9} fill="#ffffff" />)}
+        <path d="M44 62 L34 26 L66 26 L56 62 Z" fill="#bff6ea" opacity={0.12} />
+        <ellipse cx={50} cy={88} rx={13} ry={3} fill="#2a2d33" /><path d="M38 70 Q38 86 50 86 Q62 86 62 70" fill="none" stroke="#3a3d42" strokeWidth={3} />
+        <g transform="rotate(14 50 70)"><rect x={40} y={56} width={20} height={26} rx={7} fill="#24272c" stroke="#4a4e55" strokeWidth={0.8} /><ellipse cx={50} cy={58} rx={5} ry={2} fill="#e6fff8" /></g></>;
+      break;
     case 'luna':
       // a pill-shaped panel on the wall, glowing round itself, its cord hanging down
       body = <><rect x={6} y={6} width={88} height={88} fill="#8d8a84" opacity={0.35} /><ellipse cx={50} cy={44} rx={34} ry={40} fill="url(#lgLuna)" opacity={0.55} />
@@ -67,6 +75,7 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
       <defs>
         <radialGradient id="lg"><stop offset="0" stopColor="#ffd98a" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0" /></radialGradient>
         <radialGradient id="lgSun"><stop offset="0" stopColor="#e6fdff" /><stop offset="0.45" stopColor="#3f6dff" /><stop offset="0.8" stopColor="#ff4fd8" /><stop offset="0.9" stopColor="#ffc89a" stopOpacity="0.8" /><stop offset="1" stopColor="#ffc89a" stopOpacity="0" /></radialGradient>
+        <radialGradient id="lgGalaxy"><stop offset="0" stopColor="#d8fff2" stopOpacity="0.9" /><stop offset="0.45" stopColor="#19d6a8" stopOpacity="0.75" /><stop offset="0.8" stopColor="#1d4fff" stopOpacity="0.45" /><stop offset="1" stopColor="#1d4fff" stopOpacity="0" /></radialGradient>
         <radialGradient id="lgLuna"><stop offset="0" stopColor="#d58cff" /><stop offset="1" stopColor="#d58cff" stopOpacity="0" /></radialGradient>
         <linearGradient id="lgLunaFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe1f1" /><stop offset="0.5" stopColor="#d77cf0" /><stop offset="1" stopColor="#efe9ff" /></linearGradient>
         <linearGradient id="lgDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>

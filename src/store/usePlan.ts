@@ -16,6 +16,8 @@ export type House = Floorplan & { furniture?: Furniture[] };
 
 interface PlanState {
   plan?: Plan;
+  /** The saved plan has been looked for (found or not), so the house can be drawn. */
+  ready: boolean;
   /** Level shown in the panel and the editor. */
   level: number;
   busy: boolean;
@@ -64,17 +66,22 @@ const saveSoon = (plan: Plan) => {
 };
 
 export const usePlan = create<PlanState>((set, get) => ({
+  ready: false,
   level: 0,
   busy: false,
   editing: false,
   past: [],
   future: [],
   async load() {
-    const old = (await db.plans.orderBy('createdAt').last()) as OldPlan | undefined;
-    if (!old) return;
-    const plan = upgradePlan(old);
-    if (plan !== (old as unknown)) await db.plans.put(plan);
-    set({ plan, level: 0 });
+    try {
+      const old = (await db.plans.orderBy('createdAt').last()) as OldPlan | undefined;
+      if (!old) return;
+      const plan = upgradePlan(old);
+      if (plan !== (old as unknown)) await db.plans.put(plan);
+      set({ plan, level: 0 });
+    } finally {
+      set({ ready: true });
+    }
   },
   async make() {
     const scans = useScans.getState().scans.filter((s) => s.visible);

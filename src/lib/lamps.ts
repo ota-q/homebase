@@ -17,6 +17,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
   sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
   luna: { label: 'LIFX Luna', hint: 'Tap a wall to fix it there, upright or across (tapped elsewhere, it goes on the nearest wall)' },
+  galaxy: { label: 'Galaxy projector', hint: 'Tap a floor, table or shelf: it throws a drifting nebula and stars up onto the ceiling' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -65,6 +66,16 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       }
       // on its stand, the head 32 cm up, tipped towards the nearest wall so the circle lands on it
       return { position: [x, y + SUNSET_STAND, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: SUNSET_TILT };
+    }
+    case 'galaxy': {
+      // on what you tap, tipped a little away from the nearest wall, so it throws over the room; tapped on a wall, it
+      // stands on the floor just in front of it
+      if (onWall) {
+        const floorY = plan?.levels[level]?.y ?? 0;
+        return { position: [x + n[0] * 0.3, floorY + GALAXY_STAND, z + n[2] * 0.3], mount: floorY, yaw: facing, sideways: false, tilt: GALAXY_TILT };
+      }
+      const yaw = plan ? towardsWall(plan, level, p) + Math.PI : 0;
+      return { position: [x, y + GALAXY_STAND, z], mount: y, yaw, sideways: false, tilt: GALAXY_TILT };
     }
     // stands on what you tap, its lit face turned away from the nearest wall, into the room
     case 'luna': {
@@ -170,6 +181,25 @@ function towardsWall(plan: Floorplan, level: number, p: Pt): number {
   // local +z turns to (sin yaw, cos yaw)
   return Math.atan2(q[0] - p[0], q[1] - p[1]);
 }
+
+// ---- galaxy projectors
+
+/** How high a galaxy projector's light (the middle of its body) stands above what it stands on, m. */
+export const GALAXY_STAND = 0.122;
+/** How far a new galaxy projector tips from straight up, degrees. */
+export const GALAXY_TILT = 18;
+/** Its nebula grows this much wider for every metre it's thrown (it fills much of a ceiling). */
+export const GALAXY_SPREAD = 2;
+
+/** Nebula colours, from the brightest wisps to the deep background. The first is the default. */
+export const GALAXY_PRESETS: { name: string; colors: [string, string, string] }[] = [
+  { name: 'Aurora', colors: ['#d8fff2', '#19d6a8', '#1d4fff'] },
+  { name: 'Ocean', colors: ['#e3fbff', '#22b8ff', '#1b2fb8'] },
+  { name: 'Nebula', colors: ['#ffd6f5', '#b44dff', '#2a1a9c'] },
+  { name: 'Ember', colors: ['#fff0c9', '#ff7a2e', '#8f1d5c'] },
+  { name: 'Forest', colors: ['#f0ffd6', '#5bd65a', '#0f6b5a'] },
+];
+export const galaxyColors = (l: Pick<Lamp, 'gradient'>): [string, string, string] => l.gradient ?? GALAXY_PRESETS[0].colors;
 
 // ---- LED pucks
 
