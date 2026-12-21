@@ -6,6 +6,32 @@ import { useIkeaModel } from './ikeaModel';
 import { ikeaPose } from '../lib/pieceLight';
 import { onBack } from './PieceLightRig';
 import { roomEnv } from './finishTextures';
+import { useDaylight } from './Lighting';
+
+const shares = new WeakMap<object, number>();
+/**
+ * How metallic a material is overall, 0..1. IKEA's models leave the metal factor at 1 and say where it's metal in
+ * a texture (blue = metal), so that's averaged, from a small copy of it.
+ */
+function metalShare(m: THREE.MeshStandardMaterial): number {
+  const img = m.metalnessMap?.image as CanvasImageSource | undefined;
+  if (!img) return m.metalness;
+  const hit = shares.get(img as object);
+  if (hit !== undefined) return hit * m.metalness;
+  let v = 1;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 16;
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, 16, 16);
+    const px = g.getImageData(0, 0, 16, 16).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i + 2];
+    v = sum / (255 * 256);
+  } catch { /* can't read it: treat it as metal, as before */ }
+  shares.set(img as object, v);
+  return v * m.metalness;
+}
 
 /**
  * An IKEA product, drawn with IKEA's own model stretched to the piece's size (its own size to start). Until the
@@ -15,15 +41,23 @@ import { roomEnv } from './finishTextures';
 export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean }) {
   const m = useIkeaModel(f.ikea);
   const gl = useThree((t) => t.gl);
+  const day = useDaylight();
   // each piece has its own copy of the materials, so one can fade against a see-through wall without the rest
   const root = useMemo(() => {
     if (!m) return null;
     const c = m.root.clone(true);
-    // IKEA's materials are metal/roughness PBR: without a room to reflect, anything metallic renders black
+    // IKEA's materials are metal/roughness PBR: without a room to reflect, anything metallic renders black. But the
+    // made-up studio room also lights everything else evenly from every side, day or night, so it looks flat and
+    // glows white in the dark: those (most of each piece) get only a faint reflection, and the room's own light.
     const env = roomEnv(gl);
     const own = (x: THREE.Material) => {
       const y = x.clone() as THREE.MeshStandardMaterial;
-      if (y.isMeshStandardMaterial) { y.envMap = env; y.envMapIntensity = 0.8; }
+      if (y.isMeshStandardMaterial) {
+        y.envMap = env;
+        y.userData.metal = metalShare(y);
+        // its own ambient occlusion (from the model), at full strength
+        if (y.aoMap) y.aoMapIntensity = 1;
+      }
       return y;
     };
     c.traverse((o) => {
@@ -43,9 +77,12 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
         y.emissive.set(glow ? '#ffe2b8' : '#000000');
         y.emissiveIntensity = glow ? 0.35 : 1;
+        // metal reflects the room (dimmer at night); wood, cloth and plastic only a little, so lamps and the sun shape them
+        const metal = (y.userData.metal as number | undefined) ?? 1;
+        y.envMapIntensity = (0.12 + 0.6 * day) * (0.15 + 0.85 * metal);
       }
     });
-  }, [root, glow]);
+  }, [root, glow, day]);
   useEffect(() => () => root?.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((x) => x.dispose());

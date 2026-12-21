@@ -15,6 +15,13 @@ const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.
 // a neutral, cool dark backdrop that lifts a little by day
 const NIGHT = new THREE.Color(0x07080a), DAY = new THREE.Color(0x1b1e23);
 
+/** How light it is outside, 0 (night) to 1 (midday): what the sky fill and reflections follow. */
+export function useDaylight(): number {
+  const timeOfDay = useView((s) => s.timeOfDay), sunAzimuth = useView((s) => s.sunAzimuth), site = useView((s) => s.site), date = useView((s) => s.date);
+  const planAngle = usePlan((s) => s.plan?.angle ?? 0);
+  return (site ? sunAt(site, date ?? today(), timeOfDay, planAngle) : sunFor(timeOfDay, sunAzimuth)).elevation;
+}
+
 export function Lighting({ target }: { target: [number, number, number] }) {
   const { timeOfDay, sunAzimuth, lamps, selectedLamp, site, date } = useView();
   const tab = useTool((s) => s.tool);
