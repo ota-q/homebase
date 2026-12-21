@@ -13,6 +13,10 @@ export interface WallItem {
    *  top when a transom sits above it (`topped`, m from the floor). */
   over?: string;
   topped?: number;
+  /** Worked out when walls are built, never stored: a window standing on another window (`stacked`, so no sill of its
+   *  own), and a window with one standing on it (`capped`, so no trim across its top). */
+  stacked?: boolean;
+  capped?: boolean;
   id: string;
   kind: WallItemKind;
   /** -1 = the room's outline, 0, 1… = one of its holes. */
@@ -145,8 +149,8 @@ export const OVER_DOOR = 0.05;
 export function stackItems(items: WallItem[], wallH: (it: WallItem) => number): WallItem[] {
   const r = (x: number) => Math.round(x * 1000) / 1000;
   // which window is whose transom is worked out afresh each time (a stored plan may carry an old answer)
-  items = items.map(({ over: _o, topped: _t, ...it }) => it);
-  const out = items.map((it) => {
+  items = items.map(({ over: _o, topped: _t, stacked: _s, capped: _c, ...it }) => it);
+  const stacked = items.map((it) => {
     if (!isUpper(it.kind)) return it;
     const t0 = it.d - it.width / 2, t1 = it.d + it.width / 2;
     // under it: a doorway it overlaps, or one whose top it rests on (so it follows the door when the door moves)
@@ -162,11 +166,59 @@ export function stackItems(items: WallItem[], wallH: (it: WallItem) => number): 
     const door = under.length === 1 && it.kind === 'window' ? under[0] : undefined;
     return { ...it, sill: r(sill), height: r(height), ...(door ? { d: door.d, width: door.width, over: door.id } : {}) };
   });
+  const out = settleWindows(stacked, wallH, r);
   // a door with a transom: its frame and trim run on up round the window
   return out.map((it) => {
     if (!isDoorway(it.kind)) return it;
     const tr = out.find((o) => o.over === it.id);
     return tr ? { ...it, topped: r(tr.sill + tr.height) } : it;
+  });
+}
+
+/** Do two items on a wall overlap, along it and up it? */
+const overlaps = (p: WallItem, q: WallItem) => p.loop === q.loop && p.edge === q.edge
+  && Math.min(p.d + p.width / 2, q.d + q.width / 2) - Math.max(p.d - p.width / 2, q.d - q.width / 2) > 0.02
+  && Math.min(p.sill + p.height, q.sill + q.height) - Math.max(p.sill, q.sill) > 0.005;
+
+/** Space under the ceiling kept free above a window, m (as over a door). */
+const UNDER_CEILING = OVER_DOOR + 0.08;
+
+/**
+ * Where a window (or mirror) goes that would overlap one already on the wall: standing on top of it if it fits
+ * under the ceiling, else under it if it fits above the floor and clear of doors, cut down to the room there is.
+ * Undefined when there's no room either way.
+ */
+export function windowSpot(it: WallItem, on: WallItem, others: WallItem[], wallH: number): { sill: number; height: number } | undefined {
+  const fits = (sill: number, height: number) => height >= 0.2 && !others.some((o) => o !== it && o !== on && overlaps({ ...it, sill, height }, o));
+  const up = on.sill + on.height, upH = Math.min(it.height, wallH - UNDER_CEILING - up);
+  if (fits(up, upH)) return { sill: up, height: upH };
+  const downH = Math.min(it.height, on.sill - 0.1);
+  if (fits(on.sill - downH, downH)) return { sill: on.sill - downH, height: downH };
+  return undefined;
+}
+
+/**
+ * Windows and mirrors never overlap each other: one that would (a second window put in on top of the first, or two
+ * that ended up in the same place) stands on the one before it, or under it when there's no room above, so each
+ * shows and can be picked. A window standing on another shares its frame: no sill of its own, no trim between.
+ */
+function settleWindows(items: WallItem[], wallH: (it: WallItem) => number, r: (x: number) => number): WallItem[] {
+  const out = items.slice();
+  out.forEach((it, i) => {
+    if (!isUpper(it.kind) || it.over) return;
+    const on = out.slice(0, i).find((o) => isUpper(o.kind) && overlaps(it, o));
+    if (!on) return;
+    const spot = windowSpot(it, on, out, wallH(it));
+    if (spot) out[i] = { ...it, sill: r(spot.sill), height: r(spot.height) };
+  });
+  // which ones stand on which (also when they were put there by hand)
+  return out.map((it) => {
+    if (!isUpper(it.kind) || it.over) return it;
+    const touch = (p: WallItem, q: WallItem) => isUpper(q.kind) && !q.over && q !== p && q.loop === p.loop && q.edge === p.edge
+      && Math.min(p.d + p.width / 2, q.d + q.width / 2) - Math.max(p.d - p.width / 2, q.d - q.width / 2) > 0.02;
+    const stacked = out.some((q) => touch(it, q) && Math.abs(q.sill + q.height - it.sill) < 0.003);
+    const capped = out.some((q) => touch(it, q) && Math.abs(it.sill + it.height - q.sill) < 0.003);
+    return stacked || capped ? { ...it, ...(stacked ? { stacked } : {}), ...(capped ? { capped } : {}) } : it;
   });
 }
 

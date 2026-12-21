@@ -4,6 +4,10 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 
 ## Unreleased
 
+### Fixed
+- **Windows put in on a window** no longer land in the same spot as it, flickering in and out of each other and only one of them pickable. The new one stands on top of the one you tapped, in line with it and as wide, sharing its frame with no sill or trim between them (or under it, when there's no room above). Windows already saved in the same spot are drawn this way too.
+- **Picking stacked windows in 3D**: a tap picks the window you tapped (top or bottom, or a window over a door rather than the door under it), and the glow and card show where it really is.
+
 ### Added
 - **Ceilings: see-through and in any material**: View has a **Ceilings** setting, **Solid** or **Translucent**, with a **Shows** slider (10–90%) for how much of the ceiling stays visible, so you can look down into the rooms from above with the ceilings in place. The Floors tab has a **Ceiling** section: **Paint** (the ceiling paint colour, as before), **Concrete**, **Wood** or **Tile**, each with its patterns, and a colour for the material (**Use paint** takes the ceiling paint colour, **Reset** the material's own).
 - **Tilt**: every piece's card has a **Tilt** slider right under **Stands**, with **Back 5°**, **Forward 5°** and **Level**. Forward tips its top towards its front. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.

@@ -1,7 +1,7 @@
 import type { FloorFinish } from './floors';
 import { perimeter, rot, signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
-import { ITEM_DEFAULTS, isDoorway, stackItems, type Stair, type WallItem, type WallItemKind } from './openings';
+import { ITEM_DEFAULTS, isDoorway, stackItems, windowSpot, type Stair, type WallItem, type WallItemKind } from './openings';
 
 /**
  * Editing a floor plan by hand. Every operation is pure: it returns a new plan and leaves the old
@@ -350,13 +350,33 @@ export function addItem(plan: Floorplan, r: LoopRef, edge: number, d: number, ki
     const door = (plan.levels[r.level].rooms[r.room].items ?? []).find((o) => isDoorway(o.kind) && o.loop === r.loop && o.edge === edge && Math.abs(o.d - d) <= o.width / 2 + 0.05);
     if (door) it = { ...it, d: door.d, width: door.width, height: Math.min(def.height, 0.5) };
   }
+  // a window (or mirror) tapped onto another: in line with it and as wide, standing on it (or under it, if there's
+  // no room above)
+  if (kind === 'window' || kind === 'mirror') {
+    const items = plan.levels[r.level].rooms[r.room].items ?? [];
+    const on = items.find((o) => (o.kind === 'window' || o.kind === 'mirror') && !o.over && o.loop === r.loop && o.edge === edge && Math.abs(o.d - d) <= o.width / 2 + 0.05);
+    if (on) {
+      const H = l.heights[edge] ?? plan.levels[r.level].height;
+      const lined = { ...it, d: on.d, width: on.width };
+      const spot = windowSpot(lined, on, items, H);
+      if (spot) it = { ...lined, ...spot };
+    }
+  }
   return { plan: withItems(plan, r.level, r.room, (items) => [...items, it]), id: it.id };
+}
+
+/** A room's doors and windows where they're drawn: a window over a door or on another window stands above it, even
+ *  in a plan saved before it was moved there. */
+export function placedItems(plan: Floorplan, level: number, room: number): WallItem[] {
+  const lvl = plan.levels[level], x = lvl?.rooms[room];
+  if (!x?.items?.length) return [];
+  return stackItems(x.items, (it) => (it.loop < 0 ? x.heights[it.edge] : x.holeHeights[it.loop]?.[it.edge]) ?? lvl.height);
 }
 
 export function findItem(plan: Floorplan, level: number, id: string): { room: number; item: WallItem } | undefined {
   const rooms = plan.levels[level]?.rooms ?? [];
   for (let k = 0; k < rooms.length; k++) {
-    const item = rooms[k].items?.find((x) => x.id === id);
+    const item = rooms[k].items?.some((x) => x.id === id) ? placedItems(plan, level, k).find((x) => x.id === id) : undefined;
     if (item) return { room: k, item };
   }
   return undefined;
@@ -552,7 +572,7 @@ export function gridOrigin(plan: Floorplan): Pt {
 export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { room: number; item: WallItem } | undefined {
   let best: { room: number; item: WallItem; score: number } | undefined;
   plan.levels[level]?.rooms.forEach((room, ri) => {
-    for (const it of room.items ?? []) {
+    for (const it of placedItems(plan, level, ri)) {
       const pts = it.loop < 0 ? room.outline : room.holes[it.loop];
       if (!pts) continue;
       const a = pts[it.edge], b = pts[(it.edge + 1) % pts.length], L = len(sub(b, a));
@@ -565,7 +585,8 @@ export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { ro
       // a door's leaf can stand a whole width out from the wall
       const reach = it.kind === 'door' || it.kind === 'barn' ? it.width + 0.1 : 0.3;
       if (along > 0.08 || across > reach) continue;
-      const score = Math.max(0, along) + across * 0.5;
+      // one above another (a window on a window, or over a door): the one the tap is actually on, not the one just below
+      const score = Math.max(0, along) + across * 0.5 + (y < lo || y > hi ? 0.5 : 0);
       if (!best || score < best.score) best = { room: ri, item: it, score };
     }
   });
@@ -579,7 +600,7 @@ export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { ro
 export function itemOnRay(plan: Floorplan, o: [number, number, number], dir: [number, number, number], maxT = Infinity): { level: number; room: number; item: WallItem } | undefined {
   let best: { level: number; room: number; item: WallItem; t: number } | undefined;
   plan.levels.forEach((lvl, li) => lvl.rooms.forEach((room, ri) => {
-    for (const it of room.items ?? []) {
+    for (const it of placedItems(plan, li, ri)) {
       const pts = it.loop < 0 ? room.outline : room.holes[it.loop], a = pts?.[it.edge], b = pts?.[(it.edge + 1) % pts.length];
       if (!a || !b) continue;
       const L = len(sub(b, a));

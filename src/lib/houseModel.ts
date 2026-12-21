@@ -252,8 +252,9 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
       for (let k = 1; k < pc.rows; k++) hbar(y0 + (h * k) / pc.rows);
       if (pc.transom) hbar(y0 + h * 0.72);
       // an inside sill
-      if (indoor && y0 > 0.2) box(t0 - 0.04, t1 + 0.04, y0 - 0.025, y0, 'trim', -0.045, 0.045 + WALL / 2 - 0.03);
-      casing(true, false);
+      // (not on a window standing on another: the two share the frame between them, with no trim across it)
+      if (indoor && y0 > 0.2 && !it.stacked) box(t0 - 0.04, t1 + 0.04, y0 - 0.025, y0, 'trim', -0.045, 0.045 + WALL / 2 - 0.03);
+      casing(!it.capped, false);
       break;
     }
     case 'door':
