@@ -11,7 +11,7 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
-import { CATALOG, MAX_PITCH, SPEAKER_TILT } from '../lib/furniture';
+import { CATALOG, MAX_PITCH, MAX_ROLL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -216,6 +216,28 @@ function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?
   );
 }
 
+/** Rolled about its front-to-back axis: on its left or right side at a quarter turn, upside down at a half. */
+function Roll({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const deg = Math.round(piece.roll ?? 0);
+  const to = (v: number) => { const d = ((((Math.round(v) + 180) % 360) + 360) % 360) - 180; edit({ roll: d || undefined }); };
+  return (
+    <>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor={'roll' + piece.id}>Roll</label>
+        <input id={'roll' + piece.id} type="range" min={-MAX_ROLL} max={MAX_ROLL} step={1} value={deg} onChange={(e) => to(+e.target.value)} />
+        <input type="number" className="deg" aria-label="Roll, degrees" min={-MAX_ROLL} max={MAX_ROLL} value={deg} onChange={(e) => to(+e.target.value)} />
+      </div>
+      <div className="btnrow">
+        <button className="pill" onClick={() => to(deg - 90)}>↺ 90°</button>
+        <button className="pill" onClick={() => to(deg + 90)}>↻ 90°</button>
+        <button className={'pill' + (Math.abs(deg) === 180 ? ' active' : '')} onClick={() => to(Math.abs(deg) === 180 ? 0 : 180)}>Upside down</button>
+        {deg !== 0 && <button className="pill" onClick={() => to(0)}>Upright</button>}
+      </div>
+      {!compact && <p className="note">Turns it about the line from its front to its back: ↻ tips its top to its right as you face it, 180° stands it on its head. With Turn (round the floor) and Tilt (forward and back), it can face any way. It stays on the floor, or on what it's set on.</p>}
+    </>
+  );
+}
+
 /** How far a wall rail's bar stands out from the wall: its brackets lengthen, and its back stays on the wall. */
 function RailReach({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const cm = Math.round(railReach(piece) * 100);
@@ -412,6 +434,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           </div>
           {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
           <Tilt piece={piece} edit={edit} compact={compact} />
+          <Roll piece={piece} edit={edit} compact={compact} />
         </>
       )}
       <p className="note">IKEA's own model, in its own colours and materials. A different size stretches it.{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
@@ -433,6 +456,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           </div>
           {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
           <Tilt piece={piece} edit={edit} compact={compact} />
+          <Roll piece={piece} edit={edit} compact={compact} />
         </>
       )}
       <div className="seglabel">Colour</div>

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { extent, fabricColor, furnitureParts, layBox, lieRotation, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part, weaveOf } from '../lib/furniture';
+import { extent, fabricColor, furnitureParts, layBox, lieRotation, rollBox, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part, weaveOf } from '../lib/furniture';
 import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
@@ -85,7 +85,12 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const takes = useMemo(() => finishedParts(parts), [parts]);
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
   const box = useMemo(() => (shape.shape === 'rug' ? { min: [-shape.size[0] / 2, 0, -shape.size[2] / 2], max: [shape.size[0] / 2, shape.size[1], shape.size[2] / 2] } : extent(shape)), [shape]);
-  const lay = useMemo(() => ({ lie: shape.shape === 'rug' ? undefined : shape.lie, offset: shape.lie && shape.shape !== 'rug' ? layBox(shape.lie, uprightExtent(shape)).offset : [0, 0, 0] as [number, number, number] }), [shape]);
+  const lay = useMemo(() => {
+    const lie = shape.shape === 'rug' ? undefined : shape.lie, laid = layBox(lie, uprightExtent(shape));
+    // rolled about its front-to-back axis, after it's laid, and set back on the floor
+    const roll = shape.shape === 'rug' ? rollBox(0, laid) : rollBox(shape.roll, laid);
+    return { lie, offset: laid.offset, roll: roll.angle, rollOffset: roll.offset };
+  }, [shape]);
   const tilt = useMemo(() => tiltPivot(shape, box as Parameters<typeof tiltPivot>[1]), [shape, box]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
@@ -168,6 +173,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         </mesh>
       )}
       {/* laid on its side or back: the piece turned, and set back on the floor in the middle of its footprint */}
+      <group position={lay.rollOffset} rotation={[0, 0, lay.roll]}>
       <group position={lay.offset} rotation={lieRotation(lay.lie)}>
       {on && screens.map((p, i) => {
         // a lit screen throws a faint light on what's in front of it (kept low: 5% of what it once was, so it doesn't glare)
@@ -301,7 +307,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
           </mesh>
         );
       })}
-      </group>
+      </group></group>
       </group></group>
     </group>
   );

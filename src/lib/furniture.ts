@@ -145,6 +145,8 @@ export interface Furniture {
   pitch?: number;
   /** Laid down: on its side (turned a quarter about its front-to-back axis) or on its back (front facing up). */
   lie?: Lie;
+  /** Rolled about its front-to-back axis, degrees (+ turns its top to its right, as you face it; 180: upside down). */
+  roll?: number;
   /** Doors hung from the top (a lift-up flap, its pull along the bottom), or an integrated fridge's hinges, left or right. */
   hinge?: Hinge;
   /** An integrated fridge's doors that stand open. */
@@ -190,8 +192,29 @@ export function layBox(lie: Lie | undefined, b: Box): Box & { offset: [number, n
   }
   return { ...b, offset: [0, 0, 0] };
 }
-/** How far a piece can be tipped forward or back, degrees. */
-export const MAX_PITCH = 60;
+/** How far a piece can be rolled each way, degrees: right round (180 is upside down). */
+export const MAX_ROLL = 180;
+const rollOf = (f: { roll?: number }) => (((((f.roll ?? 0) + 180) % 360) + 360) % 360) - 180;
+/**
+ * A box as it lies (see layBox), rolled about the front-to-back axis by `roll` degrees, with the shift that sets it
+ * back on the floor (its lowest corner at 0) in the middle of its footprint. The box's corners, so it's a little
+ * loose between quarter turns.
+ */
+export function rollBox(roll: number | undefined, b: Box): Box & { offset: [number, number, number]; angle: number } {
+  const deg = rollOf({ roll });
+  if (!deg) return { ...b, offset: [0, 0, 0], angle: 0 };
+  // three turns +z by the right hand: a negative angle takes the top towards +x (its right, facing its front)
+  const a = (-deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const x of [b.min[0], b.max[0]]) for (const y of [b.min[1], b.max[1]]) {
+    const rx = x * c - y * sn, ry = x * sn + y * c;
+    x0 = Math.min(x0, rx); x1 = Math.max(x1, rx); y0 = Math.min(y0, ry); y1 = Math.max(y1, ry);
+  }
+  const offset: [number, number, number] = [-(x0 + x1) / 2, -y0, 0];
+  return { min: [x0 + offset[0], 0, b.min[2]], max: [x1 + offset[0], y1 - y0, b.max[2]], offset, angle: a };
+}
+/** How far a piece can be tipped forward or back, degrees: onto its front or its back. */
+export const MAX_PITCH = 90;
 /** Shapes that tip only part of themselves (a speaker on its bracket's hinge), not the whole piece. */
 const OWN_TILT: Shape[] = ['speaker'];
 /**
@@ -210,9 +233,14 @@ export function tiltPivot(f: { shape: Shape; pitch?: number }, b: Box): { pivot:
 }
 
 /** Its size as it lies: width (across its footprint, along its turned front), height off the floor, depth. */
-export function laidSize(f: { size: [number, number, number]; lie?: Lie }): [number, number, number] {
+export function laidSize(f: { size: [number, number, number]; lie?: Lie; roll?: number }): [number, number, number] {
   const [w, h, d] = f.size;
-  return f.lie === 'side' ? [h, w, d] : f.lie === 'back' ? [w, d, h] : [w, h, d];
+  const [a, b, c] = f.lie === 'side' ? [h, w, d] : f.lie === 'back' ? [w, d, h] : [w, h, d];
+  const deg = rollOf(f);
+  if (!deg) return [a, b, c];
+  // rolled: what it spans across and up, corner to corner
+  const r = (deg * Math.PI) / 180, co = Math.abs(Math.cos(r)), si = Math.abs(Math.sin(r));
+  return [a * co + b * si, a * si + b * co, c];
 }
 
 /** How far a TV on legs stands its screen up off what it stands on, m. */
@@ -327,6 +355,7 @@ export interface FurnitureType {
   rows?: number;
   ikea?: string;
   lie?: Lie;
+  roll?: number;
   hinge?: Hinge;
 }
 
@@ -465,7 +494,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -488,8 +517,11 @@ const extents = new Map<string, { min: [number, number, number]; max: [number, n
  * The space a piece really takes, in its own frame (front +z, floor y = 0): the box round its parts, which can be
  * well inside its size (a plant's canopy, a rail's clothes, a lamp's shade). Falls back to the size when it has no parts.
  */
-export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie }): Box {
-  return f.lie ? layBox(f.lie, uprightExtent(f)) : uprightExtent(f);
+export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie; roll?: number }): Box {
+  const laid = f.lie ? layBox(f.lie, uprightExtent(f)) : uprightExtent(f);
+  if (!rollOf(f) || f.shape === 'rug') return laid;
+  const r = rollBox(f.roll, laid);
+  return { min: r.min, max: r.max };
 }
 
 /** The space a piece takes standing upright, as made. */
