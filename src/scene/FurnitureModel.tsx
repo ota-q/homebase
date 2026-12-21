@@ -130,6 +130,17 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         if (ledOn) { color = new THREE.Color('#ffffff'); params = { emissive: new THREE.Color('#eaf4ff'), emissiveIntensity: 2.4, toneMapped: false }; }
         else { color = new THREE.Color('#cfd3d6'); params = { roughness: 0.4 }; }
       }
+      else if (p.shine) {
+        // frosted plastic, lit from inside: tinted by the light and glowing with it, or plain white when it's off
+        key = 'shine' + (f.glow ?? ''); glow = !f.glow;
+        if (f.glow) { color = new THREE.Color('#ffffff').lerp(new THREE.Color(f.glow), 0.55); params = { emissive: new THREE.Color(f.glow), emissiveIntensity: 0.85, roughness: 0.55 }; }
+        else params = { roughness: 0.55 };
+      }
+      else if (p.heat) {
+        key = 'heat' + !!f.screenOn; glow = !f.screenOn;
+        if (f.screenOn) { color = new THREE.Color('#ff3b12'); params = { emissive: new THREE.Color('#ff2a0a'), emissiveIntensity: 1.8, roughness: 0.2, toneMapped: false }; }
+        else { color = new THREE.Color('#1b1d21'); params = { roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 }; }
+      }
       else if (p.shade && f.screenOn) { key = 'shade'; color = tint(f.color, p.tone); glow = false; params = { roughness: 0.9, emissive: new THREE.Color('#ffd8a0'), emissiveIntensity: 0.85 }; }
       else if (p.lens && projecting) { key = 'lens'; color = new THREE.Color('#2a2620'); glow = false; params = { emissive: new THREE.Color('#fff1d6'), emissiveIntensity: 2.2, roughness: 0.2, toneMapped: false }; }
       else if (p.dark) { key = 'dark'; color = new THREE.Color('#1b1d21'); params = { roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 }; }
@@ -158,7 +169,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       material: 'sheen' in g.params ? new THREE.MeshPhysicalMaterial({ ...(g.params as THREE.MeshPhysicalMaterialParameters), color: '#ffffff', vertexColors: true }) : new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
     }));
     return { done, meshes };
-  }, [parts, f.shape, f.color, f.pot, f.screenOn, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
+  }, [parts, f.shape, f.color, f.pot, f.screenOn, f.glow, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
   useEffect(() => () => batch.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [batch]);
   // picked: the plain parts glow warm like the rest
   useEffect(() => {
@@ -184,7 +195,8 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         const r = p.rot?.[0] ?? 0, area = p.s[0] * p.s[1];
         return <pointLight key={'l' + i} position={[p.c[0], p.c[1] - Math.sin(r) * 0.25, p.c[2] + Math.cos(r) * 0.25]} color="#cfdcff" intensity={Math.min(2.2, 0.6 + area * 2) * SCREEN_GLOW} distance={Math.max(1.5, Math.sqrt(area) * 4)} decay={2} />;
       })}
-      {mist.map((p, i) => <Mist key={'m' + i} at={p.c} />)}
+      {mist.map((p, i) => <Mist key={'m' + i} at={p.c} tint={f.glow} />)}
+      {f.glow && parts.filter((p) => p.shine).map((p, i) => <pointLight key={'g' + i} position={p.c} color={f.glow} intensity={0.5} distance={2.5} decay={2} />)}
       {ledOn && (() => {
         // one cool white light in the middle of the cabinet, short-reaching so it fills the inside, not the room
         const lo = Math.min(...leds.map((p) => p.c[1] - p.s[1] / 2)), hi = Math.max(...leds.map((p) => p.c[1] + p.s[1] / 2)), z = leds[0].c[2] - 0.04;
@@ -218,6 +230,12 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
             : p.led ? (ledOn
               ? <meshStandardMaterial color="#ffffff" emissive="#eaf4ff" emissiveIntensity={2.4} toneMapped={false} />
               : <meshStandardMaterial color="#cfd3d6" roughness={0.4} {...lit} />)
+            : p.shine ? (f.glow
+              ? <meshStandardMaterial color={new THREE.Color('#ffffff').lerp(new THREE.Color(f.glow), 0.55)} emissive={f.glow} emissiveIntensity={0.85} roughness={0.55} />
+              : <meshStandardMaterial color={tint(f.color, p.tone)} roughness={0.55} {...lit} />)
+            : p.heat ? (f.screenOn
+              ? <meshStandardMaterial color="#ff3b12" emissive="#ff2a0a" emissiveIntensity={1.8} roughness={0.2} toneMapped={false} />
+              : <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />)
             : p.shade && f.screenOn ? <meshStandardMaterial color={tint(f.color, p.tone)} roughness={0.9} side={lit.side} emissive="#ffd8a0" emissiveIntensity={0.85} />
             : p.lens && projecting ? <meshStandardMaterial color="#2a2620" emissive="#fff1d6" emissiveIntensity={2.2} roughness={0.2} toneMapped={false} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />

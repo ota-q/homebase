@@ -376,7 +376,7 @@ function Stepper({ label, value, min, max, auto, onSet }: { label: string; value
   );
 }
 
-function Seg<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: Record<K, string>; onPick: (k: K) => void }) {
+export function Seg<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: Record<K, string>; onPick: (k: K) => void }) {
   const keys = Object.keys(options) as K[];
   return (
     <>
@@ -521,6 +521,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         }} />
       )}
       {piece.shape === 'nightlight' && <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
+      {piece.shape === 'cooktop' && <Seg label="Burners" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
       {piece.shape === 'hvac' && <Seg label="Grille" value={piece.variant === 'plain' ? 'plain' : 'grille'} options={{ grille: 'With grille', plain: 'Door only' }} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
@@ -550,6 +551,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
+      {piece.shape === 'humidifier' && piece.variant === 'glow' && <NightLight piece={piece} edit={edit} />}
       {piece.shape === 'sofa' && (
         <>
           <Seg label="Seats" value={String(sofaSeats(piece)) as '1'} options={{ 1: '1', 2: '2', 3: '3', 4: '4' } as Record<'1', string>} onPick={(k) => edit({ seats: +k })} />
@@ -583,6 +585,24 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       )}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
+  );
+}
+
+const NIGHT_LIGHTS: [string, string][] = [['Teal', '#4fe0bc'], ['Blue', '#3d8bff'], ['Purple', '#a463ff'], ['Pink', '#ff5fb0'], ['Red', '#ff3b30'], ['Orange', '#ff8a1f'], ['Yellow', '#ffd23a'], ['Green', '#3ddc5a'], ['Warm white', '#ffd9a8']];
+
+/** A glowing humidifier's night light: off, or any colour. */
+function NightLight({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  return (
+    <>
+      <div className="seglabel">Night light</div>
+      <div className="swatches">
+        <button className={'sw' + (!piece.glow ? ' active' : '')} title="Off" aria-label="Night light off" onClick={() => edit({ glow: undefined })}>∅</button>
+        {NIGHT_LIGHTS.map(([name, c]) => (
+          <button key={c} className={'sw' + (piece.glow === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} night light`} onClick={() => edit({ glow: c })} />
+        ))}
+        <label className="sw custom" title="Any colour"><input type="color" aria-label="Night light colour" value={piece.glow ?? '#4fe0bc'} onChange={(e) => edit({ glow: e.target.value })} /></label>
+      </div>
+    </>
   );
 }
 

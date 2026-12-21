@@ -14,7 +14,8 @@ export type Shape =
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
-  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush';
+  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush'
+  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -38,10 +39,12 @@ export const SHAPES: Record<Shape, string> = {
   nightlight: 'Plug-in night light', speaker: 'Bookshelf speaker on a tilting wall bracket', hvac: 'Wall heating or air-handler (HVAC) unit, with an access door and a return grille',
   deskchair: 'Office or desk chair on casters',
   plush: 'Plush toy (a stuffed animal or character)',
+  surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
+  subwoofer: 'Subwoofer (a down-firing cube on feet)', cooktop: 'Glass cooktop or hob (sits on a counter)',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -69,7 +72,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | PlushKind;
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | PlushKind;
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -113,6 +116,8 @@ export interface Furniture {
   art?: string;
   /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). Lamps: lit. */
   screenOn?: boolean;
+  /** A night light inside it (a glowing humidifier): its colour (#rrggbb); unset, it's off. */
+  glow?: string;
   /** A lamp's kind of light (IKEA's lamps): how it throws its light. */
   light?: PieceLight;
   media?: string;
@@ -343,6 +348,7 @@ export interface FurnitureType {
   frame?: number;
   art?: string;
   screenOn?: boolean;
+  glow?: string;
   light?: PieceLight;
   media?: string;
   seats?: number;
@@ -401,6 +407,10 @@ export const CATALOG: FurnitureType[] = [
   { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
   { id: 'signarrow', name: 'Arrow sign', shape: 'sign', variant: 'ahead', size: [0.6, 0.6, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'speaker', name: 'Wall speaker on a bracket', shape: 'speaker', size: [0.17, 0.35, 0.36], color: '#1c1d20', lift: 1.7, pitch: 10 },
+  { id: 'surround', name: 'Rear speaker (wall mount)', shape: 'surround', size: [0.15, 0.24, 0.15], color: '#2f3034', lift: 1.75 },
+  { id: 'centerspeaker', name: 'Centre speaker', shape: 'centerspeaker', size: [0.56, 0.15, 0.2], color: '#2f3034' },
+  { id: 'subwoofer', name: 'Subwoofer (down-firing)', shape: 'subwoofer', size: [0.36, 0.38, 0.36], color: '#2f3034' },
+  { id: 'cooktop', name: 'Glass cooktop (on a counter)', shape: 'cooktop', size: [0.6, 0.012, 0.52], color: '#1b1d21', lift: 0.9 },
   { id: 'hvac', name: 'HVAC unit (with grille)', shape: 'hvac', variant: 'grille', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'hvacplain', name: 'HVAC unit (door only)', shape: 'hvac', variant: 'plain', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'deskchair', name: 'Desk chair', shape: 'deskchair', size: [0.66, 1.08, 0.64], color: '#2c2e33' },
@@ -463,6 +473,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'bin', name: 'Trash bin', shape: 'bin', size: [0.3, 0.65, 0.3], color: '#b9bcc0' },
   { id: 'binopen', name: 'Open bin', shape: 'bin', variant: 'open', size: [0.28, 0.36, 0.28], color: '#2f3237' },
   { id: 'humidifier', name: 'Humidifier', shape: 'humidifier', size: [0.22, 0.32, 0.22], color: '#f1f1ef', screenOn: true },
+  { id: 'humidglow', name: 'Humidifier with night light (cylinder)', shape: 'humidifier', variant: 'glow', size: [0.2, 0.3, 0.2], color: '#f1f0ec', screenOn: true, glow: '#4fe0bc' },
   { id: 'wallrail', name: 'Wall rail', shape: 'wallrail', size: [0.9, 1.0, 0.3], color: '#2f3237', lift: 0.95, hang: 'clothes' },
   { id: 'towelrail', name: 'Towel rail', shape: 'wallrail', size: [0.6, 0.55, 0.14], color: '#c9cbce', lift: 0.75, hang: 'towels' },
   { id: 'plantrail', name: 'Rail of hanging plants', shape: 'wallrail', size: [1.05, 0.75, 0.3], color: '#2f3237', lift: 1.35, hang: 'plants', variant: 'mixed' },
@@ -497,7 +508,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
     ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
-    ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
+    ...(type.glow ? { glow: type.glow } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
@@ -583,6 +594,8 @@ export interface Part {
   metal?: boolean;
   /** where a humidifier's mist comes out */
   fog?: boolean;
+  /** frosted, lit from inside in the piece's `glow` colour (a glowing humidifier's tank) */
+  shine?: boolean;
   /** keeps the piece's colour when it has a finish (a standing desk's frame under a wooden top) */
   base?: boolean;
   /** a textile (duvet, pillows, a cushion's cover): takes that textile's colour and pattern; `face` is where a picture goes */
@@ -640,6 +653,8 @@ export interface Part {
   cut?: boolean;
   /** a small light that's always on (a router's status lights), this colour */
   lit?: string;
+  /** a cooktop's burner: glows red while the piece is on, dark glass when it's off */
+  heat?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -683,7 +698,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   fridge: 'pull', dishwasher: 'pull', oven: 'pull', stove: 'pull', microwave: 'pull', tv: 'pull', glasspanel: 'none',
 };
 /** Pieces that switch on: screens and lamps light up, a humidifier mists. */
-export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led);
+export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
 export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number }): Part[] {
@@ -910,6 +925,10 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'outlet': return outletParts((f.variant as OutletKind | undefined) ?? 'us', f.doors ?? 1, w, h, d);
     case 'switch': return switchParts((f.variant as SwitchKind | undefined) ?? 'rocker', f.doors ?? 1, w, h, d);
     case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0);
+    case 'surround': return surroundParts(w, h, d);
+    case 'centerspeaker': return centerSpeakerParts(w, h, d);
+    case 'subwoofer': return subwooferParts(w, h, d);
+    case 'cooktop': return cooktopParts(w, h, d);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
@@ -1361,6 +1380,24 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
     }
     case 'humidifier':
+      if (f.variant === 'glow') {
+        // a tall cylinder: a white base with its buttons, a frosted tank above it that a light inside colours, a white
+        // collar on top round the raised cap, and the mist hole in the middle of the cap
+        const r = Math.min(w, d) / 2, base = h * 0.24, collar = h * 0.1, can: [number, number][] = [[0, 0], [0.97, 0], [1, 0.02], [1, 0.98], [0.97, 1], [0, 1]];
+        const tube = (y0: number, y1: number, rr: number, extra: Partial<Part> = {}): Part => ({ kind: 'lathe', c: [0, (y0 + y1) / 2, 0], s: [rr, y1 - y0, rr], tone: 1, sq: 2, profile: can, ...extra });
+        return [
+          tube(0, base, r * 0.97),
+          tube(base, h - collar, r * 0.98, { shine: true }),
+          tube(h - collar, h, r, { tone: 1.02 }),
+          tube(h - 0.002, h + 0.001, r * 0.84, { tone: 0.9 }),
+          tube(h, h + 0.02, r * 0.58, { tone: 1.02 }),
+          { kind: 'cyl', c: [0, h + 0.0205, 0], s: [r * 0.05, 0.002, r * 0.05], tone: 0.25, fog: true },
+          // the round control pad and three buttons on the base's front
+          { kind: 'cyl', c: [0, base * 0.42, r * 0.97], s: [r * 0.17, 0.004, r * 0.17], tone: 0.95, rx: Math.PI / 2 },
+          { kind: 'cyl', c: [0, base * 0.42, r * 0.975], s: [r * 0.03, 0.003, r * 0.03], tone: 1, rx: Math.PI / 2, lit: '#5ab8ff' },
+          ...[-1, 0, 1].map((k): Part => ({ kind: 'cyl', c: [k * r * 0.24, base * 0.78, r * 0.97 - Math.abs(k) * r * 0.03], s: [r * 0.05, 0.003, r * 0.05], tone: 0.8, rx: Math.PI / 2, rot: [Math.PI / 2, k * 0.25, 0] })),
+        ];
+      }
       // a rounded body, a darker base ring, and the nozzle the mist comes out of
       return [
         { kind: 'lathe', c: [0, h * 0.46, 0], s: [w / 2, h * 0.92, d / 2], tone: 1, sq: 2, profile: [[0, 0], [0.85, 0], [0.95, 0.05], [1, 0.3], [0.98, 0.6], [0.88, 0.85], [0.7, 0.95], [0.3, 1], [0, 1]] },
@@ -1873,6 +1910,68 @@ function pillow(x: number, y: number, z: number, w: number, t: number, l: number
 /** The piped seam round a pillow's edge, matching `pillow` (same place, size and turn). */
 function piping(p: Part): Part {
   return { ...p, tone: p.tone * 0.86, plush: true, model: undefined, seam: true, profile: [[0.975, 0.44], [1.012, 0.47], [1.02, 0.5], [1.012, 0.53], [0.975, 0.56]] };
+}
+
+const GRILLE = '#141518';
+
+/** A rear (surround) speaker held off the wall by a small flat bracket: a rounded cabinet, a cloth grille over its front. */
+function surroundParts(w: number, h: number, d: number): Part[] {
+  const sd = Math.max(0.04, d - 0.03), zc = d / 2 - sd / 2, back = -d / 2;
+  return [
+    { kind: 'box', c: [0, h * 0.55, back + 0.004], s: [0.05, 0.08, 0.008], tone: 0.8, round: 0.003 },
+    { kind: 'box', c: [0, h * 0.55, (back + zc - sd / 2) / 2 + 0.004], s: [0.022, 0.022, zc - sd / 2 - back], tone: 0.8, round: 0.003 },
+    { kind: 'box', c: [0, h / 2, zc], s: [w, h, sd], tone: 1, round: Math.min(0.012, w / 5) },
+    { kind: 'box', c: [0, h / 2, d / 2 - 0.002], s: [w - 0.012, h - 0.012, 0.006], tone: 1, round: 0.004, color: GRILLE },
+    { kind: 'box', c: [0, 0.018, d / 2 + 0.0015], s: [0.026, 0.005, 0.001], tone: 1, color: '#a7a9ad' },
+  ];
+}
+
+/** A centre-channel speaker: long and low, rounded, a cloth grille across its front, on two rubber feet. */
+function centerSpeakerParts(w: number, h: number, d: number): Part[] {
+  const foot = 0.008;
+  return [
+    { kind: 'box', c: [-w * 0.32, foot / 2, 0], s: [0.05, foot, d * 0.6], tone: 0.5 },
+    { kind: 'box', c: [w * 0.32, foot / 2, 0], s: [0.05, foot, d * 0.6], tone: 0.5 },
+    { kind: 'box', c: [0, foot + (h - foot) / 2, -0.003], s: [w, h - foot, d - 0.006], tone: 1, round: Math.min(0.025, (h - foot) / 3) },
+    { kind: 'box', c: [0, foot + (h - foot) / 2, d / 2 - 0.004], s: [w - 0.02, h - foot - 0.014, 0.008], tone: 1, round: 0.006, color: GRILLE },
+    { kind: 'box', c: [0, foot + 0.014, d / 2 + 0.0005], s: [0.03, 0.005, 0.001], tone: 1, color: '#a7a9ad' },
+  ];
+}
+
+/**
+ * A down-firing subwoofer: a rounded cube on four feet, its driver in its underside facing the floor (seen in the gap
+ * under it), a small status light on its front.
+ */
+function subwooferParts(w: number, h: number, d: number): Part[] {
+  const feet = 0.05, r = Math.min(w, d) * 0.36;
+  const parts: Part[] = [
+    { kind: 'box', c: [0, feet + (h - feet) / 2, 0], s: [w, h - feet, d], tone: 1, round: 0.018 },
+    // the driver: its cone and rubber surround in the cabinet's floor
+    { kind: 'cyl', c: [0, feet - 0.004, 0], s: [r, 0.01, r], tone: 1, color: '#111214' },
+    { kind: 'torus', c: [0, feet - 0.008, 0], s: [r * 0.88, 0.008, Math.PI * 2], tone: 1, color: '#1a1b1e', rot: [Math.PI / 2, 0, 0] },
+    { kind: 'cyl', c: [0, feet - 0.012, 0], s: [r * 0.3, 0.012, r * 0.3], tone: 1, color: '#2b2d31' },
+    { kind: 'box', c: [0, feet + 0.03, d / 2 + 0.001], s: [0.04, 0.006, 0.002], tone: 1, color: '#a7a9ad' },
+    { kind: 'cyl', c: [w / 2 - 0.03, h - 0.03, d / 2 + 0.001], s: [0.003, 0.002, 0.003], tone: 1, rx: Math.PI / 2, lit: '#46d36a' },
+  ];
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push({ kind: 'cyl', c: [x * (w / 2 - 0.045), feet / 2, z * (d / 2 - 0.045)], s: [0.022, feet, 0.022], tone: 0.5 });
+  return parts;
+}
+
+/**
+ * A glass cooktop set on a counter: a thin black glass slab, four burner rings printed on it (they glow red when
+ * on: `heat` parts), and touch controls along the front.
+ */
+function cooktopParts(w: number, h: number, d: number): Part[] {
+  const t = Math.max(0.004, h), parts: Part[] = [{ kind: 'box', c: [0, t / 2, 0], s: [w, t, d], tone: 1, round: 0.002, dark: true }];
+  const m = Math.min(w, d), zb = -d * 0.2, zf = d * 0.16;
+  const burners: [number, number, number][] = [[-w * 0.25, zf, m * 0.17], [-w * 0.25, zb, m * 0.12], [w * 0.25, zf, m * 0.14], [w * 0.25, zb, m * 0.155]];
+  for (const [x, z, R] of burners) {
+    parts.push({ kind: 'torus', c: [x, t + 0.0004, z], s: [R, 0.0012, Math.PI * 2], tone: 1, color: '#8d9095', rot: [Math.PI / 2, 0, 0] });
+    parts.push({ kind: 'cyl', c: [x, t + 0.0003, z], s: [R * 0.92, 0.0006, R * 0.92], tone: 1, heat: true });
+  }
+  for (let k = 0; k < 4; k++) parts.push({ kind: 'box', c: [-w * 0.12 + (w * 0.24 * k) / 3, t + 0.0003, d / 2 - 0.035], s: [0.018, 0.0006, 0.004], tone: 1, color: '#c9cbce' });
+  parts.push({ kind: 'torus', c: [w * 0.32, t + 0.0004, d / 2 - 0.035], s: [0.008, 0.0012, Math.PI * 1.6], tone: 1, color: '#c9cbce', rot: [Math.PI / 2, 0, Math.PI * 0.7] });
+  return parts;
 }
 
 /** How far a wall speaker tips on its bracket's hinge, degrees. */

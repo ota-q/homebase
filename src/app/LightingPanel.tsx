@@ -3,7 +3,8 @@ import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
-import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode } from '../lib/lamps';
+import { Seg } from './PieceOptions';
+import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode } from '../lib/lamps';
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -66,7 +67,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
   const setFixture = (f: LampFixture) => {
     const floorY = plan ? plan.levels[levelAt(plan, lamp.position[1] - 0.4)]?.y ?? 0 : 0;
     const base: [number, number, number] = f === 'table' ? [lamp.position[0], floorY + 0.75, lamp.position[2]] : [lamp.position[0], floorY, lamp.position[2]];
-    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), name: defaultName(lamp.name) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
+    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), ...GLOW_START[f], name: defaultName(lamp.name) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
   };
   return (
     <>
@@ -141,6 +142,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
         </div>
       )}
+      {(fixture === 'candle' || fixture === 'salt') && <GlowControls lamp={lamp} up={up} />}
       {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : fixture === 'galaxy' ? <GalaxyControls lamp={lamp} up={up} /> : fixture === 'luna' && lunaMode(lamp) !== 'colour' ? (
         lunaMode(lamp) === 'fire'
           ? <p className="note">Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</p>
@@ -224,6 +226,18 @@ function SunsetControls({ lamp, up, gradientOnly = false, luna = false }: { lamp
   );
 }
 
+/** A candle (lit or put out, and its style) or a salt lamp (on or off). */
+function GlowControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
+  if (lamp.fixture === 'salt') return <Seg label="Light" value={lamp.off ? 'off' : 'on'} options={{ on: 'On', off: 'Off' }} onPick={(k) => up({ off: k === 'off' || undefined })} />;
+  const style = candleStyle(lamp), base = lamp.mount ?? lamp.position[1] - CANDLE_FLAME[style];
+  return (
+    <>
+      <Seg label="Candle" value={style} options={CANDLES} onPick={(k) => up({ candle: k, position: [lamp.position[0], base + CANDLE_FLAME[k], lamp.position[2]], mount: base })} />
+      <Seg label="Flame" value={lamp.off ? 'out' : 'lit'} options={{ lit: 'Lit', out: 'Put out' }} onPick={(k) => up({ off: k === 'out' || undefined })} />
+    </>
+  );
+}
+
 /** A galaxy projector: its nebula's colours (presets or each one), stars on or off, how fast it drifts, and its tilt. */
 function GalaxyControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
   const cols = galaxyColors(lamp), names = ['Wisps', 'Clouds', 'Deep'];
@@ -280,7 +294,7 @@ export function LightingPanel() {
   const addKind = (f: LampFixture) => {
     v.addLamp([0.6, 1.6, 0]);
     const s = useView.getState(), id = s.selectedLamp!;
-    s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}`, ...(f === 'luna' ? { lunaMode: 'gradient' as const, gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string], kelvin: 6500 } : {}) });
+    s.updateLamp(id, { fixture: f, name: `${FIXTURES[f].label} ${s.lamps.length}`, ...(f === 'luna' ? { lunaMode: 'gradient' as const, gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string], kelvin: 6500 } : {}), ...GLOW_START[f] });
     useTool.getState().set({ lampPlacing: true });
   };
 

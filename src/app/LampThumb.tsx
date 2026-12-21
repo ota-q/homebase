@@ -62,6 +62,17 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         <line x1={50} y1={76} x2={50} y2={96} stroke="#efefec" strokeWidth={1.2} />
         <rect x={33} y={12} width={34} height={64} rx={17} fill="#f3f2ee" stroke="#cfcac0" strokeWidth={1} /><rect x={36} y={15} width={28} height={58} rx={14} fill="url(#lgLunaFace)" /></>;
       break;
+    case 'candle':
+      // three pillar candles of different heights, flames lit
+      body = <>{glow(50, 40, 34)}<rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" />
+        {[[30, 52, 11], [50, 40, 12], [70, 60, 10]].map(([x, top, r]) => <g key={x}><rect x={x - r} y={top} width={2 * r} height={84 - top} rx={1.5} fill="#f3ece0" stroke="#d9cfbd" strokeWidth={0.8} />
+          <line x1={x} y1={top} x2={x} y2={top - 4} stroke="#2a2420" strokeWidth={1} /><path d={`M${x} ${top - 16} Q${x + 4} ${top - 8} ${x} ${top - 3} Q${x - 4} ${top - 8} ${x} ${top - 16} Z`} fill="#ffb24a" /><ellipse cx={x} cy={top - 6} rx={1.5} ry={3} fill="#fff3d0" /></g>)}</>;
+      break;
+    case 'salt':
+      body = <>{glow(50, 50, 36)}<rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" /><rect x={34} y={74} width={32} height={10} rx={2} fill="#6e4b30" />
+        <path d="M36 74 L32 58 L38 40 L46 26 L58 24 L66 36 L70 52 L64 74 Z" fill="#f0956a" stroke="#d9774d" strokeWidth={1} />
+        <path d="M46 26 L50 44 L38 40 M50 44 L66 36 M50 44 L52 62 L32 58 M52 62 L70 52 M52 62 L50 74" fill="none" stroke="#ffc9a3" strokeWidth={0.8} opacity={0.8} /></>;
+      break;
     case 'pot':
       body = <><rect x={12} y={18} width={76} height={6} fill="#d8d6d1" /><ellipse cx={50} cy={24} rx={11} ry={3} fill="#fff6dc" /><path d="M40 25 L22 86 L78 86 L60 25 Z" fill="url(#lgDown)" /></>;
       break;

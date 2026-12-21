@@ -513,7 +513,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
             const open = (f.opened ?? []).includes(d);
             return <button key={d} aria-pressed={open} onClick={() => set({ opened: toggleDoor(f.opened, d, !open) })}>{(open ? 'Shut ' : 'Open ') + d}</button>;
           })}
-          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'fridge' || pieceLight(f) ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
+          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'cooktop' ? 'Burners ' : f.shape === 'fridge' || pieceLight(f) ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>

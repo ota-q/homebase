@@ -8,6 +8,7 @@ import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
+import { CandleLamp, SaltLamp } from './GlowLamps';
 import { GalaxyLamp } from './GalaxyLamp';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
@@ -116,6 +117,8 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
     case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
     case 'galaxy': { const h = y - mount; return [[0, (0.06 - h) / 2, 0.01], [0.18, h + 0.08, 0.2]]; }
+    case 'candle': { const h = y - mount, w = l.candle === 'tea' ? 0.05 : l.candle === 'taper' ? 0.1 : 0.09; return [[0, (0.05 - h) / 2, 0], [w, h + 0.05, w]]; }
+    case 'salt': { const h = y - mount; return [[0, 0.14 - h, 0], [0.17, 0.28, 0.17]]; }
     case 'luna': { const [w, h] = l.across ? [LUNA_SIZE[1], LUNA_SIZE[0]] : [LUNA_SIZE[0], LUNA_SIZE[1]]; return [[0, 0, 0], [w + 0.02, h + 0.02, LUNA_SIZE[2] + 0.02]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
     case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
@@ -262,6 +265,10 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       return <SunsetLamp key={key} l={l} selected={selected} />;
     case 'galaxy':
       return <GalaxyLamp key={key} l={l} selected={selected} />;
+    case 'candle':
+      return <CandleLamp key={key} l={l} color={c} />;
+    case 'salt':
+      return <SaltLamp key={key} l={l} color={c} />;
     case 'luna':
       return <LunaLamp key={key} l={l} white={lampColor({ ...l, color: undefined }).getStyle()} selected={selected} />;
     case 'sconce':

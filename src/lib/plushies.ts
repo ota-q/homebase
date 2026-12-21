@@ -39,21 +39,17 @@ export function plushParts(kind: PlushKind, w: number, h: number, d: number): Pa
   return calcifer(w, h, d);
 }
 
-/** A round head swelling down into a skirt, eight plump legs curling up at their tips, a cream belly, bead eyes. */
+/** A round ball of an octopus, eight little nub legs peeping out round its bottom, a cream belly, bead eyes. */
 function tako(w: number, h: number, d: number): Part[] {
-  const prims: Prim[] = [
-    { t: 'ell', c: [0, h * 0.6, 0], r: [w * 0.4, h * 0.36, d * 0.41] },
-    { t: 'ell', c: [0, h * 0.28, 0], r: [w * 0.33, h * 0.18, d * 0.33] },
-  ];
-  const rl = Math.min(w, d) * 0.12, rt = rl * 0.72;
+  const prims: Prim[] = [{ t: 'ell', c: [0, h * 0.5, 0], r: [w * 0.43, h * 0.47, d * 0.43] }];
+  const rn = Math.min(w, d) * 0.1;
   for (let i = 0; i < 8; i++) {
     const a = Math.PI / 2 + ((i - 3.5) * Math.PI * 2) / 8, ca = Math.cos(a), sa = Math.sin(a);
     const at = (r: number, y: number): V3 => [ca * w * r, y, sa * d * r];
-    // from under the skirt out along the floor, the tip turned up
-    prims.push({ t: 'rod', a: at(0.1, h * 0.2), b: at(0.34, rt + 0.002), ra: rl * 1.1, rb: rt, k: 0.05 });
-    prims.push({ t: 'rod', a: at(0.34, rt + 0.002), b: at(0.43, rt * 1.9), ra: rt, rb: rt * 0.62, k: 0.02 });
+    // a short round nub from under the body, out onto the floor
+    prims.push({ t: 'rod', a: at(0.22, h * 0.16), b: at(0.4, rn + 0.002), ra: rn * 1.15, rb: rn, k: 0.025 });
   }
-  const paints: Paint[] = [{ t: 'ell', c: [0, h * 0.3, d * 0.36], r: [w * 0.27, h * 0.17, d * 0.2], color: '#f4e4c4', edge: 0.01 }];
+  const paints: Paint[] = [{ t: 'ell', c: [0, h * 0.3, d * 0.4], r: [w * 0.26, h * 0.17, d * 0.2], color: '#f4e4c4', edge: 0.01 }];
   const { part, front } = soft(prims, paints, 0.04, w, h);
   const ey = h * 0.58, ex = w * 0.13, er = Math.min(w, h) * 0.032;
   const parts = [part, ...eye(-ex, ey, front(-ex, ey), er), ...eye(ex, ey, front(ex, ey), er)];

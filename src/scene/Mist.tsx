@@ -26,13 +26,15 @@ const noHit = () => null;
  * A humidifier's mist: soft puffs rising from `at`, spreading and drifting as they climb, then fading away.
  * Each puff loops on its own phase, so the plume never pulses all at once.
  */
-export function Mist({ at }: { at: [number, number, number] }) {
+export function Mist({ at, tint }: { at: [number, number, number]; tint?: string }) {
   const group = useRef<THREE.Group>(null);
   const puffs = useMemo(() => Array.from({ length: N }, (_, k) => ({
     phase: k / N,
     swirl: (k * 2.399) % (Math.PI * 2),
     material: new THREE.SpriteMaterial({ map: puffTexture(), color: '#f4f7fa', transparent: true, depthWrite: false, opacity: 0 }),
   })), []);
+  // lit from below by a night light, the mist takes on a little of its colour
+  useMemo(() => { const c = new THREE.Color('#f4f7fa'); if (tint) c.lerp(new THREE.Color(tint), 0.3); puffs.forEach((p) => p.material.color.copy(c)); }, [tint, puffs]);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;

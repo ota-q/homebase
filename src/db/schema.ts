@@ -68,11 +68,17 @@ export interface Lamp {
   stars?: boolean;
   /** Galaxy projector: how fast its nebula drifts, 0–1 (unset: half). */
   flow?: number;
+  /** Candles and salt lamps: put out / switched off (unset: lit). */
+  off?: boolean;
+  /** Candles: a pillar, a taper in a holder, or a tea light. */
+  candle?: CandleStyle;
 }
+
+export type CandleStyle = 'pillar' | 'taper' | 'tea';
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt';
 
 export interface LightingLook {
   id: Id;

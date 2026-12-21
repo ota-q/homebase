@@ -1,4 +1,4 @@
-import type { Lamp, LampFixture, LunaMode } from '../db/schema';
+import type { CandleStyle, Lamp, LampFixture, LunaMode } from '../db/schema';
 import type { Floorplan, Pt } from './floorplan';
 import { roomCeiling, WALL } from './houseModel';
 import { inRoom, levelAt, nearestWall } from './planEdit';
@@ -18,6 +18,8 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
   luna: { label: 'LIFX Luna', hint: 'Tap a wall to fix it there, upright or across (tapped elsewhere, it goes on the nearest wall)' },
   galaxy: { label: 'Galaxy projector', hint: 'Tap a floor, table or shelf: it throws a drifting nebula and stars up onto the ceiling' },
+  candle: { label: 'Candle', hint: 'Tap a table, shelf or the floor: a candle with a flickering flame (light it or put it out on its card)' },
+  salt: { label: 'Salt lamp', hint: 'Tap a table, shelf or the floor: a glowing pink rock of salt on a wooden base' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -49,6 +51,8 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
   const facing = Math.atan2(n[0], n[2]); // yaw of the wall's face
   switch (fixture) {
     case 'table': return { position: [x, y + 0.42, z], mount: y };
+    case 'candle': return { position: [x, y + CANDLE_FLAME.pillar, z], mount: y };
+    case 'salt': return { position: [x, y + SALT_LIGHT, z], mount: y };
     // the head over where you tap, its base a little behind, square to the main walls
     case 'desk': return { position: [x, y + 0.36, z], mount: y, yaw: -(plan?.angle ?? 0) };
     case 'floor': return { position: [x, (plan?.levels[level]?.y ?? y) + 1.5, z], mount: plan?.levels[level]?.y ?? y };
@@ -341,3 +345,17 @@ export function lunaColors(l: Pick<Lamp, 'lunaMode' | 'gradient' | 'color'>, whi
   if (m === 'colour') { const c = l.color ?? white; return [c, c, c]; }
   return l.gradient ?? (m === 'cloud' ? LUNA_CLOUD : sunsetColors(l));
 }
+
+// ---- candles and salt lamps
+
+export const CANDLES: Record<CandleStyle, string> = { pillar: 'Pillar', taper: 'Taper', tea: 'Tea light' };
+/** How high a candle's flame (its light) is above what it stands on, by style, m. */
+export const CANDLE_FLAME: Record<CandleStyle, number> = { pillar: 0.168, taper: 0.322, tea: 0.03 };
+/** How high a salt lamp's light (the middle of its rock) is above what it stands on, m. */
+export const SALT_LIGHT = 0.13;
+/** What a new candle or salt lamp starts as: a dim, very warm light. */
+export const GLOW_START: Partial<Record<LampFixture, Partial<Lamp>>> = {
+  candle: { intensity: 0.15, kelvin: 1850, castShadow: false, candle: 'pillar' },
+  salt: { intensity: 0.4, kelvin: 2000 },
+};
+export const candleStyle = (l: Pick<Lamp, 'candle'>): CandleStyle => l.candle ?? 'pillar';
