@@ -68,7 +68,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | PlushKind;
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | PlushKind;
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -403,6 +403,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'hvac', name: 'HVAC unit (with grille)', shape: 'hvac', variant: 'grille', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'hvacplain', name: 'HVAC unit (door only)', shape: 'hvac', variant: 'plain', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'deskchair', name: 'Desk chair', shape: 'deskchair', size: [0.66, 1.08, 0.64], color: '#2c2e33' },
+  { id: 'crosschair', name: 'Wide armless desk chair (criss-cross)', shape: 'deskchair', variant: 'crossleg', size: [0.66, 0.86, 0.6], color: '#bd7843' },
   { id: 'tako', name: 'Octopus plush (Tako)', shape: 'plush', variant: 'tako', size: [0.36, 0.4, 0.32], color: '#f2322f' },
   { id: 'patrick', name: 'Starfish plush (Patrick)', shape: 'plush', variant: 'patrick', size: [0.42, 0.5, 0.2], color: '#f294a4' },
   { id: 'calcifer', name: 'Fire plush (Calcifer)', shape: 'plush', variant: 'calcifer', size: [0.38, 0.36, 0.22], color: '#f4621c' },
@@ -906,7 +907,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'switch': return switchParts((f.variant as SwitchKind | undefined) ?? 'rocker', f.doors ?? 1, w, h, d);
     case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
-    case 'deskchair': return deskChairParts(w, h, d);
+    case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
@@ -1968,6 +1969,45 @@ function deskChairParts(w: number, h: number, d: number): Part[] {
     parts.push({ kind: 'box', c: [x, seatY + 0.11, -0.02], s: [0.025, 0.25, 0.04], tone: 1, round: 0.008, color: DARK });
     parts.push({ kind: 'box', c: [x, seatY + 0.245, 0], s: [0.06, 0.025, 0.24], tone: 1, round: 0.01, color: DARK });
   }
+  return parts;
+}
+
+/**
+ * A wide armless desk chair to sit cross-legged on: a broad seat and a low back that wraps round a little, both
+ * channel-stitched (rows of padded channels), on a gas lift with its lever, over a black four-legged base on glides.
+ */
+function crossLegChairParts(w: number, h: number, d: number): Part[] {
+  const DARK = '#1b1c1f', seatY = Math.min(0.48, h * 0.55), R = Math.min(w, d) / 2 - 0.02, hub = 0.08, parts: Part[] = [];
+  // the base: four flat legs in an X, a glide under each foot
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    parts.push({ ...seg([0, hub, 0], [x, 0.03, z], 0.02, 1), color: DARK });
+    parts.push({ kind: 'box', c: [x, 0.012, z], s: [0.05, 0.024, 0.05], tone: 1, round: 0.006, color: DARK, rot: [0, -a, 0] });
+  }
+  // the lift: a black sleeve, the chrome column, the plate under the seat, and the lever out to its right
+  parts.push({ kind: 'cyl', c: [0, hub + 0.02, 0], s: [0.04, 0.06, 0.04], tone: 1, color: DARK });
+  const sleeve = Math.min(0.2, (seatY - hub) * 0.45);
+  parts.push({ kind: 'cyl', c: [0, hub + sleeve / 2, 0], s: [0.028, sleeve, 0.028], tone: 1, color: DARK });
+  parts.push({ kind: 'cyl', c: [0, (hub + sleeve + seatY - 0.06) / 2, 0], s: [0.018, seatY - 0.06 - hub - sleeve, 0.018], tone: 1, metal: true });
+  parts.push({ kind: 'cyl', c: [0, seatY - 0.075, 0], s: [0.035, 0.04, 0.035], tone: 1, color: DARK });
+  parts.push({ kind: 'box', c: [0, seatY - 0.045, -0.02], s: [0.2, 0.025, 0.24], tone: 1, round: 0.006, color: DARK });
+  parts.push({ ...seg([0.08, seatY - 0.05, 0], [0.2, seatY - 0.07, 0.05], 0.006, 1), color: DARK });
+  parts.push({ kind: 'box', c: [0.23, seatY - 0.07, 0.06], s: [0.06, 0.014, 0.025], tone: 1, round: 0.005, color: DARK, rot: [0, -0.4, 0] });
+  // the seat: padded channels running front to back, side by side
+  const sw = w * 0.98, sd = d * 0.84, st = 0.085, sz = (d / 2) - sd / 2, n = 11, cw = sw / n;
+  parts.push({ kind: 'box', c: [0, seatY - 0.015, sz], s: [sw * 0.98, 0.035, sd * 0.98], tone: 0.9, round: 0.015, soft: true });
+  for (let k = 0; k < n; k++) {
+    const x = -sw / 2 + cw * (k + 0.5), edge = k === 0 || k === n - 1;
+    parts.push({ kind: 'box', c: [x, seatY + st / 2 - 0.01, sz], s: [cw + 0.006, edge ? st * 0.9 : st, sd], tone: 1, round: Math.min(0.016, cw / 2 - 0.002), soft: true });
+  }
+  // the back: a low wide back leaning back a little, curving forward at its sides, in upright channels
+  const bw = w * 0.94, by = seatY + 0.06, bh = h - by, lean = 0.1, nb = 10, bcw = bw / nb, bz0 = -d / 2 + 0.06;
+  for (let k = 0; k < nb; k++) {
+    const u = (k + 0.5) / nb * 2 - 1, x = u * bw / 2, curl = 0.07 * u * u, yaw = -Math.atan(2 * 0.07 * u / (bw / 2));
+    parts.push({ kind: 'box', c: [x, by + bh / 2, bz0 + curl - Math.sin(lean) * bh / 2], s: [bcw + 0.008, bh, 0.065], tone: 1, round: Math.min(0.016, bcw / 2 - 0.002), soft: true, rot: [-lean, yaw, 0] });
+  }
+  // where the back meets the seat, tucked down behind it
+  parts.push({ kind: 'box', c: [0, seatY + 0.03, bz0 + 0.02], s: [bw * 0.92, 0.08, 0.05], tone: 0.85, round: 0.02, soft: true });
   return parts;
 }
 
