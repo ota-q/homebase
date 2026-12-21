@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ITEM_DEFAULTS, WALL_KINDS, type WallItemKind } from '../../lib/openings';
-import { addItem, deleteItem, edgeLength, findItem, loopOf, paintWall, setEdgeHeight, setEdgeLength } from '../../lib/planEdit';
+import { addItem, deleteItem, edgeLength, findItem, joinWalls, loopOf, paintWall, setEdgeHeight, setEdgeLength, sharedWalls } from '../../lib/planEdit';
+import type { Floorplan } from '../../lib/floorplan';
 import { levelName } from '../../lib/planSvg';
 import { fmtLen } from '../../lib/units';
 import { usePlan } from '../../store/usePlan';
@@ -30,6 +31,13 @@ export function WallsPanel() {
   }, [armed, set]);
   if (!plan) return <section><h2>Walls</h2><p className="note">Upload scans (or start a plan) first: walls come from the plan.</p></section>;
   const found = item && findItem(plan, item.level, item.id);
+  const doubled = plan.levels.reduce((n, _, li) => n + sharedWalls(plan, li).length, 0);
+  const joinAll = () => {
+    let next: Floorplan = plan;
+    plan.levels.forEach((_, li) => { next = joinWalls(next, li).plan; });
+    change(next);
+    set({ wall: undefined, item: undefined });
+  };
   return (
     <>
       <section>
@@ -42,6 +50,12 @@ export function WallsPanel() {
         <div className="seg seg4" role="group" aria-label="Put in a door or window">
           {WALL_KINDS.map((k) => <button key={k} className={armed === k ? 'active' : ''} aria-pressed={armed === k} onClick={() => set({ wallKind: armed === k ? undefined : k })}>{ITEM_DEFAULTS[k].label}</button>)}
         </div>
+        {doubled > 0 && (
+          <p className="note">
+            {doubled === 1 ? 'One wall is' : `${doubled} walls are`} doubled where rooms meet: each room draws its own, a wall's
+            thickness apart, so their windows don't line up. <button className="link" onClick={joinAll}>Join {doubled === 1 ? 'it' : 'them'} into one</button>
+          </p>
+        )}
         {armed && <p className="note">Now tap a wall in the 3D view where the {ITEM_DEFAULTS[armed].label.toLowerCase()} goes{armed === 'window' ? ' (tap a door to put it above the door)' : ''}. Esc or tap it again to stop.</p>}
       </section>
       {found && item && (
@@ -86,6 +100,14 @@ function WallEditor({ wall }: { wall: WallSel }) {
   const L = edgeLength(l.pts, wall.edge), H = l.heights[wall.edge] ?? 0;
   const key = `${wall.loop}:${wall.edge}`, paint = room.wallPaint?.[key];
   const items = (room.items ?? []).filter((it) => it.loop === wall.loop && it.edge === wall.edge).sort((a, b) => a.d - b.d);
+  const shared = wall.loop < 0 ? sharedWalls(plan, wall.level).filter((s) => [s.keep, s.drop].some((w) => w.room === wall.room && w.edge === wall.edge)) : [];
+  const others = [...new Set(shared.map((s) => (s.keep.room === wall.room ? s.drop.room : s.keep.room)))].map((r) => roomName(plan.levels[wall.level].rooms[r], r));
+  const keeps = shared.length > 0 && shared.every((s) => s.keep.room === wall.room);
+  const join = () => {
+    const kept = shared[0].keep;
+    change(joinWalls(plan, wall.level, { room: wall.room, edge: wall.edge }).plan);
+    set({ wall: { ...wall, room: kept.room, loop: -1, edge: kept.edge } });
+  };
   const add = (kind: WallItemKind) => {
     const r = addItem(plan, ref, wall.edge, Math.max(0.3, Math.min(L - 0.3, wall.d)), kind, itemSizes);
     if (!r.id) return;
@@ -95,6 +117,14 @@ function WallEditor({ wall }: { wall: WallSel }) {
   return (
     <section>
       <h3>{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}</h3>
+      {shared.length > 0 && (
+        <div className="note">
+          This wall runs along {others.join(' and ')}'s wall, back to back: two walls, each with its own doors and windows.
+          Joined, they're one wall ({keeps ? "this room's" : `${others[0]}'s`}); the doors and windows in the other move
+          into it where they are, and that side opens up.{' '}
+          <button className="pill mini" onClick={join}>Join into one wall</button>
+        </div>
+      )}
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <NumberField label="Length" value={L} onCommit={(v) => v > 0.1 && change(setEdgeLength(plan, ref, wall.edge, v))} />
         <NumberField label="Height" value={H} onCommit={(v) => change(setEdgeHeight(plan, ref, wall.edge, Math.max(0, v)))} />

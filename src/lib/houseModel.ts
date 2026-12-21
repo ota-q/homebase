@@ -54,17 +54,20 @@ export function roomCeiling(room: PlanRoom, level: PlanLevel): number {
   return h.length ? h[Math.floor(h.length / 2)] : level.height;
 }
 
-/** The loop pushed outward by `d` (mitred corners), so floors and ceilings run in under the walls and leave no seam for light. */
-export function offsetLoop(loop: Pt[], d: number): Pt[] {
-  const n = loop.length, s = signedArea(loop) > 0 ? 1 : -1;
+/** The loop pushed outward by `d` (mitred corners), so floors and ceilings run in under the walls and leave no seam for
+ *  light. `d` may be given per edge (edge i runs from point i to i+1). */
+export function offsetLoop(loop: Pt[], d: number | number[]): Pt[] {
+  const n = loop.length, s = signedArea(loop) > 0 ? 1 : -1, dd = (i: number) => (typeof d === 'number' ? d : d[i] ?? 0);
   const norm = (i: number): Pt => {
     const a = loop[i], b = loop[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(s * (b[1] - a[1])) / L, (-s * (b[0] - a[0])) / L];
   };
   return loop.map((p, i) => {
-    const o0 = norm((i - 1 + n) % n), o1 = norm(i), k = 1 + o0[0] * o1[0] + o0[1] * o1[1];
-    if (k < 0.2) return [p[0] + o1[0] * d, p[1] + o1[1] * d];
-    return [p[0] + ((o0[0] + o1[0]) * d) / k, p[1] + ((o0[1] + o1[1]) * d) / k];
+    const o0 = norm((i - 1 + n) % n), o1 = norm(i), c = o0[0] * o1[0] + o0[1] * o1[1], d0 = dd((i - 1 + n) % n), d1 = dd(i);
+    if (1 + c < 0.2 || 1 - c * c < 1e-6) return [p[0] + o1[0] * d1, p[1] + o1[1] * d1];
+    // the point d0 out from the wall before and d1 out from this one
+    const a = (d0 - c * d1) / (1 - c * c), b = (d1 - c * d0) / (1 - c * c);
+    return [p[0] + o0[0] * a + o1[0] * b, p[1] + o0[1] * a + o1[1] * b];
   });
 }
 
@@ -84,8 +87,9 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
       const outdoor = room.kind === 'balcony';
       // a stairwell through this floor over each flight that climbs to it from below
       const wells = li > 0 ? (plan.levels[li - 1].stairs ?? []).filter((st) => Math.abs(plan.levels[li - 1].y + st.rise - yL) < 0.3).map(stairFootprint).filter((c) => c.every((q) => inside(room.outline, q))) : [];
-      // floors and ceilings reach in under the walls: no gap at the edges for light to leak through
-      const under = offsetLoop(room.outline, WALL * 0.95);
+      // floors and ceilings reach in under the walls: no gap at the edges for light to leak through (not past an
+      // opening with no wall, such as where a balcony meets the room whose wall it shares)
+      const under = offsetLoop(room.outline, room.outline.map((_, i) => ((room.heights[i] ?? 0) < 0.05 ? 0 : WALL * 0.95)));
       surfaces.push({ outline: under, holes: [...room.holes, ...wells], y: yL + hair / 4, kind: outdoor ? 'deck' : li > 0 ? 'slab' : 'floor', finish: room.floor });
       const ceil = roomCeiling(room, lvl);
       if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil - hair / 4, kind: 'ceiling' });
@@ -194,7 +198,9 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     // runs a hair past both ends so neighbouring walls overlap: no seam at the corners
     // at an outside corner both walls reach round it, one 1.5 mm and the other 3 mm short of the full
     // thickness, so the end of one never lies in the plane of the other's face (that flickers)
-    const start = convex[i] ? -(WALL - 0.003) : -0.004, end = L + (convex[(i + 1) % n] ? WALL - 0.0015 : 0.004);
+    // (not round a corner onto an opening with no wall, where it would stand out into the next room as a post)
+    const stands = (k: number) => (heights[k] ?? 0) >= 0.05;
+    const start = convex[i] && stands((i - 1 + n) % n) ? -(WALL - 0.003) : -0.004, end = L + (convex[(i + 1) % n] && stands((i + 1) % n) ? WALL - 0.0015 : 0.004);
     const hair = paints.hair ?? 0;
     // what each item takes out of the wall, as a rectangle: items may sit side by side or one above another
     const holes = onEdge

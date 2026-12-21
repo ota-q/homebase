@@ -84,8 +84,8 @@ export function planSvg(plan: Floorplan, levelIndex = 0, opts: { title?: string 
           return dot < 0.1 ? [q[0] + o1[0] * t, q[1] + o1[1] * t] : [q[0] + (s * t) / dot, q[1] + (c * t) / dot];
         };
         const pa = miter(prev, a, b), pb = miter(a, b, next);
-        const low = (heights[li]?.[i] ?? 2.4) < 1.3;
-        out.push(`<polygon points="${cm(a[0])},${cm(a[1])} ${cm(b[0])},${cm(b[1])} ${cm(pb[0])},${cm(pb[1])} ${cm(pa[0])},${cm(pa[1])}" fill="${low ? '#a59d93' : '#3a3530'}"/>`);
+        const low = (heights[li]?.[i] ?? 2.4) < 1.3, open = (heights[li]?.[i] ?? 2.4) < 0.05;
+        if (!open) out.push(`<polygon points="${cm(a[0])},${cm(a[1])} ${cm(b[0])},${cm(b[1])} ${cm(pb[0])},${cm(pb[1])} ${cm(pa[0])},${cm(pa[1])}" fill="${low ? '#a59d93' : '#3a3530'}"/>`);
         // length label just outside the wall, reading along it and never upside down
         if (len < 0.25) return;
         const mx = (a[0] + b[0]) / 2 + ox * (t + font / 100), mz = (a[1] + b[1]) / 2 + oz * (t + font / 100);

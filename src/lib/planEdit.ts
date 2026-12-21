@@ -618,3 +618,92 @@ export function itemOnRay(plan: Floorplan, o: [number, number, number], dir: [nu
   }));
   return best && { level: best.level, room: best.room, item: best.item };
 }
+
+/**
+ * Two rooms side by side (a living room and its balcony) each draw their own wall where they meet: two walls back to
+ * back, each with its own doors and windows, a wall's thickness apart. A shared wall is a stretch where one room's
+ * wall (`drop`) runs along another's (`keep`), facing it, from `t0` to `t1` metres along the `drop` wall.
+ */
+export interface SharedWall { keep: { room: number; edge: number }; drop: { room: number; edge: number }; t0: number; t1: number }
+
+/** How close two walls' lines may be to count as one wall, m. */
+export const SHARED_GAP = 0.25;
+
+/** The shared walls on a level (outline walls only, both still standing). Indoor rooms keep the wall over balconies,
+ *  then the taller wall, then the bigger room. */
+export function sharedWalls(plan: Floorplan, level: number): SharedWall[] {
+  const rooms = plan.levels[level]?.rooms ?? [], out: SharedWall[] = [];
+  const rank = (r: number, e: number) => [rooms[r].kind === 'balcony' ? 0 : 1, rooms[r].heights[e] ?? 0, rooms[r].area];
+  const wins = (a: number[], b: number[]) => { for (let k = 0; k < a.length; k++) if (Math.abs(a[k] - b[k]) > 1e-6) return a[k] > b[k]; return true; };
+  for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
+    const A = rooms[i].outline, B = rooms[j].outline;
+    A.forEach((a0, ea) => {
+      const a1 = A[(ea + 1) % A.length];
+      B.forEach((b0, eb) => {
+        const b1 = B[(eb + 1) % B.length];
+        if ((rooms[i].heights[ea] ?? 0) < 0.05 || (rooms[j].heights[eb] ?? 0) < 0.05) return;
+        const LA = len(sub(a1, a0)), LB = len(sub(b1, b0));
+        if (LA < 0.1 || LB < 0.1) return;
+        const u: Pt = [(a1[0] - a0[0]) / LA, (a1[1] - a0[1]) / LA], v: Pt = [(b1[0] - b0[0]) / LB, (b1[1] - b0[1]) / LB];
+        if (Math.abs(u[0] * v[1] - u[1] * v[0]) > 0.03) return; // not parallel
+        // the two rooms on either side: their walls run opposite ways (both outlines go round the same way)
+        if (Math.sign(signedArea(A)) * Math.sign(signedArea(B)) * (u[0] * v[0] + u[1] * v[1]) > 0) return;
+        if (Math.abs((b0[0] - a0[0]) * -u[1] + (b0[1] - a0[1]) * u[0]) > SHARED_GAP) return;
+        const keepI = wins(rank(i, ea), rank(j, eb));
+        const [dp, kp, kq] = keepI ? [b0, a0, a1] : [a0, b0, b1];
+        const dl = keepI ? LB : LA, du = keepI ? v : u;
+        const at = (p: Pt) => (p[0] - dp[0]) * du[0] + (p[1] - dp[1]) * du[1];
+        const t0 = Math.max(0, Math.min(at(kp), at(kq))), t1 = Math.min(dl, Math.max(at(kp), at(kq)));
+        if (t1 - t0 < 0.1) return;
+        out.push(keepI ? { keep: { room: i, edge: ea }, drop: { room: j, edge: eb }, t0, t1 } : { keep: { room: j, edge: eb }, drop: { room: i, edge: ea }, t0, t1 });
+      });
+    });
+  }
+  return out;
+}
+
+/**
+ * Makes a shared wall one wall: the `keep` room's. The other room's wall along it is split off and opened up (no wall,
+ * so its floor runs on to the kept wall), and its doors, windows and openings there move onto the kept wall where
+ * they were, so they line up and stack with the kept wall's own. Doors still open the same way. Mirrors stay.
+ */
+export function joinWall(plan: Floorplan, level: number, s: SharedWall): Floorplan {
+  const dropRef: LoopRef = { level, room: s.drop.room, loop: -1 };
+  let next = plan, e = s.drop.edge;
+  const l0 = loopOf(next, dropRef);
+  if (!l0) return plan;
+  const a = l0.pts[e], b = l0.pts[(e + 1) % l0.pts.length], L = len(sub(b, a));
+  const at = (t: number): Pt => [a[0] + ((b[0] - a[0]) * t) / L, a[1] + ((b[1] - a[1]) * t) / L];
+  if (s.t1 < L - MIN_EDGE) next = insertVertex(next, dropRef, e, at(s.t1));
+  if (s.t0 > MIN_EDGE) { next = insertVertex(next, dropRef, e, at(s.t0)); e += 1; }
+  const l = loopOf(next, dropRef)!, p = l.pts[e], q = l.pts[(e + 1) % l.pts.length];
+  const keepRoom = next.levels[level].rooms[s.keep.room], K = keepRoom.outline;
+  const k0 = K[s.keep.edge], k1 = K[(s.keep.edge + 1) % K.length], KL = len(sub(k1, k0)) || 1, ku: Pt = [(k1[0] - k0[0]) / KL, (k1[1] - k0[1]) / KL];
+  const flip = (q[0] - p[0]) * ku[0] + (q[1] - p[1]) * ku[1] < 0;
+  const moving = (next.levels[level].rooms[s.drop.room].items ?? []).filter((it) => it.loop === -1 && it.edge === e && it.kind !== 'mirror');
+  const moved = moving.map((it): WallItem => {
+    const c = itemCentre(l.pts, it), d = (c[0] - k0[0]) * ku[0] + (c[1] - k0[1]) * ku[1];
+    const door = it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding';
+    return clampOnWall({ ...it, loop: -1, edge: s.keep.edge, d, ...(door ? { outward: !it.outward, hingeEnd: flip ? !it.hingeEnd : it.hingeEnd } : {}) }, KL);
+  });
+  const ids = new Set(moving.map((it) => it.id));
+  next = remapItems(next, dropRef, (it) => (ids.has(it.id) ? undefined : it));
+  next = setEdgeHeight(next, dropRef, e, 0);
+  return moved.length ? withItems(next, level, s.keep.room, (items) => [...items, ...moved]) : next;
+}
+
+/** Joins every shared wall on a level (or only those of one room's wall). */
+export function joinWalls(plan: Floorplan, level: number, only?: { room: number; edge: number }): { plan: Floorplan; joined: number } {
+  let next = plan, joined = 0, wall = only;
+  const mine = (s: SharedWall) => !wall || [s.keep, s.drop].some((w) => w.room === wall!.room && w.edge === wall!.edge);
+  // one at a time: each join can split a wall and renumber the room's walls
+  for (let k = 0; k < 64; k++) {
+    const s = sharedWalls(next, level).find(mine);
+    if (!s) break;
+    next = joinWall(next, level, s);
+    joined++;
+    // the kept wall keeps its number, so only that wall's other stretches come next
+    if (wall && wall.room === s.drop.room) wall = { ...s.keep };
+  }
+  return { plan: next, joined };
+}
