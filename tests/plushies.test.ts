@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { CATALOG, extent, furnitureParts, placeFurniture } from '../src/lib/furniture';
+import { PLUSHES } from '../src/lib/plushies';
+
+describe('plushies', () => {
+  for (const id of ['tako', 'patrick', 'calcifer']) {
+    it(`${id} is in the catalogue and stays inside its size`, () => {
+      const t = CATALOG.find((c) => c.id === id)!;
+      expect(t.shape).toBe('plush');
+      const f = placeFurniture(t, 0, [0, 0]), parts = furnitureParts(f), e = extent(f);
+      expect(parts.length).toBeGreaterThan(6);
+      for (let i = 0; i < 3; i++) {
+        expect(e.max[i] - e.min[i]).toBeLessThan(f.size[i] * 1.2);
+        expect(e.max[i] - e.min[i]).toBeGreaterThan(f.size[i] * 0.7);
+      }
+      expect(e.min[1]).toBeGreaterThan(-0.01);
+      // eyes: dark beads on its front
+      expect(parts.filter((p) => p.color === '#16171a').length).toBeGreaterThanOrEqual(2);
+    });
+  }
+  it('can be switched between the three', () => {
+    expect(Object.keys(PLUSHES)).toEqual(['tako', 'patrick', 'calcifer']);
+  });
+});

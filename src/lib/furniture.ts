@@ -1,6 +1,7 @@
 import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
+import { plushParts, type PlushKind } from './plushies';
 
 /**
  * Furniture: simple, recognisable pieces placed on a floor level. Sizes are metres:
@@ -12,7 +13,7 @@ export type Shape =
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
-  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair';
+  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -35,6 +36,7 @@ export const SHAPES: Record<Shape, string> = {
   outlet: 'Power outlet, wall socket or receptacle', switch: 'Light switch or dimmer', router: 'Wi-Fi router, modem or mesh point',
   nightlight: 'Plug-in night light', speaker: 'Bookshelf speaker on a tilting wall bracket', hvac: 'Wall heating or air-handler (HVAC) unit, with an access door and a return grille',
   deskchair: 'Office or desk chair on casters',
+  plush: 'Plush toy (a stuffed animal or character)',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
@@ -66,7 +68,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel';
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | PlushKind;
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -372,6 +374,9 @@ export const CATALOG: FurnitureType[] = [
   { id: 'hvac', name: 'HVAC unit (with grille)', shape: 'hvac', variant: 'grille', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'hvacplain', name: 'HVAC unit (door only)', shape: 'hvac', variant: 'plain', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'deskchair', name: 'Desk chair', shape: 'deskchair', size: [0.66, 1.08, 0.64], color: '#2c2e33' },
+  { id: 'tako', name: 'Octopus plush (Tako)', shape: 'plush', variant: 'tako', size: [0.36, 0.4, 0.32], color: '#f2322f' },
+  { id: 'patrick', name: 'Starfish plush (Patrick)', shape: 'plush', variant: 'patrick', size: [0.42, 0.5, 0.2], color: '#f294a4' },
+  { id: 'calcifer', name: 'Fire plush (Calcifer)', shape: 'plush', variant: 'calcifer', size: [0.38, 0.36, 0.22], color: '#f4621c' },
   { id: 'breaker', name: 'Breaker box', shape: 'breaker', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'breakeropen', name: 'Breaker box (open)', shape: 'breaker', variant: 'open', size: [0.4, 0.6, 0.1], color: '#d4d6d8', lift: 1.25 },
   { id: 'glasspanel', name: 'Glass panel', shape: 'glasspanel', variant: 'clear', size: [0.9, 1.9, 0.03], color: '#2f3237', frame: 0.025 },
@@ -870,6 +875,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
     case 'deskchair': return deskChairParts(w, h, d);
+    case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
       // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor

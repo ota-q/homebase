@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
   LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
@@ -531,6 +532,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           {!compact && <p className="note">Cushions stay this many wide however long the sofa is.</p>}
         </>
       )}
+      {piece.shape === 'plush' && <Seg<PlushKind> label="Plush" value={(piece.variant as PlushKind | undefined) ?? 'tako'} options={PLUSHES} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'rail' && (
         <Seg label="Clothes" value={piece.variant === 'bare' ? 'bare' : 'with'} options={{ with: 'With clothes', bare: 'Empty' }} onPick={(k) => edit({ variant: k === 'bare' ? 'bare' : undefined })} />
       )}
