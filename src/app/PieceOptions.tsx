@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
@@ -211,6 +211,22 @@ function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?
         <button className="pill" onClick={() => to(0)}>Level</button>
       </div>
       {!compact && <p className="note">{own ? 'The speaker tips on its bracket’s hinge: forward to face down into the room, back to face up.' : 'Forward tips its top towards its front, back the other way. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.'}</p>}
+    </>
+  );
+}
+
+/** How far a wall rail's bar stands out from the wall: its brackets lengthen, and its back stays on the wall. */
+function RailReach({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const cm = Math.round(railReach(piece) * 100);
+  const to = (v: number) => edit(railAt(piece, v / 100));
+  return (
+    <>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor={'reach' + piece.id}>Out from wall</label>
+        <input id={'reach' + piece.id} type="range" min={RAIL_REACH.min * 100} max={RAIL_REACH.max * 100} step={1} value={cm} onChange={(e) => to(+e.target.value)} />
+        <input type="number" className="deg" aria-label="Rail out from the wall, cm" min={RAIL_REACH.min * 100} max={RAIL_REACH.max * 100} value={cm} onChange={(e) => to(+e.target.value)} />
+      </div>
+      {!compact && <p className="note">How far the bar stands out from the wall, in cm, to its middle. The brackets lengthen to reach it.</p>}
     </>
   );
 }
@@ -522,10 +538,12 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <>
           <Seg<HangStyle> label="Hanging on it" value={piece.hang ?? 'clothes'} options={HANGS} onPick={(k) => edit({ hang: k })} />
           {piece.hang === 'plants' && <Seg<HangPlant> label="Plants" value={(piece.variant as HangPlant | undefined) ?? 'mixed'} options={HANG_PLANTS} onPick={(k) => edit({ variant: k })} />}
+          <RailReach piece={piece} edit={edit} compact={compact} />
           {(piece.hang ?? 'clothes') !== 'none' && <SecondColour label={(piece.hang ?? 'clothes') === 'plants' ? 'Pots' : 'Their colour'} piece={piece} edit={edit} clear />}
         </>
       )}
       {fabricPartsOf(piece).map((k) => <FabricOptions key={k} part={k} piece={piece} edit={edit} compact={compact} />)}
+      <ClothOptions piece={piece} edit={edit} compact={compact} />
       {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
       {DOORED[piece.shape] && (
         <>
@@ -563,6 +581,21 @@ const TEXTILES: [string, string][] = [
   ['Forest', '#3f5a45'], ['Sky', '#a9c2d6'], ['Navy', '#2f3d58'], ['Mustard', '#d2a23a'], ['Charcoal', '#45474c'],
 ];
 
+const SHEER = 'Organza is sheer: light, and what\'s behind it, show through.';
+
+/** A piece's upholstery or the clothes hanging on it: what the cloth is woven like. */
+function ClothOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const kind = useMemo(() => clothOf(furnitureParts(piece)), [piece]);
+  if (!kind) return null;
+  const weave: Weave = piece.textile ?? 'cotton';
+  return (
+    <>
+      <Seg<Weave> label={kind === 'clothes' ? 'Clothes fabric' : 'Upholstery fabric'} value={weave} options={WEAVES} onPick={(k) => edit({ textile: k === 'cotton' ? undefined : k })} />
+      {!compact && weave === 'organza' && <p className="note">{SHEER}</p>}
+    </>
+  );
+}
+
 /** One textile (a duvet, the pillows, a cushion cover): its colour, a pattern in a second colour, or a picture on its face. */
 function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean }) {
   const [busy, setBusy] = useState('');
@@ -579,6 +612,9 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
       <div className="row" style={{ marginTop: 6, gap: 6 }}>
         <select aria-label={`${name} pattern`} value={motif} onChange={(e) => set({ motif: e.target.value as Motif })}>
           {(Object.keys(MOTIFS) as Motif[]).sort((a, b) => byName(MOTIFS[a], MOTIFS[b])).map((m) => <option key={m} value={m}>{MOTIFS[m]}</option>)}
+        </select>
+        <select aria-label={`${name} fabric`} value={tx.weave ?? 'cotton'} onChange={(e) => set({ weave: e.target.value === 'cotton' ? undefined : e.target.value as Weave })}>
+          {(Object.keys(WEAVES) as Weave[]).map((w) => <option key={w} value={w}>{WEAVES[w]}</option>)}
         </select>
         {motif !== 'plain' && <label className="sw custom" title="Pattern colour" style={{ background: tx.ink ?? '#2b2d31' }}><input type="color" aria-label={`${name} pattern colour`} value={tx.ink ?? '#2b2d31'} onChange={(e) => set({ ink: e.target.value })} /></label>}
       </div>
@@ -600,6 +636,7 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
         </label>
         {tx.image && <button className="link" onClick={() => set({ image: undefined })}>Remove picture</button>}
       </div>
+      {!busy && !compact && tx.weave === 'organza' && <p className="note">{SHEER}</p>}
       {busy ? <p className="note">{busy}</p> : !compact && tx.image && <p className="note">The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</p>}
     </>
   );

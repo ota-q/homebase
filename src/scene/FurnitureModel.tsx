@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { extent, fabricColor, furnitureParts, layBox, lieRotation, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part } from '../lib/furniture';
-import { clothMaps, motifTexture } from './fabricTextures';
+import { extent, fabricColor, furnitureParts, layBox, lieRotation, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part, weaveOf } from '../lib/furniture';
+import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
@@ -57,6 +57,21 @@ function useSameShape(f: Furniture): Furniture {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of keys) if (!PLACE.includes(k as keyof Furniture) && a[k] !== b[k]) { last.current = f; break; }
   return last.current;
+}
+
+/**
+ * A cloth part's detail: the weave chosen for it (a textile's own, else the piece's), else its usual look: a fine
+ * cotton weave on upholstery, folds and seams on a garment, loops on a towel. `span` stretches it over a part
+ * whose UVs run 0..1 rather than in metres (a pillow).
+ */
+function clothFor(f: Pick<Furniture, 'fabrics' | 'textile'>, p: Part, span: [number, number] = [1, 1]) {
+  if (!p.cloth && !p.fabric) return null;
+  const weave = weaveOf(f, p);
+  if (!weave && (p.cloth === 'garment' || p.cloth === 'towel')) {
+    return { ...clothMaps(p.cloth, p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]), bumpScale: 2, roughness: 0.85, opacity: 1 };
+  }
+  const L = WEAVE_LOOK[weave ?? 'cotton'];
+  return { ...clothMaps(L.cloth, [L.per * span[0], L.per * span[1]]), bumpScale: L.bump, roughness: weave || p.fabric ? L.roughness : 0.85, opacity: L.opacity };
 }
 
 /** One piece of furniture on its floor. */
@@ -114,14 +129,14 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       else if (p.lens && projecting) { key = 'lens'; color = new THREE.Color('#2a2620'); glow = false; params = { emissive: new THREE.Color('#fff1d6'), emissiveIntensity: 2.2, roughness: 0.2, toneMapped: false }; }
       else if (p.dark) { key = 'dark'; color = new THREE.Color('#1b1d21'); params = { roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 }; }
       else {
-        const cl = p.cloth && !fin && !flat ? clothMaps(p.cloth, p.cloth === 'weave' ? [30, 30] : p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]) : null;
+        const cl = p.cloth && !fin && !flat ? clothFor(f, p) : null;
         const tex = cl ? cl.map : fin && map ? map : null;
-        const roughness = fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : flat ? (p.kind === 'plate' ? 0.7 : 0.45) : 0.85;
-        const metal = fin?.kind === 'metal';
-        params = { map: tex, bumpMap: cl?.bump ?? null, bumpScale: cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1, roughness, metalness: metal ? 0.85 : 0, envMap: metal ? env : null };
-        key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}`;
+        const roughness = cl ? cl.roughness : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : flat ? (p.kind === 'plate' ? 0.7 : 0.45) : 0.85;
+        const metal = fin?.kind === 'metal', sheer = !!cl && cl.opacity < 1;
+        params = { map: tex, bumpMap: cl?.bump ?? null, bumpScale: cl ? cl.bumpScale : 1, roughness, metalness: metal ? 0.85 : 0, envMap: metal ? env : null, ...(sheer ? { transparent: true, opacity: cl.opacity, depthWrite: false } : {}) };
+        key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}|${cl?.opacity ?? 1}`;
       }
-      const side = p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut;
+      const side = p.kind === 'lathe' || params.transparent ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut && !params.transparent;
       key += `|${side}|${cast}`;
       let grp = groups.get(key);
       if (!grp) groups.set(key, grp = { params: { ...params, side }, glow, cast, list: [] });
@@ -134,7 +149,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       material: new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
     }));
     return { done, meshes };
-  }, [parts, f.shape, f.color, f.pot, f.screenOn, look, takes, map, env, ledOn, projecting, pillow]);
+  }, [parts, f.shape, f.color, f.pot, f.screenOn, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
   useEffect(() => () => batch.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [batch]);
   // picked: the plain parts glow warm like the rest
   useEffect(() => {
@@ -208,9 +223,12 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
           // a fine weave in the cloth: lathes (pillows) run their UVs round and up, boxes in metres
           // a pillow's UVs run 0..1 across its face (2 half-sizes), a box's in metres
           const span: [number, number] = pil ? [2 * p.s[0], 2 * p.s[2]] : [1, 1];
-          const weave = clothMaps('weave', [30 * span[0], 30 * span[1]]);
+          const weave = clothFor(f, p, span)!, sheer = weave.opacity < 1;
           const pattern = motif ? spanned(motifTexture(motif, base, tx?.ink ?? '#2b2d31'), span) : null;
-          const cloth = <meshStandardMaterial key={motif ?? 'plain'} color={motif ? tint('#ffffff', p.tone) : tint(base, p.tone)} map={pattern ?? weave.map} bumpMap={weave.bump} bumpScale={0.5} roughness={0.95} {...lit} />;
+          const cloth = (
+            <meshStandardMaterial key={(motif ?? 'plain') + (tx?.weave ?? '')} color={motif ? tint('#ffffff', p.tone) : tint(base, p.tone)} map={pattern ?? weave.map} bumpMap={weave.bump} bumpScale={weave.bumpScale} roughness={weave.roughness}
+              {...lit} {...(sheer ? { transparent: true, opacity: weave.opacity, depthWrite: false, side: THREE.DoubleSide } : {})} />
+          );
           return (
             <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
               {pil
@@ -242,20 +260,20 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
           );
         }
         // cloth: a weave (upholstery, in metres), or a garment's or towel's folds, seams and loops (over each whole face)
-        const cl = p.cloth && !fin ? clothMaps(p.cloth, p.cloth === 'weave' ? [30, 30] : p.cloth === 'towel' && p.kind === 'cyl' ? [3, 1] : [1, 1]) : null;
+        const cl = p.cloth && !fin ? clothFor(f, p) : null, sheer = !!cl && cl.opacity < 1;
         const material = own ?? (
           <meshStandardMaterial
             key={(cl ? 'cloth' : 'plain') + shaderKey}
             color={color}
             map={cl ? cl.map : fin && map ? map : null}
             bumpMap={cl?.bump ?? null}
-            bumpScale={cl ? (p.cloth === 'weave' ? 0.5 : 2) : 1}
-            roughness={glass ? 0.05 : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
+            bumpScale={cl ? cl.bumpScale : 1}
+            roughness={glass ? 0.05 : cl ? cl.roughness : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : 0.85}
             metalness={fin?.kind === 'metal' ? 0.85 : 0}
             envMap={fin?.kind === 'metal' || glass ? env : null}
-            transparent={glass}
-            opacity={glass ? 0.32 : 1}
-            depthWrite={!glass}
+            transparent={glass || sheer}
+            opacity={glass ? 0.32 : sheer ? cl.opacity : 1}
+            depthWrite={!glass && !sheer}
             emissive={selected ? '#ffb45c' : '#000000'}
             emissiveIntensity={selected ? 0.35 : 0}
           />

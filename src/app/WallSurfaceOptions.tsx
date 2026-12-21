@@ -5,6 +5,7 @@ import { usePlan } from '../store/usePlan';
 import { WALL_LOOKS, type FacedKind } from '../scene/wallTextures';
 import { NumberField } from './NumberField';
 import { smallImage } from './PieceOptions';
+import { TileSize } from './TileSize';
 
 const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood' };
 /** A few colours for each facing; any other through the picker. */
@@ -45,9 +46,10 @@ export function WallSurfaceOptions({ level, room, r, loop, edge }: { level: numb
           ))}
         </div>
       )}
-      {def && (
+      {kind === 'tile' && <TileSize look={look} onChange={edit} />}
+      {def && kind !== 'tile' && (
         <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
-          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : kind === 'concrete' ? 'Panel' : 'Tile width'} value={look.size ?? def.size} min={0.02} onCommit={(v) => edit({ size: Math.max(0.02, Math.min(5, v)) })} />
+          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : 'Panel'} value={look.size ?? def.size} min={0.02} onCommit={(v) => edit({ size: Math.max(0.02, Math.min(5, v)) })} />
         </div>
       )}
       {def && COLOURS[kind].length > 0 && (

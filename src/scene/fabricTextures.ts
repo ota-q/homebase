@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Motif } from '../lib/furniture';
+import type { Motif, Weave } from '../lib/furniture';
 
 /** How much fabric one copy of each pattern covers, m (textile parts carry UVs in metres). */
 const UNIT: Record<Motif, number> = { plain: 1, stripes: 0.12, check: 0.1, dots: 0.08, grid: 0.1, waves: 0.12, floral: 0.18 };
@@ -69,8 +69,20 @@ export function motifTexture(motif: Motif, color: string, ink: string): THREE.Te
   return tex;
 }
 
-/** What a cloth surface is like, for its fine detail: woven upholstery, a garment, or a terry towel. */
-export type Cloth = 'weave' | 'garment' | 'towel';
+/** What a cloth surface is like, for its fine detail: woven upholstery, a garment, or a terry towel; or a chosen weave. */
+export type Cloth = 'weave' | 'garment' | 'towel' | 'canvas' | 'corduroy' | 'knit' | 'organza';
+
+/**
+ * How each weave looks: the detail drawn for it, how many copies of it to a metre, how deep its bump, how rough
+ * (corduroy's pile and organza's silk catch the light), and how much light gets through (organza is sheer).
+ */
+export const WEAVE_LOOK: Record<Weave, { cloth: Cloth; per: number; bump: number; roughness: number; opacity: number }> = {
+  cotton: { cloth: 'weave', per: 30, bump: 0.5, roughness: 0.95, opacity: 1 },
+  canvas: { cloth: 'canvas', per: 12, bump: 1.4, roughness: 0.97, opacity: 1 },
+  corduroy: { cloth: 'corduroy', per: 16, bump: 3, roughness: 0.78, opacity: 1 },
+  knit: { cloth: 'knit', per: 9, bump: 3.5, roughness: 0.96, opacity: 1 },
+  organza: { cloth: 'organza', per: 40, bump: 0.3, roughness: 0.35, opacity: 0.42 },
+};
 
 const clothCache = new Map<string, { map: THREE.Texture; bump: THREE.Texture }>();
 let seed = 11;
@@ -78,11 +90,57 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /** Draws a cloth's detail in greys (white is the plain colour; darker marks shade it), for a map and a bump map. */
 function drawCloth(kind: Cloth): HTMLCanvasElement {
-  seed = kind === 'weave' ? 11 : kind === 'garment' ? 23 : 37;
-  const P = kind === 'weave' ? 128 : 512, cv = document.createElement('canvas');
+  seed = { weave: 11, garment: 23, towel: 37, canvas: 41, corduroy: 53, knit: 67, organza: 79 }[kind];
+  const P = kind === 'garment' || kind === 'towel' ? 512 : 128, cv = document.createElement('canvas');
   cv.width = cv.height = P;
   const g = cv.getContext('2d')!;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, P, P);
+  const grey = (v: number, a = 1) => `rgba(${v},${v},${v},${a})`;
+  if (kind === 'canvas') {
+    // a heavy plain weave: thick threads over and under in pairs, uneven, with the odd thicker slub
+    for (let y = 0; y < P; y += 8) for (let x = 0; x < P; x += 8) {
+      const over = ((x + y) >> 3) % 2 === 0, v = 200 + Math.round(rnd() * 40);
+      g.fillStyle = grey(v);
+      if (over) { g.fillRect(x, y + 1, 8, 3); g.fillRect(x, y + 4, 8, 3); } else { g.fillRect(x + 1, y, 3, 8); g.fillRect(x + 4, y, 3, 8); }
+      g.fillStyle = grey(0, 0.18);
+      if (over) { g.fillRect(x, y + 7, 8, 1); g.fillRect(x, y + 3.5, 8, 0.6); } else { g.fillRect(x + 7, y, 1, 8); g.fillRect(x + 3.5, y, 0.6, 8); }
+    }
+    for (let k = 0; k < 18; k++) { g.fillStyle = grey(0, 0.05 + rnd() * 0.07); g.fillRect(rnd() * P, rnd() * P, 10 + rnd() * 24, 2.5); }
+    return cv;
+  }
+  if (kind === 'corduroy') {
+    // ribs (wales) of cut pile running along the cloth, round on top and dark in the channel between them
+    const n = 8, w = P / n;
+    for (let x = 0; x < P; x++) {
+      const t = (x % w) / w, v = Math.round(110 + 145 * Math.pow(Math.sin(Math.PI * t), 0.6));
+      g.fillStyle = grey(v); g.fillRect(x, 0, 1, P);
+    }
+    // the pile: fine flecks along each rib
+    for (let k = 0; k < 2600; k++) { const v = Math.round(rnd() * 255); g.fillStyle = grey(v, 0.07); g.fillRect(rnd() * P, rnd() * P, 1, 2 + rnd() * 3); }
+    return cv;
+  }
+  if (kind === 'knit') {
+    // columns of V stitches: two slanted loops each, with the dark gaps between them
+    g.fillStyle = grey(165); g.fillRect(0, 0, P, P);
+    const cols = 4, rows = 6, cw = P / cols, rh = P / rows;
+    for (let r = -1; r <= rows; r++) for (let c = 0; c < cols; c++) for (const side of [-1, 1]) {
+      const cx = c * cw + cw / 2 + side * cw * 0.22, cy = r * rh + rh / 2;
+      const grd = g.createRadialGradient(cx, cy - rh * 0.15, 1, cx, cy, cw * 0.32);
+      grd.addColorStop(0, grey(255)); grd.addColorStop(0.7, grey(238)); grd.addColorStop(1, grey(190));
+      g.fillStyle = grd;
+      g.beginPath(); g.ellipse(cx, cy, cw * 0.2, rh * 0.62, side * -0.5, 0, Math.PI * 2); g.fill();
+    }
+    for (let k = 0; k < 400; k++) { g.fillStyle = grey(0, 0.05); g.fillRect(rnd() * P, rnd() * P, 1, 1); }
+    return cv;
+  }
+  if (kind === 'organza') {
+    // a fine, open mesh of fine threads: lighter threads both ways, the gaps a little darker
+    g.fillStyle = grey(215); g.fillRect(0, 0, P, P);
+    g.fillStyle = grey(255);
+    for (let k = 0; k < P; k += 4) { g.fillRect(0, k, P, 1.4); g.fillRect(k, 0, 1.4, P); }
+    for (let k = 0; k < 10; k++) { g.fillStyle = grey(255, 0.4); g.fillRect(0, rnd() * P, P, 1); }
+    return cv;
+  }
   if (kind === 'weave') {
     // over-and-under threads, each a little uneven, with the odd slub
     for (let y = 0; y < P; y += 4) for (let x = 0; x < P; x += 4) {

@@ -119,10 +119,13 @@ export interface Furniture {
   faucet?: FaucetStyle;
   /** Anything with doors or drawers: the handles (unset: what it comes with). */
   handle?: HandleStyle;
-  /** Wall rails: what hangs on them. */
+  /** Wall rails: what hangs on them, and how far the bar stands out from the wall (its middle, m; unset: the usual). */
   hang?: HangStyle;
+  reach?: number;
   /** Beds and throw pillows: each textile's colour, pattern or picture (a bed's duvet and pillows apart). */
   fabrics?: Fabrics;
+  /** Upholstery and clothes: what the cloth is (unset: cotton). A bed's or pillow's own textiles each have theirs. */
+  textile?: Weave;
   /** Screens: the size picked from the common ones (a key of SCREEN_SIZES), so it shows as chosen. */
   inches?: string;
   /** Rugs: the outline cut from their picture (a PNG data URL, opaque where the rug is), and the pile. */
@@ -257,8 +260,11 @@ export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): 
 export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard';
 export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
 export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
-/** One textile: its colour, a pattern in a second colour, or a picture printed on its face. */
-export interface Textile { color?: string; motif?: Motif; ink?: string; image?: string }
+/** What a cloth is woven or knitted like. */
+export type Weave = 'cotton' | 'canvas' | 'corduroy' | 'knit' | 'organza';
+export const WEAVES: Record<Weave, string> = { cotton: 'Cotton', canvas: 'Canvas', corduroy: 'Corduroy', knit: 'Knit', organza: 'Organza' };
+/** One textile: its colour, what it's woven like, a pattern in a second colour, or a picture printed on its face. */
+export interface Textile { color?: string; weave?: Weave; motif?: Motif; ink?: string; image?: string }
 export type Fabrics = Partial<Record<FabricPart, Textile>>;
 /** What each textile is called, and its colour before it's changed. */
 export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
@@ -269,6 +275,12 @@ export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
 export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' ? f.color : FABRICS[k].color);
 /** The textiles each kind of piece has. */
 export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'] };
+/** The cloth a part is made of, if it's cloth that can be woven differently: a textile's own, else the piece's (towels stay terry). */
+export const weaveOf = (f: { fabrics?: Fabrics; textile?: Weave }, p: Pick<Part, 'fabric' | 'cloth'>): Weave | undefined =>
+  p.fabric ? f.fabrics?.[p.fabric]?.weave : p.cloth === 'weave' || p.cloth === 'garment' ? f.textile : undefined;
+/** Whether a piece has upholstery or clothes (cloth outside its named textiles), and so a fabric to choose for them. */
+export const clothOf = (parts: Pick<Part, 'fabric' | 'cloth'>[]): 'upholstery' | 'clothes' | undefined =>
+  parts.some((p) => !p.fabric && p.cloth === 'weave') ? 'upholstery' : parts.some((p) => !p.fabric && p.cloth === 'garment') ? 'clothes' : undefined;
 /** The textiles a piece has: a platform bed's upholstered headboard as well as its bedding. */
 export const fabricPartsOf = (f: { shape: Shape; variant?: Variant }): FabricPart[] =>
   f.shape === 'bed' && f.variant === 'platform' ? ['headboard', 'duvet', 'pillows'] : FABRIC_PARTS[f.shape] ?? [];
@@ -597,6 +609,27 @@ export type HangStyle = 'clothes' | 'towels' | 'plants' | 'none';
 export const FAUCETS: Record<FaucetStyle, string> = { straight: 'Straight', curved: 'Curved' };
 export const HANDLES: Record<HandleStyle, string> = { knob: 'Knobs', pull: 'Pulls', none: 'None' };
 export const HANGS: Record<HangStyle, string> = { clothes: 'Clothes', towels: 'Towels', plants: 'Plants', none: 'Nothing' };
+
+/** How far a wall rail's depth goes past its bar: clothes hang across the bar, so it sits in the middle. */
+const RAIL_BACK: Record<HangStyle, number> = { clothes: 0, towels: 0.04, plants: 0.08, none: 0.015 };
+export const RAIL_REACH = { min: 0.03, max: 0.6 };
+/** How far a wall rail's bar stands out from the wall, m (to its middle). */
+export function railReach(f: Pick<Furniture, 'hang' | 'size' | 'reach'>): number {
+  const d = f.size[2];
+  if (f.reach !== undefined) return Math.max(0.01, Math.min(f.reach, d - 0.005));
+  return (f.hang ?? 'clothes') === 'clothes' ? d / 2 : Math.min(0.07, d * 0.6);
+}
+/**
+ * A wall rail with its bar `reach` out from the wall: its depth grows or shrinks to fit what hangs on it (clothes
+ * across the bar both ways), and it moves so its back stays on the wall.
+ */
+export function railAt(f: Pick<Furniture, 'hang' | 'size' | 'at' | 'angle'>, reach: number): Pick<Furniture, 'reach' | 'size' | 'at'> {
+  const r = Math.round(Math.max(RAIL_REACH.min, Math.min(RAIL_REACH.max, reach)) * 1000) / 1000;
+  const hang = f.hang ?? 'clothes', [w, h, d] = f.size;
+  const nd = Math.round((hang === 'clothes' ? 2 * r : r + RAIL_BACK[hang]) * 1000) / 1000, half = (nd - d) / 2;
+  // the front faces local +z, which is world (sin a, cos a)
+  return { reach: r, size: [w, h, nd], at: [f.at[0] + Math.sin(f.angle) * half, f.at[1] + Math.cos(f.angle) * half] };
+}
 /** Which plants hang from a wall rail (kept as the rail's variant): one kind in every pot, or a different one in each. */
 export type HangPlant = 'trailing' | 'pearls' | 'fern' | 'spider' | 'hoya' | 'mixed';
 export const HANG_PLANTS: Record<HangPlant, string> = { mixed: 'Mixed', trailing: 'Pothos', pearls: 'String of pearls', fern: 'Boston fern', spider: 'Spider plant', hoya: 'Hoya' };
@@ -1189,7 +1222,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'wallrail':
-      return wallRail(f.hang ?? 'clothes', w, h, d, f.variant as HangPlant | undefined);
+      return wallRail(f.hang ?? 'clothes', w, h, d, f.variant as HangPlant | undefined, railReach(f));
     case 'printer': {
       // the body set back, with the paper tray and a fresh print sliding out of the front
       const bd = d * 0.72, zc = -d / 2 + bd / 2, zf = zc + bd / 2, top = h - 0.024;
@@ -1374,8 +1407,8 @@ function tap(style: FaucetStyle, x: number, y: number, z: number, yaw: number, r
 }
 
 /** A rail on two brackets off the wall (its back at −z), and what hangs on it. */
-function wallRail(hang: HangStyle, w: number, h: number, d: number, plants?: HangPlant): Part[] {
-  const by = h - 0.03, bz = hang === 'clothes' ? 0 : -d / 2 + Math.min(0.07, d * 0.6), x0 = w / 2 - 0.03;
+function wallRail(hang: HangStyle, w: number, h: number, d: number, plants: HangPlant | undefined, reach: number): Part[] {
+  const by = h - 0.03, bz = -d / 2 + reach, x0 = w / 2 - 0.03;
   const parts: Part[] = [
     { kind: 'cyl', c: [0, by, bz], s: [0.012, w, 0.012], tone: 1, rot: [0, 0, Math.PI / 2] },
     ...[-1, 1].flatMap((sx) => [
@@ -1386,7 +1419,8 @@ function wallRail(hang: HangStyle, w: number, h: number, d: number, plants?: Han
   const shades = ['#c9b8a3', '#5a6b7d', '#e8e4dc', '#8c4a3c', '#3c4a3a', '#d7c3b0'];
   if (hang === 'clothes') {
     // on hangers, side on to the wall like a wardrobe rail
-    const n = Math.max(2, Math.floor((w - 0.12) / 0.08)), gd = Math.min(0.44, d - 0.02);
+    // the clothes hang across the bar, clear of the wall
+    const n = Math.max(2, Math.floor((w - 0.12) / 0.08)), gd = Math.max(0.06, Math.min(0.44, d - 0.02, 2 * reach - 0.02));
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + 0.06 + ((w - 0.12) * (k + 0.5)) / n, len = Math.min(h - 0.12, [0.75, 0.6, 0.95, 0.7][k % 4] * Math.min(1, h));
       parts.push(

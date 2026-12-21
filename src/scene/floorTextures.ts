@@ -26,18 +26,19 @@ function shade(hex: string, f: number) {
 export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.CanvasTexture } {
   const def = FLOOR_TYPES[f.type], pattern: TilePattern = f.type === 'tile' ? f.pattern ?? 'square' : 'square';
   const size = f.size ?? (f.type === 'tile' ? PATTERN_SIZES[pattern][1] : def.size);
+  const ratio = Math.max(1, f.ratio ?? 4), grid = f.layout === 'grid';
   // how much floor one copy of the picture covers, across (sx) and along (sy): whole tiles each way
   const whole = (unit: number, about: number, even = false) => { let k = Math.max(1, Math.round(about / unit)); if (even && k % 2) k++; return unit * k; };
   let sx = 2.4, sy = 2.4;
   if (f.type === 'tile') {
     if (pattern === 'square') sx = sy = whole(size, 2);
-    else if (pattern === 'long') { sx = whole(size, 2.4); sy = whole(size / 4, 2.4, true); }
+    else if (pattern === 'long') { sx = whole(size, 2.4); sy = whole(size / ratio, 2.4, !grid); }
     else if (pattern === 'hex') { sx = whole(size, 1.6); sy = whole(size * Math.sqrt(3), 1.6); }
     else sx = sy = whole(size, 0.8);
   } else if (f.type === 'deck') sx = sy = whole(size, 2.4, true);
   else if (f.type === 'concrete' || f.type === 'carpet') sx = sy = 2;
   const turn = -(planAngle + ((f.angle ?? 0) * Math.PI) / 180);
-  const key = `${f.type}|${pattern}|${f.color}|${size}|${turn.toFixed(4)}`;
+  const key = `${f.type}|${pattern}|${f.color}|${size}|${pattern === 'long' ? `${ratio}|${grid}` : ''}|${turn.toFixed(4)}`;
   let map = cache.get(key);
   if (!map) {
     const px = 1024, kx = px / sx, ky = px / sy, c = document.createElement('canvas');
@@ -112,10 +113,10 @@ export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.Ca
         }
       }
     } else if (f.type === 'tile' && (pattern === 'square' || pattern === 'long')) {
-      // square tiles on a grid; long ones in a running bond (each row shifted half a tile)
-      const tw = size * kx, th = (pattern === 'long' ? size / 4 : size) * ky, cols = Math.round(px / tw), rows = Math.round(px / th);
+      // square tiles on a grid; long ones in a running bond (each row shifted half a tile) or a grid too
+      const tw = size * kx, th = (pattern === 'long' ? size / ratio : size) * ky, cols = Math.round(px / tw), rows = Math.round(px / th);
       for (let j = 0; j < rows; j++) {
-        const shift = pattern === 'long' && j % 2 ? tw / 2 : 0;
+        const shift = pattern === 'long' && !grid && j % 2 ? tw / 2 : 0;
         for (let i = -1; i < cols; i++) {
           g.fillStyle = shade(f.color, 0.95 + r() * 0.1);
           g.fillRect(i * tw + shift, j * th, tw, th);

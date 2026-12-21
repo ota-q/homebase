@@ -4,7 +4,7 @@ import type { WallLook } from '../lib/floorplan';
 /** Default colour, size (m) and pattern of each facing. */
 export const WALL_LOOKS = {
   concrete: { label: 'Concrete', color: '#a19f9a', size: 1.2, patterns: { smooth: 'Smooth', board: 'Board-formed' } },
-  tile: { label: 'Tile', color: '#f1efe9', size: 0.1, patterns: { square: 'Square', subway: 'Subway', hex: 'Hexagon', herringbone: 'Herringbone', fish: 'Fish scale' } },
+  tile: { label: 'Tile', color: '#f1efe9', size: 0.1, patterns: { square: 'Square', subway: 'Rectangle', hex: 'Hexagon', herringbone: 'Herringbone', fish: 'Fish scale' } },
   wallpaper: { label: 'Wallpaper', color: '#ffffff', size: 0.53, patterns: {} as Record<string, string> },
   wood: { label: 'Wood', color: '#b08a62', size: 0.12, patterns: { vertical: 'Vertical', horizontal: 'Horizontal', slats: 'Slats' } },
 } as const;
@@ -18,7 +18,7 @@ export function lookKey(l: WallLook): string {
   let h = 0;
   const img = l.image ?? '';
   for (let i = 0; i < img.length; i += 97) h = (h * 31 + img.charCodeAt(i)) | 0;
-  return [l.kind, l.pattern ?? '', l.size ?? '', l.color ?? '', l.grout ?? '', img.length, h].join(',');
+  return [l.kind, l.pattern ?? '', l.size ?? '', l.color ?? '', l.grout ?? '', l.ratio ?? '', l.layout ?? '', img.length, h].join(',');
 }
 
 /** Seeded random numbers, so a wall looks the same each time it's drawn. */
@@ -122,10 +122,12 @@ export function wallTexture(l: WallLook): WallTex {
       };
       const gw = 3;
       if (pattern === 'square' || pattern === 'subway') {
-        const cols = 4, rows = pattern === 'subway' ? 8 : 4, tw = P / cols, th = P / rows;
-        unit = [size * cols, size * (pattern === 'subway' ? 0.5 : 1) * rows];
+        // rectangles: `ratio` wide over high, rows offset by half a tile (brick) or lined up (grid)
+        const rect = pattern === 'subway', ratio = rect ? Math.min(10, Math.max(0.1, l.ratio ?? 2)) : 1, brick = rect && l.layout !== 'grid';
+        const cols = 4, rows = rect ? (ratio >= 1.5 ? 8 : 4) : 4, tw = P / cols, th = P / rows;
+        unit = [size * cols, (size / ratio) * rows];
         for (let r = 0; r < rows; r++) for (let c = -1; c < cols; c++) {
-          const x = c * tw + (pattern === 'subway' && r % 2 ? tw / 2 : 0), y = r * th;
+          const x = c * tw + (brick && r % 2 ? tw / 2 : 0), y = r * th;
           tile(() => { g.beginPath(); g.rect(x + gw / 2, y + gw / 2, tw - gw, th - gw); });
         }
       } else if (pattern === 'hex') {

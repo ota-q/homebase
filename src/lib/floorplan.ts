@@ -54,11 +54,16 @@ export interface PlanRoom {
   wallLook?: Record<string, WallLook>;
 }
 
+/** Rectangular tiles: each row shifted half a tile (running bond, like bricks), or lined up in a grid. */
+export type TileLayout = 'brick' | 'grid';
+
 export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood';
 /**
  * A wall's facing. `pattern`: concrete smooth | board (board-formed); tile square | subway | hex | herringbone |
  * fish (fish scale); wood vertical | horizontal | slats. `size`: a tile's or board's width, or how wide one
  * repeat of the wallpaper is, m. `color`: the tile, wood or concrete colour; `grout` the lines between tiles.
+ * Rectangular (subway) tiles: `ratio` is a tile's width over its height (2 by default; under 1 stands them
+ * upright), and `layout` lays them offset by half a tile like bricks (the default) or straight in a grid.
  */
 export interface WallLook {
   kind: WallSurface;
@@ -66,6 +71,8 @@ export interface WallLook {
   size?: number;
   color?: string;
   grout?: string;
+  ratio?: number;
+  layout?: TileLayout;
   /** Wallpaper: the picture (a data URL) and its height over width. */
   image?: string;
   aspect?: number;

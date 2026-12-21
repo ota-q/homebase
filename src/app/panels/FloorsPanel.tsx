@@ -1,4 +1,4 @@
-import { FLOOR_TYPES, PATTERN_SIZES, TILE_PATTERNS, type FloorFinish, type FloorType, type TilePattern } from '../../lib/floors';
+import { FLOOR_TYPES, LONG_SIZES, longWidth, PATTERN_SIZES, TILE_PATTERNS, type FloorFinish, type FloorType, type TilePattern } from '../../lib/floors';
 import type { HomeStyle, WallLook } from '../../lib/floorplan';
 import { WALL_LOOKS, type FacedKind } from '../../scene/wallTextures';
 import { PAINTS, PARTS } from '../../lib/paints';
@@ -7,9 +7,12 @@ import { levelName } from '../../lib/planSvg';
 import { usePlan } from '../../store/usePlan';
 import { useTool } from '../../store/useTool';
 import { useView } from '../../store/useView';
+import { NumberField } from '../NumberField';
+import { cm, TileSize } from '../TileSize';
 
 const same = (a?: FloorFinish, b?: FloorFinish) =>
-  !!a && !!b && a.type === b.type && a.color === b.color && (a.size ?? 0) === (b.size ?? 0) && (a.angle ?? 0) === (b.angle ?? 0) && (a.pattern ?? 'square') === (b.pattern ?? 'square');
+  !!a && !!b && a.type === b.type && a.color === b.color && (a.size ?? 0) === (b.size ?? 0) && (a.angle ?? 0) === (b.angle ?? 0) && (a.pattern ?? 'square') === (b.pattern ?? 'square') &&
+  (a.ratio ?? 4) === (b.ratio ?? 4) && (a.layout ?? 'brick') === (b.layout ?? 'brick');
 
 const ANGLES: [number, string][] = [[0, 'Horizontal'], [90, 'Vertical'], [45, 'Diagonal']];
 
@@ -49,7 +52,7 @@ export function FloorsPanel() {
             <div className="seglabel">Tile shape</div>
             <div className="seg seg4" role="group" aria-label="Tile shape">
               {(Object.keys(TILE_PATTERNS) as TilePattern[]).map((p) => (
-                <button key={p} className={pattern === p ? 'active' : ''} aria-pressed={pattern === p} onClick={() => pick({ pattern: p, size: PATTERN_SIZES[p][1] })}>{TILE_PATTERNS[p]}</button>
+                <button key={p} className={pattern === p ? 'active' : ''} aria-pressed={pattern === p} onClick={() => pick({ pattern: p, size: PATTERN_SIZES[p][1], ratio: undefined })}>{TILE_PATTERNS[p]}</button>
               ))}
             </div>
           </>
@@ -63,14 +66,39 @@ export function FloorsPanel() {
             <input type="color" value={floor.color} onChange={(e) => pick({ color: e.target.value })} aria-label="Any colour" />
           </label>
         </div>
-        {sizes && (
+        {tile && pattern === 'long' && (
           <>
-            <div className="seglabel">{tile ? (pattern === 'long' ? 'Tile length (4 : 1)' : pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : floor.type === 'deck' ? 'Tile size' : 'Plank width'}</div>
+            <div className="seglabel">Tile layout</div>
+            <div className="seg" role="group" aria-label="Tile layout">
+              <button className={floor.layout !== 'grid' ? 'active' : ''} aria-pressed={floor.layout !== 'grid'} onClick={() => pick({ layout: undefined })}>Offset (brick)</button>
+              <button className={floor.layout === 'grid' ? 'active' : ''} aria-pressed={floor.layout === 'grid'} onClick={() => pick({ layout: 'grid' })}>Straight grid</button>
+            </div>
+            <div className="seglabel">Tile size, cm</div>
+            <div className="seg seg3" role="group" aria-label="Size">
+              {LONG_SIZES.map(([l, w]) => {
+                const on = Math.abs((floor.size ?? sizes![1]) - l) < 1e-4 && Math.abs(longWidth(floor) - w) < 1e-4;
+                return <button key={`${l}x${w}`} className={on ? 'active' : ''} aria-pressed={on} onClick={() => pick({ size: l, ratio: l / w })}>{cm(l)} × {cm(w)}</button>;
+              })}
+            </div>
+            <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+              <NumberField label="Length" value={floor.size ?? sizes![1]} min={0.05} max={3} onCommit={(v) => pick({ size: v, ratio: Math.max(1, v / longWidth(floor)) })} />
+              <NumberField label="Width" value={longWidth(floor)} min={0.02} max={1.5} onCommit={(v) => { const l = Math.max(v, floor.size ?? sizes![1]); pick({ size: l, ratio: l / v }); }} />
+            </div>
+          </>
+        )}
+        {sizes && !(tile && pattern === 'long') && (
+          <>
+            <div className="seglabel">{tile ? (pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : floor.type === 'deck' ? 'Tile size' : 'Plank width'}</div>
             <div className="seg seg3" role="group" aria-label="Size">
               {sizes.map((v) => (
                 <button key={v} className={(floor.size ?? sizes[1]) === v ? 'active' : ''} onClick={() => pick({ size: v })}>{Math.round(v * 100)} cm</button>
               ))}
             </div>
+            {tile && (
+              <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+                <NumberField label="Exact size" value={floor.size ?? sizes[1]} min={0.01} max={2} onCommit={(v) => pick({ size: v })} />
+              </div>
+            )}
           </>
         )}
         {lined && (
@@ -139,6 +167,7 @@ function CeilingLook({ look, paint, onChange }: { look?: WallLook; paint: string
               {Object.entries(def.patterns).map(([k, l]) => <button key={k} className={(look.pattern ?? '') === k ? 'active' : ''} onClick={() => onChange({ ...look, pattern: k })}>{l as string}</button>)}
             </div>
           )}
+          {kind === 'tile' && <TileSize look={look} onChange={(patch) => onChange({ ...look, ...patch })} />}
           <ul className="list stylelist">
             <li>
               <span>{def.label} colour</span>
