@@ -1,3 +1,4 @@
+import { keep } from '../lib/keepStorage';
 import type { Units } from '../lib/units';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -163,6 +164,6 @@ export const useView = create<ViewState>()(
       releaseLamps: () => { lampHeld = false; holdStart = false; lampEditAt = 0; },
     }),
     // the picked lamp isn't kept (like a picked piece): its card mounting with the page breaks the next tab switch
-    { name: 'rp-view', version: 1, partialize: ({ mode, lampPast: _p, lampFuture: _f, selectedLamp: _s, ...rest }) => ({ ...rest, mode: mode === 'plan' ? '3d' : mode }) },
+    { name: 'rp-view', version: 1, ...keep(), partialize: ({ mode, lampPast: _p, lampFuture: _f, selectedLamp: _s, ...rest }) => ({ ...rest, mode: mode === 'plan' ? '3d' : mode }) },
   ),
 );

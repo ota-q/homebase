@@ -27,7 +27,14 @@ body { background: var(--bg); color: var(--ink); font: 400 14px/1.5 "Source Sans
   overflow-y: auto; scrollbar-width: none;
 }
 .rail::-webkit-scrollbar { display: none; }
-.rail .brand { font: 600 12px/1 "Space Grotesk", sans-serif; letter-spacing: .08em; color: var(--ink); margin: 6px 0 10px; }
+.rail .brand { display: flex; margin: 4px 0 8px; }
+.rail .brand svg { display: block; border-radius: 9px; box-shadow: 0 0 0 1px var(--line); }
+#sharedbar {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; max-width: calc(100vw - 120px);
+  display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: rgba(0, 0, 0, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--ink); font-size: 13px;
+}
+#sharedbar a { color: var(--ink); white-space: nowrap; font-weight: 600; }
 .rail button {
   width: 56px; padding: 0; border: 0; background: none; color: #c3c7d1; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 4px;

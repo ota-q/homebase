@@ -24,7 +24,7 @@ interface PresetState {
 }
 
 /** The current house as a preset (without id, name and date). */
-function snapshot(): Omit<HousePreset, 'id' | 'name' | 'createdAt'> | undefined {
+export function snapshot(): Omit<HousePreset, 'id' | 'name' | 'createdAt'> | undefined {
   const plan = usePlan.getState().plan;
   if (!plan) return undefined;
   const { levels, angle, furniture } = plan;

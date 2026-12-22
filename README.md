@@ -153,6 +153,8 @@ The rail on the left picks a tab, and with it what a one-finger drag (or left-dr
 
 In every tab, dragging the house turns and tilts the view, dragging outside it pans, and two fingers or the right mouse button still move the view. A tap does the tab's job; a tap on empty space lets go of what's picked. With see-through walls, taps reach what's behind them. In View, Upload and Settings a tap picks a piece, stairs, or a door or window, and shows its card.
 
+**Sharing your house**: in **Settings → Share this house**, **Publish this house** saves the house as it is now into the repository (`public/house.json`, with your GitHub token: it needs **Contents: Read and write**), and the site is built again with it. Anyone opening the app's address with `?house` at the end sees it read-only: the View tab only, nothing they do saved. The file is public; scans aren't in it, and where the house is on the map only if you tick the box.
+
 Lengths show in metres, centimetres, inches or feet and inches (Settings → Units). In any number box, the up and down arrow keys step the value (Shift for 10×), and dragging the box's label sideways scrubs it. You can type any unit: `90cm`, `35in`, `6'2"`.
 
 Edits are saved on the device. **Remake from shown scans** asks first, because it replaces them.

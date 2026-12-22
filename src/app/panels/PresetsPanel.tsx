@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { usePlan } from '../../store/usePlan';
-import { usePresets } from '../../store/usePresets';
+import { snapshot, usePresets } from '../../store/usePresets';
+import { getGithubToken, setGithubToken } from '../../lib/devNotes';
+import { publishHouse, sharedFile, shareLink } from '../../lib/shareHouse';
 
 /** Whole houses saved to start from: plan, tags, stairs, furniture and lighting. */
 export function PresetsPanel() {
@@ -46,7 +48,8 @@ export function PresetsPanel() {
         ))}
       </ul>
       {!presets.length && <p className="note">No presets yet.</p>}
-      <label className="pill filepick">
+      <ShareHouse />
+      <label className="pill filepick" style={{ marginTop: 14 }}>
         Import a saved house (.json)
         <input type="file" accept=".json,application/json" onChange={(e) => {
           const f = e.target.files?.[0];
@@ -55,5 +58,53 @@ export function PresetsPanel() {
         }} />
       </label>
     </section>
+  );
+}
+
+/** Publish the house as it is now, for anyone with the link to look round (read-only). */
+function ShareHouse() {
+  const plan = usePlan((s) => s.plan);
+  const [name, setName] = useState(() => localStorage.getItem('rp-share-name') ?? 'Our home');
+  const [withSite, setWithSite] = useState(false);
+  const [token, setToken] = useState(getGithubToken);
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [copied, setCopied] = useState(false);
+  const link = shareLink();
+  const publish = async () => {
+    const snap = snapshot();
+    if (!snap) return;
+    if (!confirm('Publish this house where anyone with the link can see it: its plan, furniture, lights and pictures' + (withSite ? ', and where it is on the map' : '') + '?')) return;
+    setBusy(true); setMsg('');
+    try {
+      localStorage.setItem('rp-share-name', name);
+      await publishHouse(sharedFile({ ...snap, name: name.trim() || 'Our home' }, withSite), token);
+      setMsg('Published. The link shows it in a minute or two, once the site has been built again.');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="seglabel" style={{ marginTop: 16 }}>Share this house</div>
+      <p className="note">Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and any pictures you've uploaded can be seen by anyone with the link, and in the repository. Scans aren't included.</p>
+      <div className="row">
+        <label htmlFor="sharename">Name</label>
+        <input id="sharename" type="text" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <label className="check"><input type="checkbox" checked={withSite} onChange={(e) => setWithSite(e.target.checked)} /> Include where it is on the map (for the sun)</label>
+      {!getGithubToken() && (
+        <>
+          <input type="password" placeholder="GitHub token" aria-label="GitHub token" value={token} onChange={(e) => setToken(e.target.value)} onBlur={() => setGithubToken(token)} style={{ marginTop: 6 }} />
+          <p className="note">A fine-grained token for this repository only, with <b>Contents: Read and write</b> (and Issues, if you send dev notes with it). It stays in this browser and is sent only to api.github.com.</p>
+        </>
+      )}
+      <div className="btnrow" style={{ marginTop: 6 }}>
+        <button className="pill" disabled={!plan || !token.trim() || busy} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish this house'}</button>
+        <button className="pill" onClick={() => { void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? 'Copied' : 'Copy link'}</button>
+      </div>
+      <p className="note"><a href={link} target="_blank" rel="noreferrer">{link}</a></p>
+      {msg && <p className="note">{msg}</p>}
+    </>
   );
 }

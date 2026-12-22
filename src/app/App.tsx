@@ -17,6 +17,7 @@ import { SettingsPanel } from './panels/SettingsPanel';
 import { DevMode } from './DevMode';
 import { useEditKeys } from './useEditKeys';
 import { Rendering } from './Rendering';
+import { VIEW_ONLY } from '../lib/shareHouse';
 
 /** Is the window wide enough for the plan and elevation to sit beside the open panel? */
 function useWide() {
@@ -32,6 +33,17 @@ function useWide() {
   return wide;
 }
 
+/** Across the top when looking at the shared house: whose it is, that nothing is kept, and the way to your own. */
+function SharedBar() {
+  const name = usePlan((s) => s.shared);
+  return (
+    <div id="sharedbar" role="status">
+      <span>{name ? <><b>{name}</b> · </> : null}Look around: walk through it in 3D, or see the plan and elevations. Nothing you change is saved.</span>
+      <a href="./">Plan your own</a>
+    </div>
+  );
+}
+
 export function App() {
   const [message, setMessage] = useState('');
   const load = useScans((s) => s.load);
@@ -43,6 +55,13 @@ export function App() {
   const { tool, panel, pick } = useTool();
   const wide = useWide();
   useEffect(() => {
+    if (VIEW_ONLY) {
+      // the shared house only: not this browser's own scans and houses
+      if (useTool.getState().tool !== 'view') useTool.setState({ tool: 'view' });
+      useScans.setState({ loaded: true });
+      loadPlan().then(() => { const e = usePlan.getState().error; if (e) setMessage(e); }).catch(console.error);
+      return;
+    }
     loadPlan().then(() => {
       // nothing saved yet: say where to start
       if (!usePlan.getState().plan && !useScans.getState().scans.length) setMessage('Add your scans with Upload, or start a blank plan in Settings.');
@@ -81,7 +100,8 @@ export function App() {
       {mode === 'plan' && plan && <PlanEditor />}
       {mode === 'elevation' && plan && <ElevationView />}
       <Rail />
-      <DevMode />
+      {VIEW_ONLY && <SharedBar />}
+      {!VIEW_ONLY && <DevMode />}
       <Rendering />
       {panel && (
         <aside id="side" aria-label={`${tool} panel`}>

@@ -1,3 +1,4 @@
+import { keep } from '../lib/keepStorage';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_FLOOR, type FloorFinish } from '../lib/floors';
@@ -62,7 +63,7 @@ export const useTool = create<ToolState>()(
             : patch),
     }),
     {
-      name: 'rp-tool', version: 3,
+      name: 'rp-tool', version: 3, ...keep(),
       partialize: (s) => ({ tool: s.tool, panel: s.panel, floor: s.floor, paint: s.paint, paintScope: s.paintScope }),
       // tabs from before (Move, Label, Paint, Plan, Presets) open View; Lighting is part of Furniture now
       migrate: (old) => {

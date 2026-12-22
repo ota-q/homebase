@@ -1,0 +1,63 @@
+import type { HousePreset } from '../db/schema';
+import { DEV_REPO } from './devNotes';
+
+/**
+ * One house anyone can look at: published as a file with the site (`house.json` beside the app), and opened
+ * read-only with `?house` at the end of the address. Nothing a visitor does is saved, in their browser or here.
+ */
+export const SHARE_PATH = 'public/house.json';
+export const SHARE_FORMAT = 'room-planner-house';
+
+/** Opened with `?house`: show the published house, change nothing that's kept. */
+export const VIEW_ONLY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('house');
+
+/** The address to send people: this app, with `?house`. */
+export const shareLink = (href = typeof location === 'undefined' ? '' : location.href) => {
+  const u = new URL(href);
+  return `${u.origin}${u.pathname}?house`;
+};
+
+export type SharedHouse = Omit<HousePreset, 'id' | 'createdAt'>;
+
+/** Text as base64, UTF-8 and all (names with accents, emoji), in pieces so a big house doesn't overflow. */
+export function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** What goes in the file: the house, with where it is on the map only if asked. */
+export function sharedFile(house: SharedHouse, withSite: boolean): string {
+  const { site, ...rest } = house;
+  return JSON.stringify({ format: SHARE_FORMAT, version: 1, preset: withSite && site ? { ...rest, site } : rest });
+}
+
+/**
+ * Put the house in the repository with the owner's token (Contents: read and write), replacing the one there.
+ * The site is built again from it, so the link shows it a minute or two later. Gives back the commit's address.
+ */
+export async function publishHouse(file: string, token: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const url = `https://api.github.com/repos/${DEV_REPO}/contents/${SHARE_PATH}`;
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+  // the file there now, if any: replacing it needs its id
+  const old = await fetcher(`${url}?ref=main`, { headers });
+  if (!old.ok && old.status !== 404) throw new Error(old.status === 401 || old.status === 403 ? 'GitHub turned the token down: it needs Contents: Read and write on this repository.' : `GitHub said ${old.status}.`);
+  const sha = old.ok ? ((await old.json()) as { sha?: string }).sha : undefined;
+  const res = await fetcher(url, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'Publish the shared house', content: toBase64(file), branch: 'main', ...(sha ? { sha } : {}) }),
+  });
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 || res.status === 404 ? 'GitHub turned the token down: it needs Contents: Read and write on this repository.' : `GitHub said ${res.status}.`);
+  const out = (await res.json()) as { commit?: { html_url?: string } };
+  return out.commit?.html_url ?? '';
+}
+
+/** The published house, fetched fresh (not from any cache), or undefined if none is published. */
+export async function loadShared(fetcher: typeof fetch = fetch): Promise<SharedHouse | undefined> {
+  const res = await fetcher(`./house.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) return undefined;
+  const data = (await res.json()) as { format?: string; preset?: SharedHouse };
+  return data.format === SHARE_FORMAT && data.preset?.plan?.levels ? data.preset : undefined;
+}

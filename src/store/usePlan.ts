@@ -1,4 +1,5 @@
 import { useTool } from './useTool';
+import { loadShared, VIEW_ONLY } from '../lib/shareHouse';
 import { create } from 'zustand';
 import { db } from '../db/db';
 import { newId, type Lamp, type Plan } from '../db/schema';
@@ -23,6 +24,8 @@ interface PlanState {
   level: number;
   busy: boolean;
   error?: string;
+  /** Looking at the published house (`?house`): its name. */
+  shared?: string;
   editing: boolean;
   /** Earlier and undone versions while editing. */
   past: Plan[];
@@ -64,6 +67,8 @@ function lookInside(plan: Floorplan) {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const saveSoon = (plan: Plan) => {
+  // the shared house is looked at, not kept: nothing a visitor does is saved
+  if (VIEW_ONLY) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void db.plans.put(plan), 400);
 };
@@ -76,6 +81,19 @@ export const usePlan = create<PlanState>((set, get) => ({
   past: [],
   future: [],
   async load() {
+    if (VIEW_ONLY) {
+      try {
+        const h = await loadShared();
+        if (!h) return set({ error: 'No house has been published yet.' });
+        const plan: Plan = { ...structuredClone(h.plan), lamps: structuredClone(h.lamps), id: 'shared', createdAt: 0, scanIds: [] };
+        set({ plan, level: 0, past: [], future: [], shared: h.name });
+        useView.setState({ looks: h.looks ?? [], selectedLamp: undefined, timeOfDay: h.timeOfDay, sunAzimuth: h.sunAzimuth, site: h.site, display: 'plan' });
+        lookInside(plan);
+      } finally {
+        set({ ready: true });
+      }
+      return;
+    }
     try {
       const old = (await db.plans.orderBy('createdAt').last()) as OldPlan | undefined;
       if (!old) return;

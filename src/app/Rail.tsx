@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTool, type Tool } from '../store/useTool';
+import { VIEW_ONLY } from '../lib/shareHouse';
 
 const I = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -19,8 +20,11 @@ export function Rail() {
   const { tool, panel, pick } = useTool();
   return (
     <nav className="rail" aria-label="Tools">
-      <div className="brand" aria-hidden="true">RP</div>
-      {TOOLS.map((t) => (
+      <div className="brand" aria-hidden="true">
+        {/* the app's icon: a house, the same as the tab's */}
+        <svg viewBox="0 0 512 512" width="34" height="34"><rect width="512" height="512" rx="96" fill="#0e1013" /><path d="M110 296 256 160l146 136v110H110z" fill="none" stroke="#e8ebf0" strokeWidth="22" strokeLinejoin="round" /><rect x="228" y="318" width="56" height="88" fill="#e8ebf0" /></svg>
+      </div>
+      {(VIEW_ONLY ? TOOLS.filter((t) => t.id === 'view') : TOOLS).map((t) => (
         <button
           key={t.id}
           className={tool === t.id ? 'active' : ''}

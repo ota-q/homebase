@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Share your house**: **Settings → Share this house → Publish this house** puts the house as it is now (plan, furniture, lights, looks and pictures; scans left out, and where it is on the map only if you tick it) where anyone with the link can see it: the app's address with `?house` at the end (**Copy link**). They can walk round it in 3D and see the plan and elevations, but only the View tab is there and nothing they change is saved, in their browser or yours. Publish again to update what the link shows (a minute or two later). It needs your GitHub token to have **Contents: Read and write** on the repository.
 - **Classical guitar**: a nylon-string guitar with a cedar top on a rosewood body, its lower bout, waist and upper bout traced from a real one, a rosette round the sound hole, the bridge and saddle, an ebony fingerboard with 19 frets, six strings and a slotted headstock with ivory tuner buttons. **Classical guitar (on a stand)** stands on a folding tripod stand, a yoke behind its neck; **Classical guitar (wall hanger)** hangs by its neck from a padded yoke on an arm out of the wall. **Guitar** on its card switches between the two. Its colour is the top's.
 - **Small rectangle tiles**: rectangle (subway) tiles now come as small as a **2 × 1″** mosaic (and 2 × 4″, 5 × 2.5 cm), for backsplashes, and any size down to 1 cm can be typed in.
 - **Speakers swivel**: a wall speaker on its bracket turns side to side now, as well as tilting up and down: **Swivel** on its card turns it up to 45° either way, to aim it at where you sit.
@@ -112,6 +113,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **House icon**: the top of the side rail shows the app's house icon (the same as the browser tab's) instead of "RP".
 - **New name and address**: the project is now **homebase**, at https://ota-q.github.io/homebase/. Your saved houses and keys stay, since they live on the same site. If you added the app to a home screen, add it again from the new address. Dev notes are filed in the renamed repository.
 - **Lighting is part of Furniture**: lights are in the same list as furniture now, in among the pieces by name (search "lamp" or "light" to see just them). Tap one, then tap where it goes; hold a placed light a moment, then drag to move it, just like a piece. Lights are saved with the house (and with presets), and **Ctrl+Z** undoes them along with the furniture. The **Lights in this home** list and **Saved looks** are at the bottom of the Furniture card. **Time of day**, the sun and your location are under **Sun and time** in **View** (3D).
 - **Tako is round**: one round ball of an octopus now, no neck, with eight little nub legs peeping out round its bottom.

@@ -1,3 +1,4 @@
+import { keep } from '../lib/keepStorage';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { closedIssues, getGithubToken, sendNote, type DevNote } from '../lib/devNotes';
@@ -66,7 +67,7 @@ export const useDev = create<DevState>()(
       clearDone: () => set({ notes: get().notes.filter((x) => x.status !== 'done') }),
     }),
     // dev mode itself isn't kept: it's on only while the address has ?dev
-    { name: 'rp-dev', partialize: (s) => ({ notes: s.notes, autoSend: s.autoSend }), merge: (kept, cur) => ({ ...cur, ...(kept as object), on: cur.on }) },
+    { name: 'rp-dev', ...keep(), partialize: (s) => ({ notes: s.notes, autoSend: s.autoSend }), merge: (kept, cur) => ({ ...cur, ...(kept as object), on: cur.on }) },
   ),
 );
 
