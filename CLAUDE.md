@@ -12,7 +12,7 @@ screen it was, the tab, view and 3D camera, and the build (commit) it was made o
 Notes reach the repository as GitHub issues labelled `dev-note`. Before starting a new round of changes, or
 when asked to "read the dev notes":
 
-1. List them: `gh api "repos/ota-q/lighthouse/issues?labels=dev-note&state=open&per_page=100"`
+1. List them: `gh api "repos/ota-q/homebase/issues?labels=dev-note&state=open&per_page=100"`
    (each issue's body holds one or more notes, as `### Note N` sections).
 2. Find each spot from its path and selector (`src/app/…` for panels and the rail, `src/scene/…` for the
    3D view, `src/app/PlanEditor.tsx` for the plan). The build hash says which commit the note was made on.

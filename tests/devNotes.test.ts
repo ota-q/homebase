@@ -21,7 +21,7 @@ describe('dev notes', () => {
   });
   it('make a GitHub new-issue link, labelled, with every note', () => {
     const u = new URL(issueUrl([note(1, 'one'), note(2, 'two')]));
-    expect(u.origin + u.pathname).toBe('https://github.com/ota-q/lighthouse/issues/new');
+    expect(u.origin + u.pathname).toBe('https://github.com/ota-q/homebase/issues/new');
     expect(u.searchParams.get('labels')).toBe('dev-note');
     expect(u.searchParams.get('title')).toBe('Dev notes (2)');
     expect(u.searchParams.get('body')).toBe(notesMarkdown([note(1, 'one'), note(2, 'two')]));
@@ -39,7 +39,7 @@ describe('sending notes to GitHub', () => {
     let call: { url: string; init: RequestInit } | undefined;
     const f = (async (url: string, init: RequestInit) => { call = { url, init }; return new Response(JSON.stringify({ number: 42 }), { status: 201 }); }) as unknown as typeof fetch;
     expect(await sendNote(note(5, 'Move the grid'), 'tok', f)).toBe(42);
-    expect(call!.url).toBe('https://api.github.com/repos/ota-q/lighthouse/issues');
+    expect(call!.url).toBe('https://api.github.com/repos/ota-q/homebase/issues');
     expect((call!.init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
     const body = JSON.parse(call!.init.body as string);
     expect(body.labels).toEqual(['dev-note']);

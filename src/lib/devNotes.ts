@@ -40,7 +40,7 @@ export interface DevNote {
 }
 
 /** The repository the notes go to as issues. */
-export const DEV_REPO = 'ota-q/lighthouse';
+export const DEV_REPO = 'ota-q/homebase';
 export const DEV_LABEL = 'dev-note';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
