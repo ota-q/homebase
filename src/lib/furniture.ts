@@ -15,7 +15,7 @@ export type Shape =
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush'
-  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop';
+  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -41,10 +41,11 @@ export const SHAPES: Record<Shape, string> = {
   plush: 'Plush toy (a stuffed animal or character)',
   surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
   subwoofer: 'Subwoofer (a down-firing cube on feet)', cooktop: 'Glass cooktop or hob (sits on a counter)',
+  guitar: 'Guitar on a floor stand', guitarwall: 'Guitar hung on the wall from a hanger arm',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -149,6 +150,8 @@ export interface Furniture {
   ikea?: string;
   /** Tipped forward (its top towards its front, +) or back (−), degrees. A wall speaker tips on its bracket's hinge. */
   pitch?: number;
+  /** A wall speaker turned on its bracket's swivel, degrees (+ turns its front to its left, as you face it). */
+  swivel?: number;
   /** Laid down: on its side (turned a quarter about its front-to-back axis) or on its back (front facing up). */
   lie?: Lie;
   /** Rolled about its front-to-back axis, degrees (+ turns its top to its right, as you face it; 180: upside down). */
@@ -407,6 +410,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
   { id: 'signarrow', name: 'Arrow sign', shape: 'sign', variant: 'ahead', size: [0.6, 0.6, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'speaker', name: 'Wall speaker on a bracket', shape: 'speaker', size: [0.17, 0.35, 0.36], color: '#1c1d20', lift: 1.7, pitch: 10 },
+  { id: 'guitar', name: 'Classical guitar (on a stand)', shape: 'guitar', size: [0.4, 1.07, 0.34], color: '#dda45c' },
+  { id: 'guitarwall', name: 'Classical guitar (wall hanger)', shape: 'guitarwall', size: [0.37, 1.02, 0.15], color: '#dda45c', lift: 0.9 },
   { id: 'surround', name: 'Rear speaker (wall mount)', shape: 'surround', size: [0.15, 0.24, 0.15], color: '#2f3034', lift: 1.75 },
   { id: 'centerspeaker', name: 'Centre speaker', shape: 'centerspeaker', size: [0.56, 0.15, 0.2], color: '#2f3034' },
   { id: 'subwoofer', name: 'Subwoofer (down-firing)', shape: 'subwoofer', size: [0.36, 0.38, 0.36], color: '#2f3034' },
@@ -539,7 +544,7 @@ export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie; ro
 
 /** The space a piece takes standing upright, as made. */
 export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
-  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' ? f.swivel : 0]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -701,7 +706,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number }): Part[] {
+export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number }): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
@@ -924,7 +929,9 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'sign': return signParts((f.variant as SignKind | undefined) ?? 'yield', w, h, d);
     case 'outlet': return outletParts((f.variant as OutletKind | undefined) ?? 'us', f.doors ?? 1, w, h, d);
     case 'switch': return switchParts((f.variant as SwitchKind | undefined) ?? 'rocker', f.doors ?? 1, w, h, d);
-    case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0);
+    case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0, f.swivel ?? 0);
+    case 'guitar': return guitarParts(false, w, h, d);
+    case 'guitarwall': return guitarParts(true, w, h, d);
     case 'surround': return surroundParts(w, h, d);
     case 'centerspeaker': return centerSpeakerParts(w, h, d);
     case 'subwoofer': return subwooferParts(w, h, d);
@@ -1976,11 +1983,13 @@ function cooktopParts(w: number, h: number, d: number): Part[] {
 
 /** How far a wall speaker tips on its bracket's hinge, degrees. */
 export const SPEAKER_TILT = 30;
+/** How far a wall speaker turns either way on its bracket's swivel, degrees. */
+export const SPEAKER_SWIVEL = 45;
 /**
  * A bookshelf speaker on a wall bracket: a plate on the wall, an arm out from it and a hinged plate under the speaker,
  * which tips forward (+, facing down into the room) or back on the hinge by `pitch` degrees.
  */
-function speakerParts(w: number, h: number, d: number, pitch: number): Part[] {
+function speakerParts(w: number, h: number, d: number, pitch: number, swivel = 0): Part[] {
   const DARK = '#202226', bracket = 0.07, sh = h - bracket, sd = Math.min(d - 0.1, w * 1.35), zc = d / 2 - sd / 2, hy = bracket - 0.012;
   const t = (Math.max(-SPEAKER_TILT, Math.min(SPEAKER_TILT, pitch)) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);
   // a point on the speaker (its frame: x across, y up from the hinge, z forward from its middle), tipped about the hinge
@@ -2013,6 +2022,148 @@ function speakerParts(w: number, h: number, d: number, pitch: number): Part[] {
     const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
     parts.push(part({ kind: 'cyl', c: [Math.cos(a) * wr * 1.12, 0, 0], s: [0.0025, 0.003, 0.0025], tone: 1, rx: Math.PI / 2, color: '#c9a14a' }, wy + Math.sin(a) * wr * 1.12, fz + 0.003));
   }
+  // turned on the swivel under the hinge: the hinge, the plate and the speaker go round together
+  const sw = (Math.max(-SPEAKER_SWIVEL, Math.min(SPEAKER_SWIVEL, swivel)) * Math.PI) / 180;
+  if (!sw) return parts;
+  return parts.map((p, i) => (i < 5 ? p : turnAbout(p, [0, 0, zc], 0, sw)));
+}
+
+/** Euler angles (three's XYZ order) as a rotation matrix, row by row, and back. */
+function eulerM([x, y, z]: [number, number, number]): number[] {
+  const a = Math.cos(x), b = Math.sin(x), c = Math.cos(y), d = Math.sin(y), e = Math.cos(z), f = Math.sin(z);
+  return [c * e, -c * f, d, a * f + b * e * d, a * e - b * f * d, -b * c, b * f - a * e * d, b * e + a * f * d, a * c];
+}
+function mEuler(m: number[]): [number, number, number] {
+  const y = Math.asin(Math.max(-1, Math.min(1, m[2])));
+  return Math.abs(m[2]) < 0.9999999 ? [Math.atan2(-m[5], m[8]), y, Math.atan2(-m[1], m[0])] : [Math.atan2(m[7], m[4]), y, 0];
+}
+const mul3 = (a: number[], b: number[]) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]));
+
+/** A part turned about a point: tipped about x by `ax`, then turned about the up axis by `ay` (radians). */
+export function turnAbout(p: Part, at: [number, number, number], ax: number, ay: number): Part {
+  const R = mul3(eulerM([0, ay, 0]), eulerM([ax, 0, 0]));
+  const v = [p.c[0] - at[0], p.c[1] - at[1], p.c[2] - at[2]];
+  const c: [number, number, number] = [0, 1, 2].map((r) => at[r] + R[r * 3] * v[0] + R[r * 3 + 1] * v[1] + R[r * 3 + 2] * v[2]) as [number, number, number];
+  const own = p.rot ?? [p.rx ?? 0, 0, 0];
+  return { ...p, c, rot: mEuler(mul3(R, eulerM(own))), rx: undefined };
+}
+
+/** A straight round bar from `a` to `b`. */
+function bar(a: [number, number, number], b: [number, number, number], r: number, color: string): Part {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
+  return { kind: 'lathe', profile: [[0, 0], [1, 0], [1, 1], [0, 1]], c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [r, L, r], tone: 1, color, rot: [Math.atan2(dz, dy), 0, -Math.asin(dx / L)] };
+}
+
+/**
+ * A classical guitar body's outline (m, bottom at `y0`), from its half-width along its length: the round lower bout
+ * (37 cm across), drawing in to the waist (24 cm), out again to the upper bout (28 cm) and its rounded shoulders.
+ */
+function guitarOutline(sc: number, y0: number): [number, number][] {
+  // [up the body, half-width], m
+  const k: [number, number][] = [[0, 0], [0.003, 0.055], [0.013, 0.1], [0.04, 0.146], [0.09, 0.177], [0.15, 0.185], [0.205, 0.178], [0.25, 0.158], [0.285, 0.133],
+    [0.315, 0.119], [0.34, 0.121], [0.375, 0.132], [0.41, 0.14], [0.44, 0.137], [0.464, 0.122], [0.479, 0.095], [0.487, 0.055], [0.49, 0]];
+  const right: [number, number][] = [];
+  for (let i = 0; i < k.length - 1; i++) {
+    const p0 = k[Math.max(0, i - 1)], p1 = k[i], p2 = k[i + 1], p3 = k[Math.min(k.length - 1, i + 2)];
+    for (let n = 0; n < 6; n++) {
+      // Catmull-Rom between the points, so the curve runs smoothly through each
+      const t = n / 6, t2 = t * t, t3 = t2 * t;
+      const c = (a: number, b: number, e: number, f: number) => 0.5 * (2 * b + (e - a) * t + (2 * a - 5 * b + 4 * e - f) * t2 + (3 * b - a - 3 * e + f) * t3);
+      right.push([Math.max(0, c(p0[1], p1[1], p2[1], p3[1])) * sc, y0 + c(p0[0], p1[0], p2[0], p3[0]) * sc]);
+    }
+  }
+  right.push([0, y0 + 0.49 * sc]);
+  return [...right, ...right.slice(1, -1).reverse().map(([x, y]): [number, number] => [-x, y])];
+}
+
+const ROSEWOOD = '#4a2a1c', EBONY = '#1d1512', NYLON = '#ece6d6', WOUND = '#c8c3b8', IVORY = '#efe4c8', BRASS = '#c9a14a', STAND = '#1f2023';
+/**
+ * A classical guitar: a cedar top (the piece's colour) on a rosewood body, its outline a bigger lower bout and a smaller
+ * upper one melting into the waist, a rosette round the sound hole, the bridge with its saddle, an ebony fingerboard
+ * with its frets over a 12-fret neck, six strings, and a slotted headstock tipped back with three ivory tuner
+ * buttons a side. On a floor stand (a tripod with a padded cradle under it and a yoke behind its neck), or hung by
+ * the neck from a hanger arm out of the wall.
+ */
+function guitarParts(wall: boolean, w: number, h: number, d: number): Part[] {
+  const L = 1.0, sc = Math.min(w / 0.37, h / (wall ? 1.02 : 1.07)), D = 0.1 * sc;
+  const y0 = wall ? (h - L * sc) : 0.07 * sc, zb = wall ? -d / 2 + 0.015 : -0.035 * sc, zt = zb + D;
+  const Y = (v: number) => y0 + v * sc;
+  const parts: Part[] = [];
+  // the body: two bouts melted into one, the cedar top on its front; the sides and back rosewood
+  const body: BlobSpec = {
+    prims: [{ t: 'outline', pts: guitarOutline(sc, y0), z: zb + D / 2, hz: D / 2, re: 0.004 }],
+    paints: [{ t: 'ell', c: [0, Y(0.25), zt - 0.003 - 1], r: [3, 3, 1], color: ROSEWOOD, edge: 0.0015 }],
+    k: 0, cell: 0.0045,
+  };
+  parts.push({ kind: 'ball', c: [0, Y(0.25), zb + D / 2], s: [0.19 * sc, 0.25 * sc, D / 2], tone: 1, blob: body });
+  // the sound hole, and the inlaid rosette round it
+  const hy = Y(0.36), hr = 0.043 * sc;
+  parts.push({ kind: 'plate', c: [0, hy, zt + 0.0004], s: [2 * hr, 2 * hr, 0.0008], tone: 1, corner: hr, color: '#0d0907' });
+  parts.push({ kind: 'torus', c: [0, hy, zt + 0.0003], s: [hr + 0.008 * sc, 0.0035 * sc, Math.PI * 2], tone: 1, color: '#5a3a22' });
+  parts.push({ kind: 'torus', c: [0, hy, zt + 0.0004], s: [hr + 0.008 * sc, 0.0012 * sc, Math.PI * 2], tone: 1, color: '#d9c08a' });
+  // the bridge, its tie block, and the bone saddle
+  parts.push({ kind: 'box', c: [0, Y(0.152), zt + 0.004], s: [0.18 * sc, 0.026 * sc, 0.008], tone: 1, round: 0.002, color: ROSEWOOD });
+  parts.push({ kind: 'box', c: [0, Y(0.145), zt + 0.0095], s: [0.08 * sc, 0.012 * sc, 0.004], tone: 1, round: 0.001, color: ROSEWOOD });
+  parts.push({ kind: 'box', c: [0, Y(0.165), zt + 0.011], s: [0.078 * sc, 0.003, 0.006], tone: 1, color: IVORY });
+  // the neck behind the fingerboard, its heel on the body
+  const nut = Y(0.815), joint = Y(0.49), nz = zt - 0.011;
+  parts.push({ kind: 'box', c: [0, (joint + nut) / 2, nz], s: [0.054 * sc, nut - joint, 0.022], tone: 0.92, round: 0.008, color: '#8a5a32' });
+  parts.push({ kind: 'box', c: [0, joint + 0.02, zt - 0.03], s: [0.05 * sc, 0.06, 0.06], tone: 0.92, round: 0.012, color: '#8a5a32' });
+  // the fingerboard, from the nut over the top to the sound hole, and its frets
+  const fb = Y(0.403), fz = zt + 0.003;
+  parts.push({ kind: 'box', c: [0, (fb + nut) / 2, fz], s: [0.058 * sc, nut - fb, 0.006], tone: 1, color: EBONY });
+  for (let n = 1; n <= 19; n++) {
+    const y = nut - 0.65 * sc * (1 - 2 ** (-n / 12));
+    parts.push({ kind: 'box', c: [0, y, fz + 0.0035], s: [0.058 * sc, 0.0022, 0.0015], tone: 1, metal: true, color: '#d8d5cc' });
+  }
+  parts.push({ kind: 'box', c: [0, nut + 0.004, fz + 0.004], s: [0.054 * sc, 0.008, 0.007], tone: 1, color: IVORY });
+  // the strings, nut to saddle, trebles clear nylon, basses wound
+  const sz0 = zt + 0.014, sz1 = fz + 0.008;
+  for (let k = 0; k < 6; k++) {
+    const t = (k - 2.5) / 2.5, a: [number, number, number] = [t * 0.029 * sc, Y(0.165), sz0], b: [number, number, number] = [t * 0.022 * sc, nut + 0.004, sz1];
+    parts.push(bar(a, b, 0.0004 + (k < 3 ? 0.0003 : 0), k < 3 ? WOUND : NYLON));
+  }
+  // the headstock, tipped back, its two slots, the tuner plates and buttons
+  const tip = (12 * Math.PI) / 180, along = (s: number, z = 0): [number, number, number] => [0, nut + s * Math.cos(tip) - z * Math.sin(tip), nz + 0.004 - s * Math.sin(tip) - z * Math.cos(tip)];
+  const hl = 0.19 * sc, hw = 0.074 * sc;
+  parts.push({ kind: 'box', c: along(hl / 2), s: [hw, hl, 0.02], tone: 0.95, round: 0.003, color: ROSEWOOD, rot: [-tip, 0, 0] });
+  for (const sx of [-1, 1]) {
+    const c = along(0.088 * sc);
+    parts.push({ kind: 'box', c: [sx * 0.016 * sc, c[1], c[2] + 0.0003], s: [0.015 * sc, 0.12 * sc, 0.0205], tone: 1, color: '#120c08', rot: [-tip, 0, 0] });
+    const p = along(0.088 * sc);
+    parts.push({ kind: 'box', c: [sx * (hw / 2 + 0.0012), p[1], p[2]], s: [0.0025, 0.13 * sc, 0.014], tone: 1, metal: true, color: BRASS, rot: [-tip, 0, 0] });
+    for (const s of [0.045, 0.088, 0.131]) {
+      const q = along(s * sc);
+      parts.push({ kind: 'box', c: [sx * (hw / 2 + 0.009), q[1], q[2]], s: [0.014, 0.004, 0.004], tone: 1, metal: true, color: BRASS, rot: [-tip, 0, 0] });
+      parts.push({ kind: 'ball', c: [sx * (hw / 2 + 0.022), q[1], q[2]], s: [0.0075, 0.012, 0.0055], tone: 1, color: IVORY, rot: [-tip, 0, 0] });
+    }
+  }
+  if (wall) {
+    // the hanger: a plate on the wall, an arm out to under the headstock, and a padded yoke the neck hangs in
+    const yy = nut - 0.012, back = -d / 2;
+    parts.push({ kind: 'plate', c: [0, yy - 0.01, back + 0.006], s: [0.05, 0.09, 0.012], tone: 1, corner: 0.01, color: STAND });
+    parts.push(bar([0, yy - 0.025, back + 0.01], [0, yy - 0.012, nz], 0.008, STAND));
+    parts.push({ kind: 'box', c: [0, yy - 0.012, nz], s: [0.075 * sc, 0.012, 0.016], tone: 1, round: 0.005, color: STAND });
+    for (const sx of [-1, 1]) parts.push({ kind: 'box', c: [sx * 0.034 * sc, yy, nz], s: [0.012, 0.03, 0.02], tone: 1, round: 0.005, color: '#3a3b3f' });
+    return parts;
+  }
+  // the stand: three legs out from a hub behind the body, a post up to a yoke behind the neck, a padded cradle under it
+  const hub: [number, number, number] = [0, 0.3 * sc, zb - 0.045];
+  parts.push(bar(hub, [0, 0.012, -d / 2 + 0.02], 0.009, STAND));
+  for (const sx of [-1, 1]) {
+    parts.push(bar(hub, [sx * (w / 2 - 0.02), 0.012, d / 2 - 0.04], 0.009, STAND));
+    parts.push({ kind: 'ball', c: [sx * (w / 2 - 0.02), 0.012, d / 2 - 0.04], s: [0.014, 0.012, 0.014], tone: 1, color: '#2c2d31' });
+  }
+  parts.push({ kind: 'ball', c: [0, 0.012, -d / 2 + 0.02], s: [0.014, 0.012, 0.014], tone: 1, color: '#2c2d31' });
+  const ytop = Y(0.7), arm = zb - 0.045;
+  parts.push(bar(hub, [0, ytop, arm], 0.009, STAND));
+  parts.push(bar([0, ytop, arm], [0, ytop, nz - 0.015], 0.008, STAND));
+  for (const sx of [-1, 1]) parts.push({ kind: 'box', c: [sx * 0.035 * sc, ytop + 0.012, nz - 0.005], s: [0.012, 0.035, 0.03], tone: 1, round: 0.005, color: '#3a3b3f' });
+  // the cradle: a bar across from the front legs, its two padded hooks the body sits in
+  const cy = y0 - 0.012;
+  parts.push(bar([-0.13 * sc, cy, zb + D / 2], [0.13 * sc, cy, zb + D / 2], 0.008, STAND));
+  parts.push(bar([0, cy, zb + D / 2], [0, 0.2 * sc, zb - 0.045], 0.008, STAND));
+  for (const sx of [-1, 1]) parts.push({ kind: 'box', c: [sx * 0.11 * sc, cy + 0.008, zb + D / 2 + 0.01], s: [0.04, 0.02, D + 0.03], tone: 1, round: 0.008, color: '#3a3b3f' });
   return parts;
 }
 

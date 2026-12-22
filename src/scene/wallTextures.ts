@@ -39,7 +39,7 @@ export function wallTexture(l: WallLook): WallTex {
   const key = lookKey(l), hit = cache.get(key);
   if (hit) return hit;
   const kind = l.kind as FacedKind, def = WALL_LOOKS[kind] ?? WALL_LOOKS.concrete;
-  const color = l.color ?? def.color, size = Math.max(0.02, l.size ?? def.size);
+  const color = l.color ?? def.color, size = Math.max(0.01, l.size ?? def.size);
   const cv = document.createElement('canvas'), g = cv.getContext('2d')!;
   const rnd = rng(1234);
   let unit: [number, number] = [size, size], roughness = 0.9;

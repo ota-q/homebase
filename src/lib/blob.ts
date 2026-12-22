@@ -11,7 +11,11 @@ export type V3 = [number, number, number];
  *  `k` is how far it melts into what came before, m. */
 export type Prim =
   | { t: 'ell'; c: V3; r: V3; color?: string; k?: number }
-  | { t: 'rod'; a: V3; b: V3; ra: number; rb: number; sz?: number; color?: string; k?: number };
+  | { t: 'rod'; a: V3; b: V3; ra: number; rb: number; sz?: number; color?: string; k?: number }
+  /** a flat slab facing front, its outline circles [x, y, r] (or ovals [x, y, rx, ry]) blended over `k2`, from z−hz to z+hz, edges rounded by `re` */
+  /** a flat slab facing front, its outline a closed polygon of [x, y] points, from z−hz to z+hz, edges rounded by `re` */
+  | { t: 'outline'; pts: [number, number][]; z: number; hz: number; re: number; color?: string; k?: number }
+  | { t: 'slab'; circles: ([number, number, number] | [number, number, number, number])[]; z: number; hz: number; re: number; k2: number; color?: string; k?: number };
 
 /** A colour laid over the surface where it falls inside a region (shape unchanged): an ellipsoid, or a band of heights. */
 export type Paint = { color: string; edge?: number } & ({ t: 'ell'; c: V3; r: V3 } | { t: 'band'; y0: number; y1: number });
@@ -50,9 +54,34 @@ function roundCone(px: number, py: number, pz: number, a: V3, b: V3, r1: number,
   return (Math.sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
 }
 
+/** Distance to a slab: its outline (circles melted together, flat) pushed out front to back, its edges rounded. */
+function slab(p: Extract<Prim, { t: 'slab' }>, x: number, y: number, z: number): number {
+  let d2 = Infinity;
+  for (const [cx, cy, r, ry = r] of p.circles) { const e = (Math.hypot((x - cx) / r, (y - cy) / ry) - 1) * Math.min(r, ry); d2 = d2 === Infinity ? e : smin(d2, e, p.k2); }
+  const a = d2 + p.re, b = Math.abs(z - p.z) - p.hz + p.re;
+  return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - p.re;
+}
+
+/** Signed distance to a closed polygon in x, y (negative inside). */
+function polyDist(pts: [number, number][], x: number, y: number): number {
+  let d = Infinity, s = 1;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ax, ay] = pts[j], [bx, by] = pts[i], ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay;
+    const t = Math.max(0, Math.min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t));
+    if ((ay > y) !== (by > y) && x < ax + ((y - ay) * ex) / ey) s = -s;
+  }
+  return s * d;
+}
+
 /** Distance to one shape. */
 export function primDist(p: Prim, x: number, y: number, z: number): number {
   if (p.t === 'ell') return ell(x, y, z, p.c, p.r);
+  if (p.t === 'slab') return slab(p, x, y, z);
+  if (p.t === 'outline') {
+    const a = polyDist(p.pts, x, y) + p.re, b = Math.abs(z - p.z) - p.hz + p.re;
+    return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - p.re;
+  }
   const s = p.sz ?? 1;
   if (s === 1) return roundCone(x, y, z, p.a, p.b, p.ra, p.rb);
   // flattened front to back: measured in a space stretched along z, and scaled back (a close bound)
@@ -82,6 +111,8 @@ export function blobBounds(s: BlobSpec): { min: V3; max: V3 } {
   const grow = (c: V3, r: V3) => { for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], c[i] - r[i]); max[i] = Math.max(max[i], c[i] + r[i]); } };
   for (const p of s.prims) {
     if (p.t === 'ell') grow(p.c, p.r);
+    else if (p.t === 'outline') for (const [x, y] of p.pts) grow([x, y, p.z], [0, 0, p.hz]);
+    else if (p.t === 'slab') for (const [x, y, r, ry = r] of p.circles) grow([x, y, p.z], [r, ry, p.hz]);
     else { const sz = p.sz ?? 1; grow(p.a, [p.ra, p.ra, p.ra * sz]); grow(p.b, [p.rb, p.rb, p.rb * sz]); }
   }
   return { min, max };

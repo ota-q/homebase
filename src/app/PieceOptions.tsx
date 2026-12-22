@@ -11,7 +11,7 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
-import { CATALOG, MAX_PITCH, MAX_ROLL, SPEAKER_TILT } from '../lib/furniture';
+import { CATALOG, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -212,6 +212,28 @@ function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?
         <button className="pill" onClick={() => to(0)}>Level</button>
       </div>
       {!compact && <p className="note">{own ? 'The speaker tips on its bracket’s hinge: forward to face down into the room, back to face up.' : 'Forward tips its top towards its front, back the other way. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.'}</p>}
+      {own && <Swivel piece={piece} edit={edit} compact={compact} />}
+    </>
+  );
+}
+
+/** A wall speaker turned left or right on its bracket's swivel, to aim it at where you sit. */
+function Swivel({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const deg = Math.round(piece.swivel ?? 0);
+  const to = (v: number) => { const d = Math.max(-SPEAKER_SWIVEL, Math.min(SPEAKER_SWIVEL, Math.round(v))); edit({ swivel: d || undefined }); };
+  return (
+    <>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor={'swivel' + piece.id}>Swivel</label>
+        <input id={'swivel' + piece.id} type="range" min={-SPEAKER_SWIVEL} max={SPEAKER_SWIVEL} step={1} value={-deg} onChange={(e) => to(-e.target.value)} />
+        <input type="number" className="deg" aria-label="Swivel, degrees" min={-SPEAKER_SWIVEL} max={SPEAKER_SWIVEL} value={deg} onChange={(e) => to(+e.target.value)} />
+      </div>
+      <div className="btnrow">
+        <button className="pill" onClick={() => to(deg + 5)}>Left 5°</button>
+        <button className="pill" onClick={() => to(deg - 5)}>Right 5°</button>
+        <button className="pill" onClick={() => to(0)}>Straight</button>
+      </div>
+      {!compact && <p className="note">The speaker turns on its bracket, side to side, up to {SPEAKER_SWIVEL}° either way (left and right as you face it).</p>}
     </>
   );
 }
@@ -557,6 +579,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <Seg label="Seats" value={String(sofaSeats(piece)) as '1'} options={{ 1: '1', 2: '2', 3: '3', 4: '4' } as Record<'1', string>} onPick={(k) => edit({ seats: +k })} />
           {!compact && <p className="note">Cushions stay this many wide however long the sofa is.</p>}
         </>
+      )}
+      {(piece.shape === 'guitar' || piece.shape === 'guitarwall') && (
+        <Seg label="Guitar" value={piece.shape} options={{ guitar: 'On a stand', guitarwall: 'On the wall' }} onPick={(k) => {
+          // takes the other one's size and height; on the wall it hangs from the wall it's dragged onto
+          const t = CATALOG.find((c) => c.id === k)!;
+          edit({ shape: k, size: [piece.size[0], t.size[1], t.size[2]], lift: t.lift });
+        }} />
       )}
       {piece.shape === 'plush' && <Seg<PlushKind> label="Plush" value={(piece.variant as PlushKind | undefined) ?? 'tako'} options={PLUSHES} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'rail' && (

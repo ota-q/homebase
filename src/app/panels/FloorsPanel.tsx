@@ -82,7 +82,7 @@ export function FloorsPanel() {
             </div>
             <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
               <NumberField label="Length" value={floor.size ?? sizes![1]} min={0.05} max={3} onCommit={(v) => pick({ size: v, ratio: Math.max(1, v / longWidth(floor)) })} />
-              <NumberField label="Width" value={longWidth(floor)} min={0.02} max={1.5} onCommit={(v) => { const l = Math.max(v, floor.size ?? sizes![1]); pick({ size: l, ratio: l / v }); }} />
+              <NumberField label="Width" value={longWidth(floor)} min={0.01} max={1.5} onCommit={(v) => { const l = Math.max(v, floor.size ?? sizes![1]); pick({ size: l, ratio: l / v }); }} />
             </div>
           </>
         )}
