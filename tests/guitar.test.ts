@@ -38,6 +38,18 @@ describe('wall speaker swivel', () => {
   });
 });
 
+describe('rear speaker swivel', () => {
+  it('turns the cabinet on its hinge, the bracket staying on the wall', () => {
+    const f = placeFurniture(CATALOG.find((c) => c.id === 'surround')!, 0, [0, 0]);
+    const a = furnitureParts(f), b = furnitureParts({ ...f, swivel: -40 });
+    expect(b[0].c).toEqual(a[0].c);
+    expect(b[1].c).toEqual(a[1].c);
+    expect(b[2].rot![1]).toBeCloseTo((-40 * Math.PI) / 180, 3);
+    // its front swings round to the other side
+    expect(b[3].c[0]).toBeLessThan(a[3].c[0] - 0.03);
+  });
+});
+
 describe('small rectangle tiles', () => {
   it('offers a 2 × 1 inch mosaic', () => {
     expect(WALL_TILE_SIZES.subway).toContainEqual([0.0508, 0.0254]);

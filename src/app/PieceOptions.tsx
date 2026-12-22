@@ -580,6 +580,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           {!compact && <p className="note">Cushions stay this many wide however long the sofa is.</p>}
         </>
       )}
+      {piece.shape === 'surround' && <Swivel piece={piece} edit={edit} compact={compact} />}
       {(piece.shape === 'guitar' || piece.shape === 'guitarwall') && (
         <Seg label="Guitar" value={piece.shape} options={{ guitar: 'On a stand', guitarwall: 'On the wall' }} onPick={(k) => {
           // takes the other one's size and height; on the wall it hangs from the wall it's dragged onto

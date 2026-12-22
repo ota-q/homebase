@@ -150,7 +150,7 @@ export interface Furniture {
   ikea?: string;
   /** Tipped forward (its top towards its front, +) or back (−), degrees. A wall speaker tips on its bracket's hinge. */
   pitch?: number;
-  /** A wall speaker turned on its bracket's swivel, degrees (+ turns its front to its left, as you face it). */
+  /** A wall or rear speaker turned on its bracket's swivel, degrees (+ turns its front to its left, as you face it). */
   swivel?: number;
   /** Laid down: on its side (turned a quarter about its front-to-back axis) or on its back (front facing up). */
   lie?: Lie;
@@ -544,7 +544,7 @@ export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie; ro
 
 /** The space a piece takes standing upright, as made. */
 export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
-  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' ? f.swivel : 0]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' || f.shape === 'surround' ? f.swivel : 0]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -932,7 +932,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0, f.swivel ?? 0);
     case 'guitar': return guitarParts(false, w, h, d);
     case 'guitarwall': return guitarParts(true, w, h, d);
-    case 'surround': return surroundParts(w, h, d);
+    case 'surround': return surroundParts(w, h, d, f.swivel ?? 0);
     case 'centerspeaker': return centerSpeakerParts(w, h, d);
     case 'subwoofer': return subwooferParts(w, h, d);
     case 'cooktop': return cooktopParts(w, h, d);
@@ -1922,15 +1922,18 @@ function piping(p: Part): Part {
 const GRILLE = '#141518';
 
 /** A rear (surround) speaker held off the wall by a small flat bracket: a rounded cabinet, a cloth grille over its front. */
-function surroundParts(w: number, h: number, d: number): Part[] {
+function surroundParts(w: number, h: number, d: number, swivel = 0): Part[] {
   const sd = Math.max(0.04, d - 0.03), zc = d / 2 - sd / 2, back = -d / 2;
-  return [
+  const parts: Part[] = [
     { kind: 'box', c: [0, h * 0.55, back + 0.004], s: [0.05, 0.08, 0.008], tone: 0.8, round: 0.003 },
     { kind: 'box', c: [0, h * 0.55, (back + zc - sd / 2) / 2 + 0.004], s: [0.022, 0.022, zc - sd / 2 - back], tone: 0.8, round: 0.003 },
     { kind: 'box', c: [0, h / 2, zc], s: [w, h, sd], tone: 1, round: Math.min(0.012, w / 5) },
     { kind: 'box', c: [0, h / 2, d / 2 - 0.002], s: [w - 0.012, h - 0.012, 0.006], tone: 1, round: 0.004, color: GRILLE },
     { kind: 'box', c: [0, 0.018, d / 2 + 0.0015], s: [0.026, 0.005, 0.001], tone: 1, color: '#a7a9ad' },
   ];
+  // turned on the bracket's hinge, where the arm meets the cabinet's back: the cabinet and its front go round
+  const sw = (Math.max(-SPEAKER_SWIVEL, Math.min(SPEAKER_SWIVEL, swivel)) * Math.PI) / 180;
+  return sw ? parts.map((p, i) => (i < 2 ? p : turnAbout(p, [0, h * 0.55, zc - sd / 2], 0, sw))) : parts;
 }
 
 /** A centre-channel speaker: long and low, rounded, a cloth grille across its front, on two rubber feet. */
