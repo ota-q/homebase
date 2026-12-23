@@ -4,6 +4,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 
 ## Unreleased
 
+### Changed
+- **Walls & paint** has moved from the Floors tab to the Walls tab. Picking a paint switches taps in 3D to painting; switch **A tap in 3D** back to **Picks** (or start putting in a door or window) to pick walls, doors and windows again.
+
 ### Added
 - **String lights**: pick **String lights** in Furniture and lights, tap each spot the string is fixed to (a wall, the ceiling, a railing or a hook), then **Done**. The cable droops between each pair of anchors, and bulbs hang evenly along the whole string. Choose **Clear globe** bulbs (a glowing filament inside clear glass) or **Small frosted** ones, how far apart they are, how much it sags (down to pulled tight), and a black or white cable. Drag an orange anchor to move it, set each anchor's height, remove one, or **Add anchors** to carry the string on. Turn it on or off from its card. A few soft lights spread along it light the room around it (one per bulb would be far too slow).
 - **Cabinet doors open and come off**: wardrobes, sideboards, TV units, consoles, wall cabinets, kitchen counters and sink units: each door can be **Shut**, **Open** (swung out on its hinge, or lifted up if it's hung from the top) or **Off**, on the piece's options, and **Open doors** / **Shut doors** on its card does them all at once. With a door open or off, you see inside: the shelves, and a divider between each pair of doors. Doors you've taken off stay off.

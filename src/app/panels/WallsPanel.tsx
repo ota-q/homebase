@@ -18,6 +18,7 @@ const roomName = (r: { name?: string; kind?: string }, i: number) => r.name ?? (
  * which way a door swings and how far it's open, what it's made of, colours; or put a new one in the
  * tapped wall.
  */
+import { WallPaint } from './WallPaint';
 export function WallsPanel() {
   const plan = usePlan((s) => s.plan), change = usePlan((s) => s.change);
   const wall = useTool((s) => s.wall), item = useTool((s) => s.item), set = useTool((s) => s.set), armed = useTool((s) => s.wallKind);
@@ -48,7 +49,7 @@ export function WallsPanel() {
         </p>
         <div className="seglabel">Put in</div>
         <div className="seg seg4" role="group" aria-label="Put in a door or window">
-          {WALL_KINDS.map((k) => <button key={k} className={armed === k ? 'active' : ''} aria-pressed={armed === k} onClick={() => set({ wallKind: armed === k ? undefined : k })}>{ITEM_DEFAULTS[k].label}</button>)}
+          {WALL_KINDS.map((k) => <button key={k} className={armed === k ? 'active' : ''} aria-pressed={armed === k} onClick={() => set({ wallKind: armed === k ? undefined : k, painting: false })}>{ITEM_DEFAULTS[k].label}</button>)}
         </div>
         {doubled > 0 && (
           <p className="note">
@@ -86,6 +87,7 @@ export function WallsPanel() {
         )))}
       </details>
       <small className="mute" style={{ display: "block", marginTop: 8 }}>New ones start at the sizes in Settings → New doors and windows.</small>
+      <WallPaint />
     </>
   );
 }

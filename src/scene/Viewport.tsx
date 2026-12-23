@@ -788,6 +788,55 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const f = itemNear(plan, wl, [hit.point.x, hit.point.z], hit.point.y - (plan.levels[wl]?.y ?? 0));
       return f && { level: wl, id: f.item.id };
     };
+    // the paint picked in the Walls tab goes onto what was tapped
+    const paintAt = (plan: Plan, hit: THREE.Intersection) => {
+        const paint = useTool.getState().paint, change = usePlan.getState().change;
+        let o: THREE.Object3D | null = hit.object;
+        while (o && !o.userData.furnitureId) o = o.parent;
+        if (o) {
+          const id = o.userData.furnitureId as string, f = (plan.furniture ?? []).find((x) => x.id === id);
+          change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === id ? { ...x, color: paint } : x)) });
+          return onMessage(`${f?.name ?? 'Piece'} painted.`);
+        }
+        const m = hit.object.userData.material as string | undefined, surf = hit.object.userData.surface as string | undefined;
+        const p: [number, number] = [hit.point.x, hit.point.z];
+        if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint } }); return onMessage('Ceilings painted.'); }
+        if (m?.startsWith('stair')) {
+          const st = stairAt(plan, hit.point);
+          if (st) {
+            change(updateStair(plan, st.level, st.st.id, { color: paint }));
+            return onMessage('Stairs painted.');
+          }
+        }
+        if (m === 'rail') { change({ ...plan, style: { ...plan.style, rail: paint } }); return onMessage('Railings painted.'); }
+        if (m === 'trim') { change({ ...plan, style: { ...plan.style, trim: paint } }); return onMessage('Trim and skirting painted.'); }
+        // walls belong to the floor below the tap (levelAt leans up, for taps on floors)
+        const wl = levelAt(plan, hit.point.y - 0.31);
+        const w = nearestWall(plan, wl, p, 0.4);
+        if (!w) return;
+        if (m === 'door' || m === 'frame' || m === 'glass' || m === 'frosted' || m === 'mirror') {
+          const it = (plan.levels[wl].rooms[w.ref.room].items ?? []).find((x) => x.loop === w.ref.loop && x.edge === w.edge && Math.abs(x.d - w.d) <= x.width / 2 + 0.25);
+          if (it) { change(updateItem(plan, wl, it.id, { color: paint })); return onMessage('Painted.'); }
+        }
+        // a wall: paint the side you're looking from (that room's own wall there), or all that room's walls
+        const near = hit.point.clone().addScaledVector(e.ray.direction, -0.2);
+        let room = plan.levels[wl].rooms.findIndex((r) => inRoom(r, [near.x, near.z]));
+        if (room < 0) room = w.ref.room;
+        const r = plan.levels[wl].rooms[room];
+        if (useTool.getState().paintScope === 'room') {
+          change(setRoom(plan, wl, room, { paint, wallPaint: undefined }));
+          return onMessage(`${r.name ?? 'Room'}: walls painted.`);
+        }
+        const e2 = nearestEdge(r, p);
+        if (!e2) return;
+        change(paintWall(plan, wl, room, e2.loop, e2.edge, paint));
+        return onMessage(`${r.name ?? 'Room'}: one wall painted.`);
+    };
+    if (tool === 'walls' && useTool.getState().painting) {
+      // painting: a tap on a wall, ceiling, trim, door, frame, stairs or piece puts the paint on
+      if (!hit || !plan) return;
+      return paintAt(plan, hit);
+    }
     if (tool === 'walls') {
       // a door, window and so on picks it; a wall picks that wall (the side you're looking from)
       const t = useTool.getState();
@@ -920,7 +969,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       return;
     }
     if (tool === 'floors') {
-      // a tap on a floor lays the chosen floor; on a wall, ceiling, trim, door, frame or stairs, it paints
+      // a tap on a floor lays the chosen floor
       if (!hit || !plan) return;
       const surf0 = hit.object.userData.surface as string | undefined;
       if (surf0 && surf0 !== 'ceiling') {
@@ -938,47 +987,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         usePlan.getState().change(setRoom(plan, level, room, { floor: useTool.getState().floor }));
         return onMessage(`${r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${room + 1}`)}: floor laid.`);
       }
-      const paint = useTool.getState().paint, change = usePlan.getState().change;
-      let o: THREE.Object3D | null = hit.object;
-      while (o && !o.userData.furnitureId) o = o.parent;
-      if (o) {
-        const id = o.userData.furnitureId as string, f = (plan.furniture ?? []).find((x) => x.id === id);
-        change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === id ? { ...x, color: paint } : x)) });
-        return onMessage(`${f?.name ?? 'Piece'} painted.`);
-      }
-      const m = hit.object.userData.material as string | undefined, surf = hit.object.userData.surface as string | undefined;
-      const p: [number, number] = [hit.point.x, hit.point.z];
-      if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint } }); return onMessage('Ceilings painted.'); }
-      if (m?.startsWith('stair')) {
-        const st = stairAt(plan, hit.point);
-        if (st) {
-          change(updateStair(plan, st.level, st.st.id, { color: paint }));
-          return onMessage('Stairs painted.');
-        }
-      }
-      if (m === 'rail') { change({ ...plan, style: { ...plan.style, rail: paint } }); return onMessage('Railings painted.'); }
-      if (m === 'trim') { change({ ...plan, style: { ...plan.style, trim: paint } }); return onMessage('Trim and skirting painted.'); }
-      // walls belong to the floor below the tap (levelAt leans up, for taps on floors)
-      const wl = levelAt(plan, hit.point.y - 0.31);
-      const w = nearestWall(plan, wl, p, 0.4);
-      if (!w) return;
-      if (m === 'door' || m === 'frame' || m === 'glass' || m === 'frosted' || m === 'mirror') {
-        const it = (plan.levels[wl].rooms[w.ref.room].items ?? []).find((x) => x.loop === w.ref.loop && x.edge === w.edge && Math.abs(x.d - w.d) <= x.width / 2 + 0.25);
-        if (it) { change(updateItem(plan, wl, it.id, { color: paint })); return onMessage('Painted.'); }
-      }
-      // a wall: paint the side you're looking from (that room's own wall there), or all that room's walls
-      const near = hit.point.clone().addScaledVector(e.ray.direction, -0.2);
-      let room = plan.levels[wl].rooms.findIndex((r) => inRoom(r, [near.x, near.z]));
-      if (room < 0) room = w.ref.room;
-      const r = plan.levels[wl].rooms[room];
-      if (useTool.getState().paintScope === 'room') {
-        change(setRoom(plan, wl, room, { paint, wallPaint: undefined }));
-        return onMessage(`${r.name ?? 'Room'}: walls painted.`);
-      }
-      const e2 = nearestEdge(r, p);
-      if (!e2) return;
-      change(paintWall(plan, wl, room, e2.loop, e2.edge, paint));
-      return onMessage(`${r.name ?? 'Room'}: one wall painted.`);
+      return paintAt(plan, hit);
     }
   };
 

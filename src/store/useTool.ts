@@ -39,12 +39,14 @@ interface ToolState {
   lampPlacing?: boolean;
   /** Floors: the finish a tap puts down. */
   floor: FloorFinish;
-  /** Floors tab: the paint a tap on a wall puts on. */
+  /** Walls tab: the paint a tap puts on. */
   paint: string;
-  /** Floors tab: a tap on a wall paints just that wall, or all the room's walls. */
+  /** Walls tab: taps in 3D paint (instead of picking walls, doors and windows). */
+  painting?: boolean;
+  /** Walls tab: a tap on a wall paints just that wall, or all the room's walls. */
   paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing' | 'wallKind'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing' | 'wallKind' | 'painting' | 'paint'>>) => void;
 }
 
 export const useTool = create<ToolState>()(
