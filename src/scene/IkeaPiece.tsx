@@ -1,3 +1,4 @@
+import { isOwn } from '../lib/ownModels';
 import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -60,12 +61,16 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
       }
       return y;
     };
+    const mine = isOwn(f.ikea);
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+      // an uploaded model can be anything inside (rigged, inside out, lines and points, half a million triangles):
+      // taps go to the box round it instead, so it always picks
+      if (mine) o.raycast = () => {};
     });
     return c;
-  }, [m, gl]);
+  }, [m, gl, f.ikea]);
   useEffect(() => {
     root?.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -97,10 +102,21 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
     );
   }
   const s = f.size.map((v, k) => v / Math.max(1e-3, m.size[k])) as [number, number, number];
+  if (isOwn(f.ikea)) return <><primitive object={root} scale={s} /><HitBox size={f.size} /></>;
   const [W, H, D] = f.size, [mw, mh, md] = m.size.map((v) => Math.max(1e-3, v)), pose = ikeaPose(f, onBack(m));
   // a lamp fixed to the ceiling is turned over (about its width, so it stays square to the room), its plate at the top
   if (pose === 'over') return <group position={[0, H, 0]} rotation={[Math.PI, 0, 0]}><primitive object={root} scale={s} /></group>;
   // a wall lamp stored lying on its back is stood up, its back to the wall
   if (pose === 'stood') return <group position={[0, H / 2, -D / 2]} rotation={[Math.PI / 2, 0, 0]}><primitive object={root} scale={[W / mw, D / mh, H / md]} /></group>;
   return <primitive object={root} scale={s} />;
+}
+
+/** The box round a piece, not drawn, for taps and presses to land on. */
+function HitBox({ size: [w, h, d] }: { size: [number, number, number] }) {
+  return (
+    <mesh position={[0, h / 2, 0]} userData={{ hitBox: true }}>
+      <boxGeometry args={[w, h, d]} />
+      <meshBasicMaterial visible={false} />
+    </mesh>
+  );
 }
