@@ -85,7 +85,7 @@ export function FloorsPanel() {
         )}
         {sizes && !(tile && pattern === 'long') && (
           <>
-            <div className="seglabel">{tile ? (pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : floor.type === 'deck' ? 'Tile size' : 'Plank width'}</div>
+            <div className="seglabel">{tile ? (pattern === 'hex' ? 'Tile width' : pattern === 'circle' ? 'Penny size' : 'Tile size') : floor.type === 'deck' ? 'Tile size (four squares of slats each)' : 'Plank width'}</div>
             <div className="seg seg3" role="group" aria-label="Size">
               {sizes.map((v) => (
                 <button key={v} className={(floor.size ?? sizes[1]) === v ? 'active' : ''} onClick={() => pick({ size: v })}>{Math.round(v * 100)} cm</button>

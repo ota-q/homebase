@@ -83,13 +83,15 @@ export function floorTexture(f: FloorFinish, planAngle: number): { map: THREE.Ca
         g.fillRect(0, y * w, px, 1.5);
       }
     } else if (f.type === 'deck') {
-      // dark gaps underneath; each square tile has four slats with a gap between, running across or along
-      // in a checkerboard, and a slightly wider joint between tiles
+      // dark gaps underneath; each tile (its size as sold) is a mosaic parquet of four squares, two by two, each
+      // of four slats with a gap between, running across or along in a checkerboard; a wider joint between tiles
       g.fillStyle = shade(f.color, 0.28);
       g.fillRect(0, 0, px, px);
-      const t = size * kx, n = Math.round(px / t), slats = 4, gap = Math.max(2, t * 0.035), joint = gap * 1.4;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const x0 = i * t + joint / 2, y0 = j * t + joint / 2, s = t - joint, across = (i + j) % 2 === 0;
+      const t = size * kx, n = Math.round(px / t), slats = 4, gap = Math.max(1.5, t * 0.016), joint = gap * 1.8;
+      const q = (t - joint - gap) / 2;
+      for (let j = 0; j < n * 2; j++) for (let i = 0; i < n * 2; i++) {
+        const x0 = Math.floor(i / 2) * t + joint / 2 + (i % 2) * (q + gap), y0 = Math.floor(j / 2) * t + joint / 2 + (j % 2) * (q + gap);
+        const s = q, across = (i + j) % 2 === 0;
         const sw = (s - gap * (slats - 1)) / slats;
         for (let k = 0; k < slats; k++) {
           const o = k * (sw + gap);
