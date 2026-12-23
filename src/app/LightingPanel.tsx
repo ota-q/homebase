@@ -10,6 +10,7 @@ import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
 import { useTool } from '../store/useTool';
 import { byName } from '../lib/catalogSearch';
+import { anchorsOf, BULB_SPACING, bulbOf, moveAnchor, removeAnchor, sagOf, spacingOf, STRING_BULBS, stringBulbs, stringLength, type StringBulb } from '../lib/stringLights';
 
 /** A name the app gave it ("Pot light 3"), not one typed in: that follows the lamp's kind when the kind changes. */
 export const defaultName = (name: string) => ['Lamp', ...Object.values(FIXTURES).map((x) => x.label)].some((l) => new RegExp(`^${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(name));
@@ -66,7 +67,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
   const setFixture = (f: LampFixture) => {
     const floorY = plan ? plan.levels[levelAt(plan, lamp.position[1] - 0.4)]?.y ?? 0 : 0;
     const base: [number, number, number] = f === 'table' ? [lamp.position[0], floorY + 0.75, lamp.position[2]] : [lamp.position[0], floorY, lamp.position[2]];
-    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), ...GLOW_START[f], name: defaultName(lamp.name) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
+    up({ fixture: f, ...placeLamp(f, plan, base, [0, 1, 0]), ...(f === 'string' && !lamp.points?.length ? { position: [lamp.position[0], floorY + 2, lamp.position[2]] as [number, number, number], points: [[0, 0, 0], [1.5, 0, 0]] as [number, number, number][] } : {}), ...(f === 'luna' && !lamp.gradient ? { gradient: [...SUNSET_PRESETS[1].colors] as [string, string, string] } : {}), ...(f === 'galaxy' ? { gradient: [...GALAXY_PRESETS[0].colors] as [string, string, string] } : {}), ...GLOW_START[f], name: defaultName(lamp.name) ? `${FIXTURES[f].label} ${v.lamps.indexOf(lamp) + 1}` : lamp.name });
   };
   return (
     <>
@@ -117,7 +118,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
         <input id="power" type="range" min={0} max={20} step={0.5} value={lamp.intensity} onChange={(e) => up({ intensity: +e.target.value })} />
         <output>{lamp.intensity}</output>
       </div>
-      <div className="row">
+      {fixture !== 'string' && <><div className="row">
         <label htmlFor={'lsize' + lamp.id}>Size</label>
         <input id={'lsize' + lamp.id} type="range" min={0.4} max={2.5} step={0.05} value={lamp.scale ?? 1} onChange={(e) => up({ scale: +e.target.value === 1 ? undefined : +e.target.value })} />
         <output>{Math.round((lamp.scale ?? 1) * 100)}%</output>
@@ -126,7 +127,8 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
         <label htmlFor={'lturn' + lamp.id}>Turn</label>
         <input id={'lturn' + lamp.id} type="range" min={0} max={359} step={1} value={lampTurn(lamp, plan?.angle ?? 0)} onChange={(e) => up(turnLamp(lamp, +e.target.value, plan?.angle ?? 0))} />
         <output>{lampTurn(lamp, plan?.angle ?? 0)}°</output>
-      </div>
+      </div></>}
+      {fixture === 'string' && <StringControls lamp={lamp} up={up} />}
       {(fixture === 'strip' || fixture === 'track') && (
         <div className="row">
           <label htmlFor={'slen' + lamp.id}>Length</label>
@@ -221,6 +223,42 @@ function SunsetControls({ lamp, up, gradientOnly = false, luna = false }: { lamp
         </div>
       )}
       {!gradientOnly && <p className="note">{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</p>}
+    </>
+  );
+}
+
+/** String lights: on or off, the bulbs, how far apart, how slack, the cable, and each anchor's height. */
+function StringControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
+  const plan = usePlan((s) => s.plan), placing = useTool((s) => s.lampPlacing);
+  const anchors = anchorsOf(lamp), floorY = (y: number) => (plan ? plan.levels[levelAt(plan, y - 0.3)]?.y ?? 0 : 0);
+  const kind = bulbOf(lamp), sp = spacingOf(lamp), sag = Math.round(sagOf(lamp) * 100);
+  return (
+    <>
+      <Seg label="Light" value={lamp.off ? 'off' : 'on'} options={{ on: 'On', off: 'Off' }} onPick={(k) => up({ off: k === 'off' || undefined })} />
+      <Seg<StringBulb> label="Bulbs" value={kind} options={STRING_BULBS} onPick={(k) => up({ bulb: k, spacing: lamp.spacing === undefined || lamp.spacing === BULB_SPACING[kind] ? undefined : lamp.spacing })} />
+      <div className="row">
+        <label htmlFor={'sspace' + lamp.id}>Apart</label>
+        <input id={'sspace' + lamp.id} type="range" min={5} max={100} step={1} value={Math.round(sp * 100)} onChange={(e) => up({ spacing: +e.target.value / 100 === BULB_SPACING[kind] ? undefined : +e.target.value / 100 })} />
+        <output>{Math.round(sp * 100)} cm</output>
+      </div>
+      <div className="row">
+        <label htmlFor={'ssag' + lamp.id}>Sag</label>
+        <input id={'ssag' + lamp.id} type="range" min={0} max={40} step={1} value={sag} onChange={(e) => up({ sag: +e.target.value / 100 })} />
+        <output>{sag ? `${sag}%` : 'Tight'}</output>
+      </div>
+      <Seg label="Cable" value={lamp.cable === '#ecebe7' ? 'white' : 'black'} options={{ black: 'Black', white: 'White' }} onPick={(k) => up({ cable: k === 'white' ? '#ecebe7' : undefined })} />
+      <p className="note">{anchors.length < 2 ? 'Tap the spots it\'s fixed to.' : `${stringLength(lamp).toFixed(1)} m of cable, ${stringBulbs(lamp).length} bulbs.`}</p>
+      <div className="seglabel">Anchors</div>
+      {anchors.map((a, i) => (
+        <div key={i} className="row" style={{ alignItems: 'flex-end' }}>
+          <NumberField label={`${i + 1}: off floor`} value={Math.round((a[1] - floorY(a[1])) * 1000) / 1000} min={0} onCommit={(h) => up(moveAnchor(lamp, i, [a[0], floorY(a[1]) + h, a[2]]))} />
+          <button className="pill mini" disabled={anchors.length < 3} onClick={() => up(removeAnchor(lamp, i))}>Remove</button>
+        </div>
+      ))}
+      <div className="btnrow">
+        <button className="pill mini" aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Done' : 'Add anchors'}</button>
+      </div>
+      <p className="note">Tap to add anchors to the end of the string. Drag an orange anchor to move it, or set its height here.</p>
     </>
   );
 }
@@ -323,7 +361,7 @@ export function SelectedLamp({ lamp }: { lamp: Lamp }) {
   return (
     <>
       <div className="seglabel" style={{ marginTop: 14 }}>Selected light</div>
-      {placing && <p className="note">{FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.</p>}
+      {placing && <p className="note">{FIXTURES[lamp.fixture ?? 'bulb'].hint}{lamp.fixture === 'string' ? '.' : ' to put it there.'}</p>}
       <LampName key={lamp.id} lamp={lamp} />
       <LampControls lamp={lamp} />
       <div className="btnrow"><button className="pill mini" onClick={() => v.removeLamp(lamp.id)}>Remove light</button></div>

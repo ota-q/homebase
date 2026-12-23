@@ -10,6 +10,8 @@ import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
 import { CandleLamp, SaltLamp } from './GlowLamps';
 import { GalaxyLamp } from './GalaxyLamp';
+import { StringLights } from './StringLights';
+import { anchorsOf, stringBulbs } from '../lib/stringLights';
 
 export const lampColor = (l: Lamp) => (l.color ? new THREE.Color(l.color) : new THREE.Color().setRGB(...kelvinToRGB(l.kelvin), THREE.SRGBColorSpace));
 
@@ -122,6 +124,13 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'luna': { const [w, h] = l.across ? [LUNA_SIZE[1], LUNA_SIZE[0]] : [LUNA_SIZE[0], LUNA_SIZE[1]]; return [[0, 0, 0], [w + 0.02, h + 0.02, LUNA_SIZE[2] + 0.02]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
     case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
+    case 'string': {
+      // round the anchors and bulbs, from the first anchor
+      const pts = [...anchorsOf(l), ...stringBulbs(l)];
+      if (!pts.length) return [[0, 0, 0], [0.1, 0.1, 0.1]];
+      const lo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k])) - l.position[k] - 0.04), hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])) - l.position[k] + 0.04);
+      return [[(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]]];
+    }
     default: return [[0, 0, 0], [0.2, 0.2, 0.2]];
   }
 }
@@ -143,9 +152,9 @@ export function LampFixture({ l, selected, ghost = false }: { l: Lamp; selected:
   return (
     <group ref={root} userData={{ lampId: l.id }} position={A} scale={k}>
       <group position={[-A[0], -A[1], -A[2]]}>
-        <Fixture l={l} selected={false} />
+        <Fixture l={l} selected={l.fixture === 'string' && selected} />
         {selected && (
-          <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+          <group position={l.position} rotation={[0, l.fixture === 'string' ? 0 : l.yaw ?? 0, 0]}>
             <mesh position={c} raycast={noHit}>
               <boxGeometry args={size} />
               <meshBasicMaterial color="#ffb45c" transparent opacity={0.1} depthWrite={false} />
@@ -293,6 +302,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
         </group>
       );
     }
+    case 'string': return <StringLights key={key} l={l} c={c} selected={selected} />;
     case 'track': {
       // a ceiling rail with spot heads along it, each tipped a little to one side or the other
       const L = l.length ?? 1.5, n = Math.max(1, l.heads ?? Math.max(2, Math.round(L / 0.45)));

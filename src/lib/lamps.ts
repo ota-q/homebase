@@ -20,6 +20,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   galaxy: { label: 'Galaxy projector', hint: 'Tap a floor, table or shelf: it throws a drifting nebula and stars up onto the ceiling' },
   candle: { label: 'Candle', hint: 'Tap a table, shelf or the floor: a candle with a flickering flame (light it or put it out on its card)' },
   salt: { label: 'Salt lamp', hint: 'Tap a table, shelf or the floor: a glowing pink rock of salt on a wooden base' },
+  string: { label: 'String lights', hint: 'Tap each spot the string is fixed to (a wall, the ceiling, a railing or a hook), then Done' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -255,6 +256,8 @@ export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways'
  * An aimed light's target moves with it. Undefined when it can't go there.
  */
 export function slideLamp(plan: Floorplan, l: Lamp, to: Pt): Pick<Lamp, 'position' | 'target' | 'yaw'> | undefined {
+  // string lights move whole, anchors and all
+  if (l.fixture === 'string') return { position: [Math.round(to[0] * 1000) / 1000, l.position[1], Math.round(to[1] * 1000) / 1000] };
   const [x, y, z] = l.position, level = levelAt(plan, Math.min(y, l.mount ?? y) + 0.01);
   const rooms = plan.levels[level]?.rooms ?? [];
   let p: Pt = to, yaw = l.yaw;
@@ -288,7 +291,7 @@ export function slideLamp(plan: Floorplan, l: Lamp, to: Pt): Pick<Lamp, 'positio
 const standing = (l: Pick<Lamp, 'mount' | 'position'>) => l.mount !== undefined && l.mount < l.position[1];
 
 /** Recessed in the ceiling or a rail on it: there's no height to choose. */
-export const ceilingFixed = (l: Pick<Lamp, 'fixture'>) => l.fixture === 'pot' || l.fixture === 'track';
+export const ceilingFixed = (l: Pick<Lamp, 'fixture'>) => l.fixture === 'pot' || l.fixture === 'track' || l.fixture === 'string';
 
 function lampFloor(plan: Floorplan | undefined, l: Pick<Lamp, 'mount' | 'position'>) {
   const [, y] = l.position, low = Math.min(y, l.mount ?? y);
@@ -357,5 +360,6 @@ export const SALT_LIGHT = 0.13;
 export const GLOW_START: Partial<Record<LampFixture, Partial<Lamp>>> = {
   candle: { intensity: 0.15, kelvin: 1850, castShadow: false, candle: 'pillar' },
   salt: { intensity: 0.4, kelvin: 2000 },
+  string: { intensity: 2, kelvin: 2200, castShadow: false },
 };
 export const candleStyle = (l: Pick<Lamp, 'candle'>): CandleStyle => l.candle ?? 'pillar';

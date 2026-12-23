@@ -25,6 +25,7 @@ import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, tur
 import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { freshLamp, joinLampEdit, useView } from '../store/useView';
+import { addAnchor, anchorsOf, moveAnchor } from '../lib/stringLights';
 import { usePlan } from '../store/usePlan';
 import { useStitch } from '../store/useStitch';
 import { useTool, ACTION_TOOLS } from '../store/useTool';
@@ -162,6 +163,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       // in the Furniture tab a lamp held a moment drags, like a piece of furniture
       if (tool === 'furniture') {
         const lampId = lampUnder(first.object), t = useTool.getState();
+        // a picked string light's anchor drags at once, at its own height
+        if (lampId && typeof first.object.userData.anchor === 'number' && !t.lampPlacing) return dragAnchor(plan, lampId, first.object.userData.anchor as number, controls);
         if (lampId && !t.lampPlacing && !t.armed) return holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
       }
       if (!picks(tool) || useTool.getState().armed) return;
@@ -246,6 +249,34 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         const s = useView.getState(), cur = s.lamps.find((l) => l.id === id);
         const next = cur && slideLamp(plan, cur, to);
         if (next) s.updateLamp(id, next);
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        gl.domElement.style.cursor = '';
+        useView.getState().releaseLamps();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
+    // a string light's anchor slides level, at the height it's at (set its height in the light's settings)
+    const dragAnchor = (plan: Plan, id: string, i: number, controls: { enabled: boolean } | null) => {
+      const v = useView.getState(), l0 = v.lamps.find((l) => l.id === id), a0 = l0 && anchorsOf(l0)[i];
+      if (!l0 || !a0) return;
+      if (controls) controls.enabled = false;
+      gl.domElement.style.cursor = 'grabbing';
+      v.holdLamps();
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -a0[1]);
+      const move = (e: PointerEvent) => {
+        ray.setFromCamera(toNdc(e), camera);
+        if (!ray.ray.intersectPlane(plane, hit)) return;
+        let to: [number, number] = [hit.x, hit.z];
+        if (useView.getState().grid) to = snapToGrid(to, plan.angle, 0.1, gridOrigin(plan));
+        const cur = useView.getState().lamps.find((l) => l.id === id);
+        if (cur) useView.getState().updateLamp(id, moveAnchor(cur, i, [to[0], a0[1], to[1]]));
       };
       const up = () => {
         window.removeEventListener('pointermove', move);
@@ -469,17 +500,26 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="row"><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label} · {lampTurn(l, planAngle)}°</span></div>
+        <div className="row"><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
-          <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
-          <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
-          <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
+          {l.fixture === 'string' ? (
+            <>
+              <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Done' : 'Add anchors'}</button>
+              <button aria-pressed={!l.off} onClick={() => useView.getState().updateLamp(l.id, { off: l.off ? undefined : true })}>{l.off ? 'Light on' : 'Light off'}</button>
+            </>
+          ) : (
+            <>
+              <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
+              <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+              <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
+            </>
+          )}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${l.name}`} onClick={() => useView.getState().removeLamp(l.id)}>Delete</button>
         </div>
         {!ceilingFixed(l) && <div className="row" style={{ marginTop: 6 }}><LampLift lamp={l} /></div>}
         {more && <div className="cardopts"><LampControls lamp={l} card /></div>}
-        <small className="mute">Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap</small>
+        <small className="mute">{l.fixture === 'string' ? (placing ? 'Tap each spot it\'s fixed to, then Done' : 'Drag an orange anchor to move it; hold the string a moment, then drag to move it all') : 'Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap'}</small>
       </div>
     </Html>
   );
@@ -793,11 +833,18 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       // a light waiting to be put down goes where the tap lands, facing out from the surface
       const { selectedLamp, lamps, updateLamp } = useView.getState();
       if (!hit?.face) return;
-      useTool.getState().set({ lampPlacing: false });
       const lamp = lamps.find((l) => l.id === selectedLamp);
-      if (!lamp) return;
+      if (!lamp) return useTool.getState().set({ lampPlacing: false });
       const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       if (n.dot(e.ray.direction) > 0) n.negate();
+      if (lamp.fixture === 'string') {
+        // string lights take a tap for each anchor, a couple of cm off what's tapped, until Done
+        if (freshLamp.id === lamp.id) { joinLampEdit(); freshLamp.id = undefined; }
+        const at = hit.point.clone().addScaledVector(n, 0.02);
+        updateLamp(lamp.id, addAnchor(lamp, at.toArray() as [number, number, number]));
+        return;
+      }
+      useTool.getState().set({ lampPlacing: false });
       // a light just added goes down in the same undo step; one moved goes down as its own
       if (freshLamp.id === lamp.id) { joinLampEdit(); freshLamp.id = undefined; }
       updateLamp(lamp.id, placeLamp(lamp.fixture ?? 'bulb', plan, hit.point.toArray() as [number, number, number], n.toArray() as [number, number, number]));

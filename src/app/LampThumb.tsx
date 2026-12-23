@@ -76,6 +76,12 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
     case 'pot':
       body = <><rect x={12} y={18} width={76} height={6} fill="#d8d6d1" /><ellipse cx={50} cy={24} rx={11} ry={3} fill="#fff6dc" /><path d="M40 25 L22 86 L78 86 L60 25 Z" fill="url(#lgDown)" /></>;
       break;
+    case 'string':
+      // a cable drooping between two hooks, round bulbs hanging from it
+      body = <><path d="M8 24 Q50 62 92 24" fill="none" stroke="#3a3d42" strokeWidth={1.5} />
+        {[18, 34, 50, 66, 82].map((x) => { const t = (x - 8) / 84, y = 24 + 38 * 2 * t * (1 - t) * 1.0; return <g key={x}>{glow(x, y + 9, 12)}<rect x={x - 1.5} y={y} width={3} height={4} fill="#3a3d42" /><circle cx={x} cy={y + 9} r={5} fill="#fff1cf" stroke="#f0d9a6" strokeWidth={0.6} /></g>; })}
+        <circle cx={8} cy={24} r={2} fill="#6b7078" /><circle cx={92} cy={24} r={2} fill="#6b7078" /></>;
+      break;
     case 'track':
       body = <><rect x={12} y={18} width={76} height={5} rx={1} {...metal} />
         {[26, 50, 74].map((x, i) => <g key={x}><path d={`M${x - 10 + i * 4} 76 L${x - 3} 34 L${x + 3} 34 L${x + 10 + i * 4} 76 Z`} fill="url(#lgDown)" opacity={0.8} /><rect x={x - 1} y={23} width={2} height={5} fill="#6b7078" /><rect x={x - 4} y={27} width={8} height={9} rx={2} {...metal} /></g>)}</>;

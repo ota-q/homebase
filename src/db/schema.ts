@@ -72,13 +72,23 @@ export interface Lamp {
   off?: boolean;
   /** Candles: a pillar, a taper in a holder, or a tea light. */
   candle?: CandleStyle;
+  /** String lights: where the cable is fixed, from `position` (the first anchor, [0, 0, 0]), m. */
+  points?: [number, number, number][];
+  /** String lights: how much each span droops at its middle, as a share of its length. */
+  sag?: number;
+  /** String lights: how far apart the bulbs are, m. */
+  spacing?: number;
+  /** String lights: big clear globe bulbs, or small frosted ones. */
+  bulb?: 'globe' | 'frosted';
+  /** String lights: the cable's colour. */
+  cable?: string;
 }
 
 export type CandleStyle = 'pillar' | 'taper' | 'tea';
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt' | 'string';
 
 export interface LightingLook {
   id: Id;
