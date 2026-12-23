@@ -510,13 +510,15 @@ export function wallsFacing(edges: WallEdge[], cam: [number, number, number], pl
   // standing in a room, there's no wall between you and it
   if (plan?.levels.some((l) => cam[1] >= l.y && cam[1] <= l.y + l.height && l.rooms.some((r) => inside(r.outline, [x, z]) && !r.holes.some((h) => inside(h, [x, z]))))) return [];
   const outside = (e: WallEdge) => (x - e.a[0]) * e.out[0] + (z - e.a[1]) * e.out[1] > 0.02;
-  let best: WallEdge | undefined, near = Infinity;
+  let best: WallEdge | undefined, near = Infinity, facing = -Infinity;
   for (const e of edges) {
     if (!outside(e)) continue;
     const dx = e.b[0] - e.a[0], dz = e.b[1] - e.a[1], L2 = dx * dx + dz * dz || 1e-9;
     const t = Math.max(0, Math.min(1, ((x - e.a[0]) * dx + (z - e.a[1]) * dz) / L2));
     const d = Math.hypot(x - (e.a[0] + t * dx), z - (e.a[1] + t * dz));
-    if (d < near) { near = d; best = e; }
+    // past the end of two walls that meet at a corner, both are as near: the one facing you is the one in the way
+    const mx = x - (e.a[0] + e.b[0]) / 2, mz = z - (e.a[1] + e.b[1]) / 2, f = (mx * e.out[0] + mz * e.out[1]) / (Math.hypot(mx, mz) || 1);
+    if (d < near - 0.05 || (d <= near + 0.05 && f > facing)) { near = Math.min(near, d); best = e; facing = f; }
   }
   if (!best) return [];
   const b = best;

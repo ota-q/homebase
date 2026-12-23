@@ -27,4 +27,9 @@ describe('only the nearest wall see-through', () => {
     // above the house, looking down into it, the nearest side still goes
     expect(wallsFacing(edges, [3, 6, -2], plan).length).toBe(2);
   });
+  it('past a corner, picks the wall facing the camera, not the one side-on to it', () => {
+    // off the right end, a little in front of the front walls: the end wall (x = 8) faces the camera
+    const keys = wallsFacing(edges, [17, 4, -0.3], plan);
+    expect(line(keys).every((e) => e.a[0] === 8 && e.b[0] === 8)).toBe(true);
+  });
 });

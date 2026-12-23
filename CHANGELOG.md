@@ -8,6 +8,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Your own 3D models**: in Furniture, **Upload a .glb** of a piece of furniture. It's kept in this browser, added to the catalogue with a picture of it, at the size the file gives (models made in centimetres or millimetres are read as such), and ready to tap into a room. Placed, it moves, turns, stacks and resizes like any piece; if it lies the wrong way, **Stands** sets it upright. Publishing the house to share it sends your models along too, so the link shows them.
 
 ### Changed
+- **Walls → Nearest is quicker**: the house's walls stay merged into a few pieces (the faded ones and the rest) instead of one piece per wall, so the view draws about a quarter as much while it's on, and lit rooms with shadows no longer slow it down. And looking past a corner of the house, it now fades the wall facing you, not the one running away from you.
 - **Walls & paint** has moved from the Floors tab to the Walls tab. Picking a paint switches taps in 3D to painting; switch **A tap in 3D** back to **Picks** (or start putting in a door or window) to pick walls, doors and windows again. Under **Put on**, pick concrete, tile, wallpaper or wood (with its pattern, size and colour) instead of paint, then tap a wall (or the whole room's walls) or a ceiling to face it; paint tapped onto a faced wall takes the facing off.
 
 ### Added
