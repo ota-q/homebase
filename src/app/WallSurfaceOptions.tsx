@@ -22,11 +22,8 @@ export function WallSurfaceOptions({ level, room, r, loop, edge }: { level: numb
   const plan = usePlan((s) => s.plan)!, change = usePlan((s) => s.change);
   const key = `${loop}:${edge}`, own = r.wallLook?.[key];
   const [scope, setScope] = useState<'wall' | 'room'>(own ? 'wall' : r.look ? 'room' : 'wall');
-  const [busy, setBusy] = useState('');
   const look: WallLook = (scope === 'wall' ? own ?? r.look : r.look) ?? { kind: 'paint' };
   const put = (l: WallLook | undefined) => change(setWallLook(plan, level, room, loop, scope === 'wall' ? edge : undefined, l));
-  const edit = (patch: Partial<WallLook>) => put({ ...look, ...patch });
-  const kind = look.kind as FacedKind, def = look.kind === 'paint' ? undefined : WALL_LOOKS[kind];
   return (
     <>
       <div className="seglabel">Surface</div>
@@ -34,9 +31,22 @@ export function WallSurfaceOptions({ level, room, r, loop, edge }: { level: numb
         <button className={scope === 'wall' ? 'active' : ''} onClick={() => setScope('wall')}>This wall</button>
         <button className={scope === 'room' ? 'active' : ''} onClick={() => setScope('room')}>Whole room</button>
       </div>
+      <SurfacePicker look={look} onChange={(l) => put(l.kind === 'paint' && scope === 'room' ? undefined : l)} />
+      {scope === 'wall' && own && <button className="link" onClick={() => change(setWallLook(plan, level, room, loop, edge, undefined))}>Use the room's surface</button>}
+    </>
+  );
+}
+
+/** Paint, concrete, tile, wallpaper or wood, and that facing's pattern, size, colour, grout or picture. */
+export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l: WallLook) => void }) {
+  const [busy, setBusy] = useState('');
+  const edit = (patch: Partial<WallLook>) => onChange({ ...look, ...patch });
+  const kind = look.kind as FacedKind, def = look.kind === 'paint' ? undefined : WALL_LOOKS[kind];
+  return (
+    <>
       <div className="seg seg5" role="group" aria-label="Wall surface" style={{ marginTop: 6 }}>
         {(Object.keys(KINDS) as WallSurface[]).map((k) => (
-          <button key={k} className={look.kind === k ? 'active' : ''} aria-pressed={look.kind === k} onClick={() => put(k === 'paint' && scope === 'room' ? undefined : { kind: k, ...(k === 'wallpaper' && look.image ? { image: look.image, aspect: look.aspect } : {}) })}>{KINDS[k]}</button>
+          <button key={k} className={look.kind === k ? 'active' : ''} aria-pressed={look.kind === k} onClick={() => onChange({ kind: k, ...(k === 'wallpaper' && look.image ? { image: look.image, aspect: look.aspect } : {}) })}>{KINDS[k]}</button>
         ))}
       </div>
       {def && Object.keys(def.patterns).length > 0 && (
@@ -90,7 +100,6 @@ export function WallSurfaceOptions({ level, room, r, loop, edge }: { level: numb
         </div>
       )}
       {kind === 'wallpaper' && <p className="note">{busy || (look.image ? 'The picture repeats across the wall, one copy every repeat width.' : 'Upload a picture of the paper (one repeat of its pattern).')}</p>}
-      {scope === 'wall' && own && <button className="link" onClick={() => change(setWallLook(plan, level, room, loop, edge, undefined))}>Use the room's surface</button>}
     </>
   );
 }

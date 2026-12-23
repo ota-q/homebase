@@ -7,6 +7,7 @@ import { usePlan } from '../../store/usePlan';
 import { useTool } from '../../store/useTool';
 import { TileSize } from '../TileSize';
 import { Seg } from '../PieceOptions';
+import { SurfacePicker } from '../WallSurfaceOptions';
 
 /** The ceilings' material: paint (the Ceilings colour above), or concrete, wood or tile in a colour of their own. */
 function CeilingLook({ look, paint, onChange }: { look?: WallLook; paint: string; onChange: (l: WallLook | undefined) => void }) {
@@ -48,7 +49,10 @@ export function WallPaint() {
   const plan = usePlan((s) => s.plan)!, change = usePlan((s) => s.change);
   const paint = useTool((s) => s.paint), scope = useTool((s) => s.paintScope), painting = useTool((s) => s.painting), setTool = useTool((s) => s.set);
   // picking a paint starts painting: taps in 3D paint until it's switched off
-  const pickPaint = (c: string) => setTool({ paint: c, painting: true, wallKind: undefined, wall: undefined, item: undefined });
+  const surface = useTool((s) => s.surface) ?? { kind: 'paint' as const }, faced = surface.kind !== 'paint';
+  const start = { painting: true, wallKind: undefined, wall: undefined, item: undefined };
+  const pickPaint = (c: string) => setTool({ paint: c, ...start });
+  const pickSurface = (l: WallLook) => setTool({ surface: l.kind === 'paint' ? undefined : l, ...start });
   const style = plan.style ?? {};
   const setStyle = (patch: Partial<HomeStyle>) => {
     const next = { ...style, ...patch };
@@ -59,20 +63,23 @@ export function WallPaint() {
     <section>
       <details className="fold" open={painting || undefined}>
         <summary><h2>Walls & paint</h2></summary>
-        <p className="note">Pick a paint, then tap in 3D: a wall, the ceiling, trim, a door or frame, the stairs, or a piece of furniture. Switch painting off to pick walls, doors and windows again.</p>
+        <p className="note">Pick a paint or a material, then tap in 3D. Paint goes on a wall, the ceiling, trim, a door or frame, the stairs, or a piece of furniture; concrete, tile, wallpaper and wood go on walls and ceilings. Switch to Picks to pick walls, doors and windows again.</p>
         <Seg label="A tap in 3D" value={painting ? 'paint' : 'pick'} options={{ pick: 'Picks', paint: 'Paints' }} onPick={(k) => setTool({ painting: k === 'paint', ...(k === 'paint' ? { wallKind: undefined, wall: undefined, item: undefined } : {}) })} />
-        <div className="seglabel">A tap on a wall paints</div>
-        <div className="seg" role="group" aria-label="A tap on a wall paints">
+        <div className="seglabel">A tap on a wall covers</div>
+        <div className="seg" role="group" aria-label="A tap on a wall covers">
           <button className={scope === 'wall' ? 'active' : ''} aria-pressed={scope === 'wall'} onClick={() => setTool({ paintScope: 'wall' })}>This wall</button>
           <button className={scope === 'room' ? 'active' : ''} aria-pressed={scope === 'room'} onClick={() => setTool({ paintScope: 'room' })}>Whole room</button>
         </div>
-        <div className="swatches">
+        <div className="seglabel" style={{ marginTop: 10 }}>Put on</div>
+        <SurfacePicker look={surface} onChange={pickSurface} />
+        {!faced && <><div className="swatches" style={{ marginTop: 8 }}>
           {PAINTS.map(([name, c]) => (
             <button key={c} className={'sw' + (paint === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => pickPaint(c)} />
           ))}
           <label className="sw custom" title="Any colour"><input type="color" aria-label="Any paint colour" value={paint} onChange={(e) => pickPaint(e.target.value)} /></label>
         </div>
-        <p className="note">{PAINTS.find((p) => p[1] === paint)?.[0] ?? paint}</p>
+        <p className="note">{PAINTS.find((p) => p[1] === paint)?.[0] ?? paint}</p></>}
+        {faced && <p className="note">Tap a wall to face it{scope === 'room' ? ' (and the rest of the room\'s walls)' : ''}, or the ceiling to do every ceiling. Pick Paint to paint again; paint on a faced wall takes the facing off.</p>}
         <div className="seglabel" style={{ marginTop: 10 }}>Whole home</div>
         <ul className="list stylelist">
           {PARTS.map(([k, label, dflt]) => (

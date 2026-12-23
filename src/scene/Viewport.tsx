@@ -4,7 +4,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { setZone, zoneAt } from '../lib/zones';
-import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
 import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItemKind } from '../lib/openings';
 import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
@@ -791,8 +791,11 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     // the paint picked in the Walls tab goes onto what was tapped
     const paintAt = (plan: Plan, hit: THREE.Intersection) => {
         const paint = useTool.getState().paint, change = usePlan.getState().change;
+        const facing = useTool.getState().surface, faced = !!facing && facing.kind !== 'paint';
+        const m0 = hit.object.userData.material as string | undefined;
         let o: THREE.Object3D | null = hit.object;
         while (o && !o.userData.furnitureId) o = o.parent;
+        if (o && faced) return onMessage('Concrete, tile, wallpaper and wood go on walls and ceilings. Pick Paint to paint a piece.');
         if (o) {
           const id = o.userData.furnitureId as string, f = (plan.furniture ?? []).find((x) => x.id === id);
           change({ ...plan, furniture: (plan.furniture ?? []).map((x) => (x.id === id ? { ...x, color: paint } : x)) });
@@ -800,7 +803,9 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         }
         const m = hit.object.userData.material as string | undefined, surf = hit.object.userData.surface as string | undefined;
         const p: [number, number] = [hit.point.x, hit.point.z];
-        if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint } }); return onMessage('Ceilings painted.'); }
+        if (surf === 'ceiling' && faced) { change({ ...plan, style: { ...plan.style, ceilingLook: facing } }); return onMessage('Ceilings done.'); }
+        if (surf === 'ceiling') { change({ ...plan, style: { ...plan.style, ceiling: paint, ceilingLook: undefined } }); return onMessage('Ceilings painted.'); }
+        if (faced && (m0?.startsWith('stair') || m0 === 'rail' || m0 === 'trim' || m0 === 'door' || m0 === 'frame' || m0 === 'glass' || m0 === 'frosted' || m0 === 'mirror')) return onMessage('Concrete, tile, wallpaper and wood go on walls and ceilings. Pick Paint for this.');
         if (m?.startsWith('stair')) {
           const st = stairAt(plan, hit.point);
           if (st) {
@@ -823,13 +828,20 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         let room = plan.levels[wl].rooms.findIndex((r) => inRoom(r, [near.x, near.z]));
         if (room < 0) room = w.ref.room;
         const r = plan.levels[wl].rooms[room];
-        if (useTool.getState().paintScope === 'room') {
-          change(setRoom(plan, wl, room, { paint, wallPaint: undefined }));
+        const whole = useTool.getState().paintScope === 'room', e2 = whole ? undefined : nearestEdge(r, p);
+        if (!whole && !e2) return;
+        if (faced) {
+          change(setWallLook(plan, wl, room, e2?.loop ?? -1, e2?.edge, facing));
+          return onMessage(`${r.name ?? 'Room'}: ${whole ? 'walls' : 'one wall'} done.`);
+        }
+        // paint takes off any facing there (tile, wood…), or it wouldn't show
+        if (whole) {
+          change(setWallLook(setRoom(plan, wl, room, { paint, wallPaint: undefined }), wl, room, -1, undefined, undefined));
           return onMessage(`${r.name ?? 'Room'}: walls painted.`);
         }
-        const e2 = nearestEdge(r, p);
-        if (!e2) return;
-        change(paintWall(plan, wl, room, e2.loop, e2.edge, paint));
+        let next = paintWall(plan, wl, room, e2!.loop, e2!.edge, paint);
+        if (r.look || r.wallLook?.[`${e2!.loop}:${e2!.edge}`]) next = setWallLook(next, wl, room, e2!.loop, e2!.edge, r.look ? { kind: 'paint' } : undefined);
+        change(next);
         return onMessage(`${r.name ?? 'Room'}: one wall painted.`);
     };
     if (tool === 'walls' && useTool.getState().painting) {

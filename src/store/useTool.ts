@@ -1,3 +1,4 @@
+import type { WallLook } from '../lib/floorplan';
 import { keep } from '../lib/keepStorage';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -41,12 +42,14 @@ interface ToolState {
   floor: FloorFinish;
   /** Walls tab: the paint a tap puts on. */
   paint: string;
+  /** Walls tab: what a tap puts on a wall: paint (the paint above), or concrete, tile, wallpaper or wood. */
+  surface?: WallLook;
   /** Walls tab: taps in 3D paint (instead of picking walls, doors and windows). */
   painting?: boolean;
   /** Walls tab: a tap on a wall paints just that wall, or all the room's walls. */
   paintScope: 'wall' | 'room';
   pick: (t: Tool) => void;
-  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing' | 'wallKind' | 'painting' | 'paint'>>) => void;
+  set: (patch: Partial<Pick<ToolState, 'armed' | 'selected' | 'stair' | 'stairDraft' | 'panel' | 'floor' | 'paint' | 'paintScope' | 'wall' | 'item' | 'lampPlacing' | 'wallKind' | 'painting' | 'surface'>>) => void;
 }
 
 export const useTool = create<ToolState>()(
