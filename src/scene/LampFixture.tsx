@@ -1,3 +1,6 @@
+import { AGAINST, outlineWallGap } from '../lib/furnitureMove';
+import { levelAt } from '../lib/planEdit';
+import type { Floorplan } from '../lib/floorplan';
 import { useMemo, useRef } from 'react';
 import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
@@ -107,6 +110,21 @@ const noHit = () => null;
 const PUCK_TURN: Record<PuckFacing, number> = { down: 0, up: Math.PI, wall: -Math.PI / 2 };
 
 /** Roughly the space a lamp's fixture takes, from its light's position (in its own turned frame): centre and size. */
+/** Is a light against a wall (or on one): its own outline within a quarter of an inch of a wall of its room? */
+export function lampAgainstWall(plan: Floorplan, l: Lamp): boolean {
+  const g = outlineWallGap(plan, levelAt(plan, Math.min(l.position[1], l.mount ?? l.position[1]) + 0.01), [l.position[0], l.position[2]], lampOutline(l));
+  return g !== undefined && g <= AGAINST;
+}
+
+/** A light's outline on the floor (its box seen from above, turned with it), world x/z. */
+export function lampOutline(l: Lamp): [number, number][] {
+  const [c, s] = lampBounds(l), yaw = l.yaw ?? 0, cos = Math.cos(yaw), sin = Math.sin(yaw);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => {
+    const x = c[0] + (i * s[0]) / 2, z = c[2] + (k * s[2]) / 2;
+    return [l.position[0] + cos * x + sin * z, l.position[2] - sin * x + cos * z] as [number, number];
+  });
+}
+
 export function lampBounds(l: Lamp): [[number, number, number], [number, number, number]] {
   const f = l.fixture ?? 'bulb', y = l.position[1], mount = l.mount ?? y, L = l.length ?? 1.5;
   switch (f) {

@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import type { Floorplan } from '../src/lib/floorplan';
 import { extent, laidSize, layBox, lieRotation, placeFurniture, type Furniture } from '../src/lib/furniture';
 import { againstWall } from '../src/lib/furnitureMove';
-import { lampAgainstWall, lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_STAND, SUNSET_TILT, sunsetColors, sunsetDir, turnLamp } from '../src/lib/lamps';
+import { lampTurn, placeLamp, SUNSET_PRESETS, SUNSET_STAND, SUNSET_TILT, sunsetColors, sunsetDir, turnLamp } from '../src/lib/lamps';
 import { applyGhost, GHOST_OPACITY } from '../src/scene/ghost';
+import { lampAgainstWall } from '../src/scene/LampFixture';
+import { AGAINST } from '../src/lib/furnitureMove';
 
 const plan: Floorplan = { angle: 0.3, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
 const flat: Floorplan = { ...plan, angle: 0 };
@@ -27,13 +29,22 @@ describe('turning lamps', () => {
 describe('against the wall', () => {
   const desk: Furniture = { id: 'd', name: 'Desk', shape: 'desk', level: 0, at: [2, 0.31], angle: 0, size: [1.2, 0.75, 0.6], color: '#888' };
   it('finds pieces touching a wall, not ones out in the room', () => {
-    expect(againstWall(flat, desk)).toBe(true);
+    expect(againstWall(flat, { ...desk, at: [2, 0.3] })).toBe(true);
+    expect(againstWall(flat, { ...desk, at: [2, 0.3 + AGAINST - 0.001] })).toBe(true);
+    // a centimetre off the wall is out in the room: it stays solid
+    expect(againstWall(flat, desk)).toBe(false);
     expect(againstWall(flat, { ...desk, at: [2, 1.5] })).toBe(false);
     expect(againstWall(flat, { ...desk, at: [20, 20] })).toBe(false);
   });
   it('finds lamps on or by a wall', () => {
-    expect(lampAgainstWall(flat, { position: [2, 1.6, 0.12] })).toBe(true);
-    expect(lampAgainstWall(flat, { position: [2, 1.6, 1.5], mount: 0 })).toBe(false);
+    // put on a wall by a tap: a sconce, a light strip
+    for (const f of ['sconce', 'strip'] as const) {
+      const at = placeLamp(f, flat, [2, 1.6, 0], [0, 0, 1]);
+      expect(lampAgainstWall(flat, { id: 'l', name: 'L', intensity: 1, kelvin: 2700, castShadow: false, kind: 'point', fixture: f, position: at.position, yaw: at.yaw, mount: at.mount, length: at.length })).toBe(true);
+    }
+    expect(lampAgainstWall(flat, { id: 'l', name: 'L', intensity: 1, kelvin: 2700, castShadow: false, kind: 'point', fixture: 'floor', position: [2, 1.6, 1.5], mount: 0 })).toBe(false);
+    // a floor lamp a few centimetres off the wall stays solid
+    expect(lampAgainstWall(flat, { id: 'l', name: 'L', intensity: 1, kelvin: 2700, castShadow: false, kind: 'point', fixture: 'floor', position: [2, 1.6, 0.3], mount: 0 })).toBe(false);
   });
 });
 

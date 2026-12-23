@@ -7,8 +7,7 @@ import { sunAt, today } from '../lib/site';
 import { usePlan } from '../store/usePlan';
 import { byNearWall, useNearWalls } from './nearWalls';
 import { useView } from '../store/useView';
-import { LampFixture } from './LampFixture';
-import { lampAgainstWall } from '../lib/lamps';
+import { LampFixture, lampAgainstWall } from './LampFixture';
 import { useTool } from '../store/useTool';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
@@ -64,8 +63,9 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         useTool.getState().set({ selected: undefined, stair: undefined, item: undefined });
         useView.getState().set({ selectedLamp: o.userData.lampId as string });
       }}>
-        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'furniture' && l.id === selectedLamp} ghost={see ? !!plan && lampAgainstWall(plan, l) : walls === 'near' && byNearWall(near.keys, near.edges, [l.position[0], l.position[2]], 0.25, l.position[1])} />)}
+        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'furniture' && l.id === selectedLamp} ghost={see ? !!plan && lampAgainstWall(plan, l) : walls === 'near' && !!plan && lampAgainstWall(plan, l) && byNearWall(near.keys, near.edges, [l.position[0], l.position[2]], 0.25, l.position[1])} />)}
       </group>
     </>
   );
 }
+

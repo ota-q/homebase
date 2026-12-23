@@ -42,9 +42,16 @@ function segDist(p: Pt, a: Pt, b: Pt): number {
 
 /** The gap between a piece and the nearest wall (or column) of the room it stands in, m; undefined outside rooms. */
 export function wallGap(plan: Floorplan, f: Furniture): number | undefined {
-  const room = plan.levels[f.level]?.rooms[roomAt(plan, f.level, f.at)];
+  return outlineWallGap(plan, f.level, f.at, footprint(f));
+}
+
+/** The gap between an outline on the floor (fp, around `at`) and the nearest wall of the room `at` is in, m. */
+export function outlineWallGap(plan: Floorplan, level: number, at: Pt, fp: Pt[]): number | undefined {
+  const room = plan.levels[level]?.rooms[roomAt(plan, level, at)];
   if (!room) return undefined;
-  const fp = footprint(f), edges = (pts: Pt[]) => pts.map((a, i) => [a, pts[(i + 1) % pts.length]] as [Pt, Pt]);
+  // reaching into (or through) a wall: right up against it
+  if (fp.some((c) => !inRoom(room, c))) return 0;
+  const edges = (pts: Pt[]) => pts.map((a, i) => [a, pts[(i + 1) % pts.length]] as [Pt, Pt]);
   let best = Infinity;
   for (const loop of [room.outline, ...room.holes]) {
     for (const [a, b] of edges(loop)) {
@@ -111,8 +118,11 @@ export function nearCentre(f: Furniture, p: Pt, share = 0.6): boolean {
   return Math.abs(x) <= hw && Math.abs(z) <= hd;
 }
 
-/** Does the piece stand against a wall (or hang on one): within 5 cm of a wall of its room? */
+/** Closer to a wall than this (a quarter of an inch, m) and a piece is against it: see-through walls take it with them. */
+export const AGAINST = 0.00635;
+
+/** Does the piece stand against a wall (or hang on one): within a quarter of an inch of a wall of its room? */
 export function againstWall(plan: Floorplan, f: Furniture): boolean {
   const g = wallGap(plan, f);
-  return g !== undefined && g <= 0.05;
+  return g !== undefined && g <= AGAINST;
 }

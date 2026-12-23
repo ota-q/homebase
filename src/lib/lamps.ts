@@ -113,7 +113,8 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       // runs along the wall it's on (or the nearest), just off its face
       // a strip's length is its local x; turned by the wall's facing it runs along the wall (three turns the other way to the plan)
       const along = onWall ? facing : -(plan?.angle ?? 0);
-      const off = onWall ? 0.03 : 0;
+      // stuck flat on the wall (half its thickness out)
+      const off = onWall ? 0.006 : 0;
       return { position: [x + n[0] * off, y + (n[1] < -0.6 ? -0.012 : 0.012), z + n[2] * off], yaw: along, length: 1.5, mount: y };
     }
     default: return { position: [x + n[0] * 0.2, y + n[1] * 0.2, z + n[2] * 0.2] };
@@ -137,12 +138,6 @@ export function turnLamp(l: Pick<Lamp, 'yaw' | 'position' | 'target'>, degrees: 
   const r = (n: number) => Math.round(n * 1000) / 1000;
   // three's rotation.y: x' = x cos + z sin, z' = −x sin + z cos
   return { yaw, target: [r(x + dx * c + dz * s), l.target[1], r(z - dx * s + dz * c)] };
-}
-
-/** Is the lamp fixed to a wall or standing against one (within 20 cm of its face)? */
-export function lampAgainstWall(plan: Floorplan, l: Pick<Lamp, 'position' | 'mount'>): boolean {
-  const [x, y, z] = l.position, level = levelAt(plan, Math.min(y, l.mount ?? y) + 0.01);
-  return !!nearestWall(plan, level, [x, z], 0.2);
 }
 
 // ---- sunset lamps

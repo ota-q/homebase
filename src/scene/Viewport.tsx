@@ -21,7 +21,7 @@ import { ceilingFixed, ceilingLift, FIXTURES, lampTurn, placeLamp, slideLamp, tu
 import { LampControls, LampLift } from '../app/LightingPanel';
 import { lampBounds } from './LampFixture';
 import { NearWalls, byNearWall, useNearWalls } from './nearWalls';
-import { againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
+import { AGAINST, againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { freshLamp, joinLampEdit, useView } from '../store/useView';
@@ -386,7 +386,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     <group>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
-        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} ghost={see ? againstWall(plan, shown) : walls === 'near' && byNearWall(near.keys, near.edges, shown.at, Math.max(shown.size[0], shown.size[2]) / 2 + 0.08, (plan.levels[f.level]?.y ?? 0) + (shown.lift ?? 0) + 0.05)} />;
+        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} ghost={see ? againstWall(plan, shown) : walls === 'near' && againstWall(plan, shown) && byNearWall(near.keys, near.edges, shown.at, Math.max(shown.size[0], shown.size[2]) / 2 + 0.08, (plan.levels[f.level]?.y ?? 0) + (shown.lift ?? 0) + 0.05)} />;
       })}
       {draft?.copy && <FurniturePiece key={draft.copy.id} f={{ ...draft.copy, at: draft.at }} y={plan.levels[draft.copy.level]?.y ?? 0} selected />}
       {chip && <PieceChip plan={plan} f={chip} leaving={leaving} />}
@@ -543,7 +543,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
           <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
-          <dt>Nearest wall</dt><dd>{gap === undefined ? 'not in a room' : gap < 0.005 ? 'against it' : L(gap)}</dd>
+          <dt>Nearest wall</dt><dd>{gap === undefined ? 'not in a room' : gap <= AGAINST ? 'against it' : L(gap)}</dd>
         </dl>
         <div className="row">
           <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
