@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
@@ -448,6 +448,12 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>
       <LightOptions piece={piece} edit={edit} compact={compact} />
+      {ikeaDoored(piece) && (
+        <>
+          <Seg<"model" | "drawn"> label="Doors" value="model" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'drawn' && edit(ikeaDrawn(piece, true))} />
+          {!compact && <p className="note">IKEA's model has its doors built in. Drawn simply, at the same size, each door can stand open or come off to show the shelves.</p>}
+        </>
+      )}
       {piece.shape !== 'rug' && (
         <>
           <div className="seglabel">Stands</div>
@@ -610,11 +616,27 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           {piece.shape === 'drawers' && <Stepper label="Rows of drawers" value={drawerRows(piece)} min={1} max={Math.max(1, Math.floor((piece.size[1] - 0.08) / 0.1))} auto={piece.rows === undefined} onSet={(n) => edit({ rows: n })} />}
         </>
       )}
+      {TOP_HUNG.includes(piece.shape) && <Fronts piece={piece} edit={edit} compact={compact} />}
       {TOP_HUNG.includes(piece.shape) && (
         <Seg label="Hinges" value={piece.hinge === 'top' ? 'top' : 'side'} options={{ side: 'Side', top: 'Top' }} onPick={(k) => edit({ hinge: k === 'top' ? 'top' : undefined })} />
       )}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
+  );
+}
+
+/** A cabinet's doors, each shut, open or taken off to show the shelves inside. */
+function Fronts({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const n = doorsOf(piece);
+  return (
+    <>
+      {piece.ikeaWas && <Seg<"model" | "drawn"> label="Drawn as" value="drawn" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'model' && edit(ikeaDrawn(piece, false))} />}
+      {Array.from({ length: n }, (_, k) => (
+        <Seg<Front> key={k} label={n === 1 ? 'Door' : `Door ${k + 1}${k === 0 ? ' (left)' : k === n - 1 ? ' (right)' : ''}`} value={piece.fronts?.[k] ?? 'shut'} options={FRONTS}
+          onPick={(v) => edit({ fronts: setFront(piece.fronts, n, k, v) })} />
+      ))}
+      {!compact && <p className="note">Off takes a door away (as when you've left some off), to show the shelves inside.</p>}
+    </>
   );
 }
 

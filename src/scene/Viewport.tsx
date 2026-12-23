@@ -13,7 +13,7 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { arrowStep, fmtLen } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { laidSize, MOUNTED, placeFurniture, powered, type Furniture } from '../lib/furniture';
+import { doorsOf, laidSize, MOUNTED, placeFurniture, powered, TOP_HUNG, type Front, type Furniture } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight } from '../lib/pieceLight';
 import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
 import { PieceOptions } from '../app/PieceOptions';
@@ -512,7 +512,13 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
             const open = (f.opened ?? []).includes(d);
             return <button key={d} aria-pressed={open} onClick={() => set({ opened: toggleDoor(f.opened, d, !open) })}>{(open ? 'Shut ' : 'Open ') + d}</button>;
           })}
-          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'cooktop' ? 'Burners ' : f.shape === 'fridge' || pieceLight(f) ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
+          {TOP_HUNG.includes(f.shape) && !f.ikea && (() => {
+            // open or shut the doors still on it (doors taken off stay off)
+            const n = doorsOf(f), open = !!f.fronts?.slice(0, n).includes('open');
+            const next = Array.from({ length: n }, (_, k): Front => (f.fronts?.[k] === 'off' ? 'off' : open ? 'shut' : 'open'));
+            return <button aria-pressed={open} onClick={() => set({ fronts: next.some((x) => x !== 'shut') ? next : undefined })}>{open ? 'Shut doors' : 'Open doors'}</button>;
+          })()}
+          {powered(f) && <button aria-pressed={!!f.screenOn} onClick={() => set({ screenOn: !f.screenOn })}>{(f.shape === 'humidifier' ? 'Mist ' : f.shape === 'cooktop' ? 'Burners ' : f.shape === 'fridge' || f.shape === 'keyboard' || pieceLight(f) ? 'Light ' : 'Screen ') + (f.screenOn ? 'off' : 'on')}</button>}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>

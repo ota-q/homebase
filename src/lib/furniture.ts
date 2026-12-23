@@ -15,7 +15,7 @@ export type Shape =
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush'
-  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall';
+  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -42,6 +42,7 @@ export const SHAPES: Record<Shape, string> = {
   surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
   subwoofer: 'Subwoofer (a down-firing cube on feet)', cooktop: 'Glass cooktop or hob (sits on a counter)',
   guitar: 'Guitar on a floor stand', guitarwall: 'Guitar hung on the wall from a hanger arm',
+  keyboard: 'Computer keyboard', trackpad: 'Trackpad or touchpad', printer3d: '3D printer (with a filament box on top)',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
@@ -160,7 +161,36 @@ export interface Furniture {
   hinge?: Hinge;
   /** An integrated fridge's doors that stand open. */
   opened?: FridgeDoor[];
+  /** Cabinets: each door across, left to right, shut (unset), standing open, or taken off to show the shelves. */
+  fronts?: Front[];
+  /** An IKEA piece drawn simply (so its doors open and come off): the IKEA product it was, and its kind then. */
+  ikeaWas?: { id: string; shape: Shape };
 }
+
+/** A cabinet door: shut, standing open, or taken off. */
+export type Front = 'shut' | 'open' | 'off';
+export const FRONTS: Record<Front, string> = { shut: 'Shut', open: 'Open', off: 'Off' };
+/** How far an open cabinet door swings out (a flap hung from the top lifts up), radians. */
+export const FRONT_SWING = (100 * Math.PI) / 180, FLAP_LIFT = (92 * Math.PI) / 180;
+/** Door `k` set to `to`, the rest as they were (unset when every door is shut). */
+export function setFront(fronts: Front[] | undefined, n: number, k: number, to: Front): Front[] | undefined {
+  const next = Array.from({ length: n }, (_, i) => (i === k ? to : fronts?.[i] ?? 'shut'));
+  return next.some((x) => x !== 'shut') ? next : undefined;
+}
+/** IKEA pieces that can be drawn simply as a cabinet, so their doors open and come off (their own model's can't). */
+export const ikeaDoored = (f: { shape: Shape; name: string }) =>
+  ['tv', 'cabinet', 'wallcab', 'console', 'counter', 'sink', 'vanity'].includes(f.shape) || /\b(door|doors|cabinet|bench|sideboard|cupboard|wardrobe|storage|unit)\b/i.test(f.name);
+/** The change that draws an IKEA piece simply (a cabinet, about 60 cm a door) or puts its own model back. */
+export function ikeaDrawn(f: Pick<Furniture, 'ikea' | 'ikeaWas' | 'shape' | 'size'>, drawn: boolean): Partial<Furniture> {
+  if (drawn && f.ikea) {
+    const shape: Shape = f.shape === 'wallcab' || f.shape === 'sink' || f.shape === 'vanity' || f.shape === 'counter' ? f.shape : 'cabinet';
+    return { ikea: undefined, ikeaWas: { id: f.ikea, shape: f.shape }, shape, doors: Math.max(1, Math.min(maxDoors(f.size[0]), Math.round(f.size[0] / 0.6))), fronts: undefined };
+  }
+  if (!drawn && f.ikeaWas) return { ikea: f.ikeaWas.id, shape: f.ikeaWas.shape, ikeaWas: undefined, doors: undefined, fronts: undefined };
+  return {};
+}
+/** Any door not shut. */
+export const anyFrontAjar = (f: { fronts?: Front[] }) => !!f.fronts?.some((x) => x && x !== 'shut');
 
 /** Where doors hang: from their side (unset), from the top, or an integrated fridge's on its left or right. */
 export type Hinge = 'top' | 'left' | 'right';
@@ -410,6 +440,9 @@ export const CATALOG: FurnitureType[] = [
   { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
   { id: 'signarrow', name: 'Arrow sign', shape: 'sign', variant: 'ahead', size: [0.6, 0.6, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'speaker', name: 'Wall speaker on a bracket', shape: 'speaker', size: [0.17, 0.35, 0.36], color: '#1c1d20', lift: 1.7, pitch: 10 },
+  { id: 'keyboard', name: 'Mechanical keyboard (clear case, lights up)', shape: 'keyboard', size: [0.38, 0.042, 0.125], color: '#1c1d20', lift: 0.75 },
+  { id: 'trackpad', name: 'Trackpad', shape: 'trackpad', size: [0.16, 0.011, 0.115], color: '#d4d6d9', lift: 0.75 },
+  { id: 'printer3d', name: '3D printer with filament box (combo)', shape: 'printer3d', size: [0.4, 0.66, 0.48], color: '#3b3d41' },
   { id: 'guitar', name: 'Classical guitar (on a stand)', shape: 'guitar', size: [0.4, 1.07, 0.34], color: '#dda45c' },
   { id: 'guitarwall', name: 'Classical guitar (wall hanger)', shape: 'guitarwall', size: [0.37, 1.02, 0.15], color: '#dda45c', lift: 0.9 },
   { id: 'surround', name: 'Rear speaker (wall mount)', shape: 'surround', size: [0.15, 0.24, 0.15], color: '#2f3034', lift: 1.75 },
@@ -544,7 +577,7 @@ export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie; ro
 
 /** The space a piece takes standing upright, as made. */
 export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
-  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' || f.shape === 'surround' ? f.swivel : 0]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' || f.shape === 'surround' ? f.swivel : 0, f.fronts]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -660,6 +693,10 @@ export interface Part {
   lit?: string;
   /** a cooktop's burner: glows red while the piece is on, dark glass when it's off */
   heat?: boolean;
+  /** cabinets: part of door `door` (left to right), which can open or come off */
+  door?: number;
+  /** cabinets: the solid carcass behind the doors, drawn hollow with shelves when a door isn't shut */
+  body?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -706,9 +743,74 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number }): Part[] {
+type PartsOf = Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[] };
+export function furnitureParts(f: PartsOf): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
+  const parts = shapeParts(f);
+  return anyFrontAjar(f) && TOP_HUNG.includes(f.shape) ? withFronts(parts, f.fronts!, f.hinge === 'top', f.shape !== 'sink' && f.shape !== 'vanity') : parts;
+}
+
+/** Part of door `k`: its front and its handle. */
+const ofDoor = (k: number, ps: Part[]): Part[] => ps.map((p) => ({ ...p, door: k }));
+
+/**
+ * A cabinet with some doors open or off: those doors swung out on their hinges (or up, hung from the top) or gone,
+ * and the carcass drawn hollow, with a divider between each pair of doors and shelves inside.
+ */
+export function withFronts(parts: Part[], fronts: Front[], top: boolean, shelves: boolean): Part[] {
+  const slab = new Map<number, Part>(), grips = new Map<number, number[]>();
+  for (const p of parts) {
+    if (p.door === undefined) continue;
+    const s = slab.get(p.door);
+    if (p.kind === 'box' && (!s || p.s[0] * p.s[1] > s.s[0] * s.s[1])) { if (s) grips.set(p.door, [...(grips.get(p.door) ?? []), s.c[0]]); slab.set(p.door, p); }
+    else grips.set(p.door, [...(grips.get(p.door) ?? []), p.c[0]]);
+  }
+  const ks = [...slab.keys()].sort((a, b) => a - b);
+  // the hinge is on the edge away from the handle (no handle: the outer edge)
+  const hingeLeft = new Map(ks.map((k) => {
+    const d = slab.get(k)!, g = grips.get(k);
+    const at = g?.length ? g.reduce((a, b) => a + b, 0) / g.length - d.c[0] : -d.c[0];
+    return [k, Math.abs(at) < 1e-4 ? d.c[0] <= 0 : at > 0] as const;
+  }));
+  const out: Part[] = [];
+  for (const p of parts) {
+    if (p.body) { out.push(...hollowCarcass(p, ks.map((k) => slab.get(k)!), ks.map((k) => hingeLeft.get(k)!), shelves, top)); continue; }
+    if (p.door === undefined) { out.push(p); continue; }
+    const st = fronts[p.door] ?? 'shut', d = slab.get(p.door)!;
+    if (st === 'off') continue;
+    if (st === 'shut') { out.push(p); continue; }
+    const zb = d.c[2] - d.s[2] / 2;
+    if (top) out.push(turnAbout(p, [d.c[0], d.c[1] + d.s[1] / 2, zb], -FLAP_LIFT, 0));
+    else {
+      const left = hingeLeft.get(p.door)!;
+      out.push(turnAbout(p, [d.c[0] + (left ? -1 : 1) * d.s[0] / 2, d.c[1], zb], 0, left ? -FRONT_SWING : FRONT_SWING));
+    }
+  }
+  return out;
+}
+
+/** A solid carcass box as panels (back, sides, top and bottom), with dividers between bays and shelves in them. */
+function hollowCarcass(b: Part, doors: Part[], hingeLeft: boolean[], shelves: boolean, top: boolean): Part[] {
+  const t = 0.016, [cx, cy, cz] = b.c, [sx, sy, sz] = b.s, x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2;
+  const panel = (c: [number, number, number], s: [number, number, number], tone = b.tone): Part => ({ ...b, c, s, tone, round: undefined, body: undefined });
+  const out: Part[] = [
+    panel([cx, cy, z0 + t / 2], [sx, sy, t], b.tone * 0.9),
+    panel([x0 + t / 2, cy, cz], [t, sy, sz]), panel([x1 - t / 2, cy, cz], [t, sy, sz]),
+    panel([cx, y0 + t / 2, cz], [sx, t, sz]), panel([cx, y1 - t / 2, cz], [sx, t, sz]),
+  ];
+  // a divider where two doors meet unless they're a pair opening from the middle (or flaps side by side)
+  for (let i = 0; i < doors.length - 1; i++) {
+    if (!top && hingeLeft[i] && !hingeLeft[i + 1]) continue;
+    const x = (doors[i].c[0] + doors[i].s[0] / 2 + doors[i + 1].c[0] - doors[i + 1].s[0] / 2) / 2;
+    if (x > x0 + t && x < x1 - t) out.push(panel([x, cy, cz], [t, sy - 2 * t, sz - t]));
+  }
+  const inner = sy - 2 * t, n = !shelves || inner < 0.3 ? 0 : Math.max(1, Math.round(inner / 0.35) - 1);
+  for (let i = 1; i <= n; i++) out.push(panel([cx, y0 + t + (inner * i) / (n + 1), cz + 0.005], [sx - 2 * t, t, sz - t - 0.02], b.tone * 0.97));
+  return out;
+}
+
+function shapeParts(f: PartsOf): Part[] {
   const [w, h, d] = f.size, box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1): Part => ({ kind: 'box', c: [cx, cy, cz], s: [sx, sy, sz], tone });
   /** a soft, rounded box */
   const pad = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, tone = 1, round = 0.05): Part => ({ ...box(cx, cy, cz, sx, sy, sz, tone), round, soft: true, cloth: 'weave' });
@@ -804,10 +906,10 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'cabinet': {
       // a plinth, the carcass, and one or two doors with their handles where they meet
       const doors = doorsOf(f), dw = w / doors, base = 0.08, gy = Math.min(base + (h - base) * 0.5, 1.05);
-      const parts: Part[] = [box(0, base / 2, 0, w - 0.04, base, d - 0.04, 0.6), { ...box(0, base + (h - base) / 2, -0.01, w, h - base, d - 0.02), round: 0.008 }];
+      const parts: Part[] = [box(0, base / 2, 0, w - 0.04, base, d - 0.04, 0.6), { ...box(0, base + (h - base) / 2, -0.01, w, h - base, d - 0.02), round: 0.008, body: true }];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
-        parts.push(box(cx, base + (h - base) / 2, d / 2 - 0.007, dw - 0.006, h - base - 0.006, 0.014, 1.04), ...doorGrip(cx + hx, gy, d / 2, true, Math.min(0.3, h * 0.2), base, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, base + (h - base) / 2, d / 2 - 0.007, dw - 0.006, h - base - 0.006, 0.014, 1.04), ...doorGrip(cx + hx, gy, d / 2, true, Math.min(0.3, h * 0.2), base, cx, dw)]));
       }
       return parts;
     }
@@ -822,11 +924,11 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       const zs = SCREEN_SIZES.tv!.find((x) => x.key === f.inches), area = zs && screenArea(zs);
       const tw = area ? area[0] + 0.02 : Math.min(w * 0.85, 1.45), th = area ? area[1] + 0.02 : 0.84, z = -d / 2 + 0.1;
       return [
-        box(0, h / 2, 0, w, h, d),
+        { ...box(0, h / 2, 0, w, h, d), body: true },
         // its doors, each a little proud with its handle near where it meets its neighbour
         ...Array.from({ length: doorsOf(f) }, (_, k) => {
           const n = doorsOf(f), dw = w / n, cx = -w / 2 + dw * (k + 0.5), hx = handleSide(n, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
-          return [box(cx, h / 2, d / 2 + 0.003, dw - 0.006, h - 0.04, 0.006, 1.03), ...doorGrip(cx + hx, h / 2, d / 2 + 0.006, true, Math.min(0.2, h * 0.4), 0.02, cx, dw)];
+          return ofDoor(k, [box(cx, h / 2, d / 2 + 0.003, dw - 0.006, h - 0.04, 0.006, 1.03), ...doorGrip(cx + hx, h / 2, d / 2 + 0.006, true, Math.min(0.2, h * 0.4), 0.02, cx, dw)]);
         }).flat(),
         // two feet near the ends: a short post into the TV's bottom edge, splitting into a V of legs that
         // splay out sideways, one forward and one back
@@ -898,10 +1000,10 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'counter': {
       // cupboards under the worktop, about 60 cm a door, each with its handle near the top
       const n = doorsOf(f), dw = (w - 0.04) / n;
-      const parts: Part[] = [box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), { ...box(0, h - 0.02, 0, w, 0.04, d, 1.15), round: 0.006 }];
+      const parts: Part[] = [{ ...box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), body: true }, { ...box(0, h - 0.02, 0, w, 0.04, d, 1.15), round: 0.006 }];
       for (let k = 0; k < n; k++) {
         const cx = -w / 2 + 0.02 + dw * (k + 0.5);
-        parts.push(box(cx, (h - 0.04) / 2 + 0.03, d / 2 - 0.012, dw - 0.006, h - 0.04 - 0.07, 0.016, 1.04), ...doorGrip(cx, h - 0.04 - 0.09, d / 2 - 0.004, false, Math.min(0.2, dw * 0.4), 0.065, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, (h - 0.04) / 2 + 0.03, d / 2 - 0.012, dw - 0.006, h - 0.04 - 0.07, 0.016, 1.04), ...doorGrip(cx, h - 0.04 - 0.09, d / 2 - 0.004, false, Math.min(0.2, dw * 0.4), 0.065, cx, dw)]));
       }
       return parts;
     }
@@ -932,6 +1034,13 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
     case 'speaker': return speakerParts(w, h, d, f.pitch ?? 0, f.swivel ?? 0);
     case 'guitar': return guitarParts(false, w, h, d);
     case 'guitarwall': return guitarParts(true, w, h, d);
+    case 'keyboard': return keyboardParts(w, h, d);
+    case 'trackpad': {
+      // a thin wedge, thicker at the back, its glass top a shade lighter
+      const a = Math.atan2(Math.max(0, h - 0.005), d) * 0.9, t = Math.max(0.004, h * 0.55);
+      return [{ ...box(0, h / 2, 0, w, t, d), round: 0.003, rot: [a, 0, 0] }, { ...box(0, h / 2 + t / 2, 0, w - 0.004, 0.0006, d - 0.004, 1.06), rot: [a, 0, 0] }];
+    }
+    case 'printer3d': return printer3dParts(w, h, d);
     case 'surround': return surroundParts(w, h, d, f.swivel ?? 0);
     case 'centerspeaker': return centerSpeakerParts(w, h, d);
     case 'subwoofer': return subwooferParts(w, h, d);
@@ -1037,7 +1146,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       const low = Math.max(base + 0.1, h - top - deep - 0.03), doors = doorsOf(f), dw = (w - 0.04) / doors;
       const parts: Part[] = [
         box(0, base / 2, -0.03, w - 0.08, base, d - 0.1, 0.45),
-        box(0, base + (low - base) / 2, 0, w - 0.04, low - base, d - 0.04, 0.85),
+        { ...box(0, base + (low - base) / 2, 0, w - 0.04, low - base, d - 0.04, 0.85), body: true },
         box(-w / 2 + 0.03, (low + h - top) / 2, 0, 0.02, h - top - low, d - 0.04, 0.85),
         box(w / 2 - 0.03, (low + h - top) / 2, 0, 0.02, h - top - low, d - 0.04, 0.85),
         box(0, (low + h - top) / 2, -d / 2 + 0.03, w - 0.04, h - top - low, 0.02, 0.85),
@@ -1048,7 +1157,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + 0.02 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
-        parts.push(box(cx, base + (h - top - base) / 2, d / 2 - 0.012, dw - 0.006, h - top - base - 0.01, 0.016, 1.04), ...doorGrip(cx + hx, h - top - 0.12, d / 2 - 0.004, true, 0.14, base + 0.005, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, base + (h - top - base) / 2, d / 2 - 0.012, dw - 0.006, h - top - base - 0.01, 0.016, 1.04), ...doorGrip(cx + hx, h - top - 0.12, d / 2 - 0.004, true, 0.14, base + 0.005, cx, dw)]));
       }
       return parts;
     }
@@ -1066,7 +1175,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       // a cabinet with doors, the counter, a basin bowl standing on it (hollow, curving down to the drain) and a low tap
       const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = doorsOf(f), dw = w / doors;
       const parts: Part[] = [
-        { ...box(0, (h - top) / 2, -0.01, w, h - top, d - 0.02, 0.9), round: 0.01 },
+        { ...box(0, (h - top) / 2, -0.01, w, h - top, d - 0.02, 0.9), round: 0.01, body: true },
         { ...box(0, h - top / 2, 0, w, top, d, 1.15), round: 0.008 },
         { kind: 'lathe', c: [0, h + 0.065, bz], s: [r, 0.13, rz], tone: 1.3, sq: 2, profile: [[0.55, 0], [0.8, 0.15], [0.96, 0.5], [1, 0.95], [0.99, 1], [0.93, 1], [0.91, 0.6], [0.76, 0.3], [0.45, 0.13], [0, 0.11]] },
         { kind: 'cyl', c: [0, h + 0.016, bz], s: [0.02, 0.004, 0.02], tone: 1, metal: true },
@@ -1074,7 +1183,7 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       ];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
-        parts.push(box(cx, (h - top) / 2 + 0.02, d / 2 - 0.007, dw - 0.006, h - top - 0.05, 0.014, 1.04), ...doorGrip(cx + hx, h - top - 0.1, d / 2, true, 0.12, 0.025, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, (h - top) / 2 + 0.02, d / 2 - 0.007, dw - 0.006, h - top - 0.05, 0.014, 1.04), ...doorGrip(cx + hx, h - top - 0.1, d / 2, true, 0.12, 0.025, cx, dw)]));
       }
       return parts;
     }
@@ -1114,10 +1223,10 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'wallcab': {
-      const doors = doorsOf(f), dw = w / doors, parts: Part[] = [{ ...box(0, h / 2, 0, w, h, d, 0.95), round: 0.006 }];
+      const doors = doorsOf(f), dw = w / doors, parts: Part[] = [{ ...box(0, h / 2, 0, w, h, d, 0.95), round: 0.006, body: true }];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
-        parts.push(box(cx, h / 2, d / 2 + 0.006, dw - 0.008, h - 0.01, 0.012, 1.05), ...doorGrip(cx + hx, Math.min(0.12, h / 2), d / 2 + 0.012, true, 0.12, 0.005, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, h / 2, d / 2 + 0.006, dw - 0.008, h - 0.01, 0.012, 1.05), ...doorGrip(cx + hx, Math.min(0.12, h / 2), d / 2 + 0.012, true, 0.12, 0.005, cx, dw)]));
       }
       return parts;
     }
@@ -1152,12 +1261,11 @@ export function furnitureParts(f: Pick<Furniture, 'shape' | 'size'> & { variant?
       return parts;
     }
     case 'console': {
-      const parts: Part[] = [...legs(0.12, 0.04, 0.035, 0.5), { ...box(0, (h + 0.12) / 2, 0, w, h - 0.12, d), round: 0.006 }];
+      const parts: Part[] = [...legs(0.12, 0.04, 0.035, 0.5), { ...box(0, (h + 0.12) / 2, 0, w, h - 0.12, d), round: 0.006, body: true }];
       const n = doorsOf(f), dw = w / n;
       for (let k = 0; k < n; k++) {
         const cx = -w / 2 + dw * (k + 0.5);
-        parts.push(box(cx, (h + 0.12) / 2, d / 2 + 0.003, dw - 0.008, h - 0.15, 0.006, 1.03));
-        parts.push(...doorGrip(cx, h - 0.08, d / 2 + 0.006, false, Math.min(0.16, dw / 2), 0.135, cx, dw));
+        parts.push(...ofDoor(k, [box(cx, (h + 0.12) / 2, d / 2 + 0.003, dw - 0.008, h - 0.15, 0.006, 1.03), ...doorGrip(cx, h - 0.08, d / 2 + 0.006, false, Math.min(0.16, dw / 2), 0.135, cx, dw)]));
       }
       return parts;
     }
@@ -2049,6 +2157,111 @@ export function turnAbout(p: Part, at: [number, number, number], ax: number, ay:
   const c: [number, number, number] = [0, 1, 2].map((r) => at[r] + R[r * 3] * v[0] + R[r * 3 + 1] * v[1] + R[r * 3 + 2] * v[2]) as [number, number, number];
   const own = p.rot ?? [p.rx ?? 0, 0, 0];
   return { ...p, c, rot: mEuler(mul3(R, eulerM(own))), rx: undefined };
+}
+
+/** Keycaps (key units wide) in each row of a 65% keyboard, back row first; `y`: yellow, 0 wide: a gap. */
+const KEY_ROWS: [number, boolean?][][] = [
+  [[1, true], ...Array.from({ length: 12 }, (): [number] => [1]), [2], [1]],
+  [[1.5], ...Array.from({ length: 12 }, (): [number] => [1]), [1.5], [1]],
+  [[1.75], ...Array.from({ length: 11 }, (): [number] => [1]), [2.25, true], [1]],
+  [[2.25], ...Array.from({ length: 10 }, (): [number] => [1]), [1.75], [1], [1]],
+  [[1.25], [1.25], [1.25], [6.25], [1.5], [1.5], [1], [1], [1]],
+];
+
+/**
+ * A 65% mechanical keyboard in a clear acrylic case: the keys on a dark plate, a knob and a little screen in a
+ * column at the right, and light strips in the case's ends and front edge that glow when it's on.
+ */
+function keyboardParts(w: number, h: number, d: number): Part[] {
+  const m = 0.012, col = Math.min(0.05, w * 0.13), u = (w - 2 * m - col - 0.006) / 16, pitch = (d - 0.03) / 5, wall = 0.005, cy = Math.max(0.02, h - 0.014);
+  const x0 = -w / 2 + m, z0 = -d / 2 + 0.015, acrylic: Part = { kind: 'box', c: [0, 0, 0], s: [0, 0, 0], tone: 1, glass: 'frosted', color: '#e8eef3' };
+  const parts: Part[] = [
+    // the clear case: a floor and four walls round the well the keys sit in
+    { ...acrylic, c: [0, 0.004, 0], s: [w, 0.008, d] },
+    { ...acrylic, c: [0, cy / 2, -d / 2 + wall / 2], s: [w, cy, wall] }, { ...acrylic, c: [0, cy / 2, d / 2 - wall / 2], s: [w, cy, wall] },
+    { ...acrylic, c: [-w / 2 + wall / 2, cy / 2, 0], s: [wall, cy, d - 2 * wall] }, { ...acrylic, c: [w / 2 - wall / 2, cy / 2, 0], s: [wall, cy, d - 2 * wall] },
+    // the dark plate and board inside
+    { kind: 'box', c: [-col / 2, cy - 0.006, 0], s: [w - col - 2 * wall, 0.004, d - 2 * wall], tone: 1, color: '#141518' },
+    // light strips: down the right end, and along the front and back edges low in the case
+    { kind: 'box', c: [w / 2 - wall - 0.002, cy / 2, 0], s: [0.003, cy * 0.7, d - 0.02], tone: 1, led: true },
+    { kind: 'box', c: [0, 0.009, d / 2 - wall - 0.002], s: [w - 0.02, 0.003, 0.003], tone: 1, led: true },
+    { kind: 'box', c: [0, 0.009, -d / 2 + wall + 0.002], s: [w - 0.02, 0.003, 0.003], tone: 1, led: true },
+  ];
+  KEY_ROWS.forEach((row, r) => {
+    let x = x0;
+    const z = z0 + pitch * (r + 0.5), top = cy + 0.012 - Math.abs(r - 2.5) * 0.0008;
+    for (const [n, yellow] of row) {
+      const kw = n * u;
+      parts.push({ kind: 'box', c: [x + kw / 2, top - 0.006, z], s: [kw - 0.0024, 0.012, pitch - 0.0024], tone: 1, round: 0.0015, ...(yellow ? { color: '#f0b429' } : {}) });
+      x += kw;
+    }
+  });
+  // the column at the right: a knurled knob, a round button, and a little screen facing up
+  const xc = w / 2 - m - col / 2;
+  parts.push(
+    { kind: 'box', c: [xc, cy - 0.004, 0], s: [col, 0.006, d - 2 * wall], tone: 1, color: '#141518' },
+    bar([xc, cy - 0.002, -d / 2 + 0.03], [xc, cy + 0.02, -d / 2 + 0.03], Math.min(0.017, col * 0.36), '#1a1b1e'),
+    bar([xc, cy - 0.002, -d / 2 + 0.058], [xc, cy + 0.006, -d / 2 + 0.058], 0.006, '#222327'),
+    { kind: 'plate', c: [xc, cy + 0.0015, 0.022], s: [col - 0.012, Math.min(0.06, d * 0.45), 0.002], tone: 1, screen: true, rot: [-Math.PI / 2, 0, 0] },
+  );
+  return parts;
+}
+
+/**
+ * A 3D printer with a filament box on top: a dark cabinet with a glass door onto the bed, the gantry and the print
+ * head, a light inside, a small touch screen on an arm at the front, a window in its side, and above it the box of
+ * four spools under a clear dome, each feeding into its own port along the front.
+ */
+function printer3dParts(w: number, h: number, d: number): Part[] {
+  const hb = Math.min(h - 0.12, h * 0.71), ah = Math.min(0.12, (h - hb) * 0.62), t = 0.02, fr = 0.022;
+  const inside = '#151619', zf = d / 2 - 0.012;
+  const parts: Part[] = [
+    // feet, base, sides, back and top
+    ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]): Part => ({ kind: 'box', c: [sx * (w / 2 - 0.04), 0.004, sz * (d / 2 - 0.04)], s: [0.04, 0.008, 0.04], tone: 0.5 })),
+    { kind: 'box', c: [0, 0.008 + 0.03, 0], s: [w, 0.06, d], tone: 1, round: 0.008 },
+    { kind: 'box', c: [-w / 2 + t / 2, hb / 2 + 0.03, 0], s: [t, hb - 0.044, d], tone: 1, round: 0.006 },
+    { kind: 'box', c: [w / 2 - t / 2, hb / 2 + 0.03, 0], s: [t, hb - 0.044, d], tone: 1, round: 0.006 },
+    { kind: 'box', c: [0, hb / 2 + 0.03, -d / 2 + t / 2], s: [w, hb - 0.044, t], tone: 0.9 },
+    { kind: 'box', c: [0, hb - 0.02, 0], s: [w, 0.04, d], tone: 1, round: 0.008 },
+    // the chamber's dark inside, the bed and its plate, the gantry rods and the print head
+    { kind: 'box', c: [0, hb / 2 + 0.03, -d / 2 + t + 0.002], s: [w - 2 * t, hb - 0.1, 0.004], tone: 1, color: inside },
+    { kind: 'box', c: [0, hb * 0.36, -0.01], s: [w - 2 * t - 0.03, 0.012, d - 0.09], tone: 1, color: '#26272a' },
+    { kind: 'box', c: [0, hb * 0.36 + 0.0075, -0.01], s: [w - 2 * t - 0.05, 0.003, d - 0.11], tone: 1, color: '#3d3a33' },
+    bar([-w / 2 + t, hb - 0.1, -0.05], [w / 2 - t, hb - 0.1, -0.05], 0.005, '#9a9ea4'),
+    bar([-w / 2 + t, hb - 0.1, -0.01], [w / 2 - t, hb - 0.1, -0.01], 0.005, '#9a9ea4'),
+    { kind: 'box', c: [0.03, hb - 0.11, -0.025], s: [0.07, 0.085, 0.07], tone: 1, color: '#2a2b2e', round: 0.008 },
+    bar([0.03, hb - 0.1, 0.011], [0.03, hb - 0.1, 0.013], 0.022, '#1b1c1f'),
+    { kind: 'box', c: [0, hb - 0.05, zf - 0.03], s: [w - 2 * t - 0.02, 0.006, 0.01], tone: 1, led: true },
+    // the door: a frame round tinted glass, and its small catch
+    { kind: 'box', c: [0, 0.06 + fr / 2, zf], s: [w, fr, 0.012], tone: 0.85 },
+    { kind: 'box', c: [0, hb - 0.04 - fr / 2, zf], s: [w, fr, 0.012], tone: 0.85 },
+    { kind: 'box', c: [-w / 2 + fr / 2, hb / 2 + 0.01, zf], s: [fr, hb - 0.1, 0.012], tone: 0.85 },
+    { kind: 'box', c: [w / 2 - fr / 2, hb / 2 + 0.01, zf], s: [fr, hb - 0.1, 0.012], tone: 0.85 },
+    { kind: 'box', c: [0, hb / 2 + 0.01, zf], s: [w - 2 * fr, hb - 0.1 - 2 * fr, 0.004], tone: 1, glass: 'clear', color: '#2a3036' },
+    { kind: 'box', c: [w / 2 - fr - 0.01, hb * 0.55, zf + 0.008], s: [0.02, 0.012, 0.006], tone: 1, color: '#d8dadc', round: 0.003 },
+    // the window in its right side
+    { kind: 'box', c: [w / 2 + 0.0008, hb * 0.72, 0], s: [0.002, hb * 0.24, d * 0.62], tone: 1, dark: true },
+    // the touch screen on its arm, front left, leaning back
+    { kind: 'box', c: [-w / 2 + 0.06, hb + 0.012, zf - 0.02], s: [0.02, 0.024, 0.02], tone: 0.6 },
+    { kind: 'box', c: [-w / 2 + 0.06, hb + 0.05, zf + 0.004], s: [0.13, 0.078, 0.012], tone: 0.4, round: 0.006, rot: [-0.35, 0, 0] },
+    { kind: 'plate', c: [-w / 2 + 0.06, hb + 0.052, zf + 0.0105], s: [0.12, 0.068, 0.002], tone: 1, screen: true, rot: [-0.35, 0, 0] },
+  ];
+  // the filament box: its body, four ports along the front, the spools and the clear dome over them
+  const ad = Math.min(d - 0.06, 0.3), az = -0.02, aw = w - 0.02, top = hb + ah, r = Math.min(0.1, ah * 0.85), cy = top - r * 0.38;
+  parts.push({ kind: 'box', c: [0, hb + ah / 2, az], s: [aw, ah, ad], tone: 0.82, round: 0.01 });
+  const colors = ['#232427', '#2f56b0', '#3f9d4a', '#c0392b'], bay = (aw - 0.04) / 4;
+  colors.forEach((c, i) => {
+    const x = -aw / 2 + 0.02 + bay * (i + 0.5);
+    parts.push(
+      { kind: 'box', c: [x, hb + ah * 0.45, az + ad / 2 + 0.012], s: [bay * 0.62, ah * 0.6, 0.03], tone: 0.55, round: 0.012 },
+      { kind: 'box', c: [x, hb + ah * 0.4, az + ad / 2 + 0.028], s: [bay * 0.22, ah * 0.22, 0.003], tone: 1, color: '#e2671c' },
+      bar([x - bay * 0.4, cy, az], [x + bay * 0.4, cy, az], r * 0.96, c),
+      bar([x - bay * 0.42, cy, az], [x - bay * 0.38, cy, az], r, '#2b2c30'),
+      bar([x + bay * 0.38, cy, az], [x + bay * 0.42, cy, az], r, '#2b2c30'),
+    );
+  });
+  parts.push({ ...bar([-aw / 2 + 0.01, cy, az], [aw / 2 - 0.01, cy, az], r + 0.012, '#d6e4ea'), glass: 'clear' });
+  return parts;
 }
 
 /** A straight round bar from `a` to `b`. */
