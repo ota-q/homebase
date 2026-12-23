@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { ikeaUrl, modelPath } from '../lib/ikea';
 import { loader } from './loadGlb';
+import { blobOf, isOwn, sharedModelPath } from '../lib/ownModels';
+import { VIEW_ONLY } from '../lib/shareHouse';
+import { db } from '../db/db';
 
 const CACHE = 'rp-ikea';
 
@@ -20,6 +23,17 @@ export async function fetchIkea(path: string): Promise<Response> {
   return res;
 }
 
+/** An uploaded model's file: from this browser, or (on a shared house's page) from beside the site. */
+async function ownModelBytes(blobId: string): Promise<ArrayBuffer> {
+  if (!VIEW_ONLY) {
+    const kept = await db.blobs.get(blobId);
+    if (kept) return kept.data;
+  }
+  const res = await fetch('./' + sharedModelPath(blobId));
+  if (!res.ok) throw new Error(`No model ${blobId}`);
+  return res.arrayBuffer();
+}
+
 export interface IkeaModel {
   /** The model with its floor at y = 0, centred on x and z, front towards +z. */
   root: THREE.Group;
@@ -34,7 +48,7 @@ export function loadIkeaModel(id: string): Promise<IkeaModel> {
   let p = models.get(id);
   if (!p) {
     p = (async () => {
-      const buf = await (await fetchIkea(modelPath(id))).arrayBuffer();
+      const buf = isOwn(id) ? await ownModelBytes(blobOf(id)) : await (await fetchIkea(modelPath(id))).arrayBuffer();
       const gltf = await loader.parseAsync(buf, '');
       const inner = gltf.scene;
       inner.traverse((o) => {

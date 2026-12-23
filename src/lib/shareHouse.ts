@@ -1,5 +1,6 @@
 import type { HousePreset } from '../db/schema';
 import { DEV_REPO } from './devNotes';
+import { sharedModelPath } from './ownModels';
 
 /**
  * One house anyone can look at: published as a file with the site (`house.json` beside the app), and opened
@@ -18,6 +19,35 @@ export const shareLink = (href = typeof location === 'undefined' ? '' : location
 };
 
 export type SharedHouse = Omit<HousePreset, 'id' | 'createdAt'>;
+
+/** Bytes as base64, in pieces so a big file doesn't overflow. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/**
+ * Put uploaded 3D models beside the published house (public/models/<id>.glb), so its page can show them.
+ * A model already there is left as it is (a model's file never changes). Gives back how many were sent.
+ */
+export async function publishModels(models: { id: string; data: ArrayBuffer }[], token: string, fetcher: typeof fetch = fetch): Promise<number> {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+  let sent = 0;
+  for (const m of models) {
+    const url = `https://api.github.com/repos/${DEV_REPO}/contents/public/${sharedModelPath(m.id)}`;
+    const old = await fetcher(`${url}?ref=main`, { method: 'HEAD', headers });
+    if (old.ok) continue;
+    const res = await fetcher(url, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Publish a 3D model for the shared house', content: bytesToBase64(new Uint8Array(m.data)), branch: 'main' }),
+    });
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 || res.status === 404 ? 'GitHub turned the token down: it needs Contents: Read and write on this repository.' : res.status === 413 || res.status === 422 ? 'A 3D model is too big for GitHub to take (over 100 MB).' : `GitHub said ${res.status}.`);
+    sent++;
+  }
+  return sent;
+}
 
 /** Text as base64, UTF-8 and all (names with accents, emoji), in pieces so a big house doesn't overflow. */
 export function toBase64(text: string): string {

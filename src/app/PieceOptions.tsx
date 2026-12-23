@@ -1,3 +1,4 @@
+import { isOwn } from '../lib/ownModels';
 import { useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
@@ -448,7 +449,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
       </div>
       <LightOptions piece={piece} edit={edit} compact={compact} />
-      {ikeaDoored(piece) && (
+      {!isOwn(piece.ikea) && ikeaDoored(piece) && (
         <>
           <Seg<"model" | "drawn"> label="Doors" value="model" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'drawn' && edit(ikeaDrawn(piece, true))} />
           {!compact && <p className="note">IKEA's model has its doors built in. Drawn simply, at the same size, each door can stand open or come off to show the shelves.</p>}
@@ -465,7 +466,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <Roll piece={piece} edit={edit} compact={compact} />
         </>
       )}
-      <p className="note">IKEA's own model, in its own colours and materials. A different size stretches it.{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
+      <p className="note">{isOwn(piece.ikea) ? 'Your own model, in its own colours and materials. A different size stretches it; if it lies the wrong way, use Stands.' : "IKEA's own model, in its own colours and materials. A different size stretches it."}{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
     </div>
   );
   return (

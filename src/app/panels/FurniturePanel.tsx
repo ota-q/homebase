@@ -5,6 +5,7 @@ import { usePlan } from '../../store/usePlan';
 import { usePresets } from '../../store/usePresets';
 import { useTool } from '../../store/useTool';
 import { ProductImport } from '../ProductImport';
+import { OwnModelUpload } from '../OwnModelUpload';
 import { IkeaCatalog } from '../IkeaCatalog';
 import { useIkea } from '../../store/useIkea';
 import { useView } from '../../store/useView';
@@ -110,6 +111,7 @@ export function FurniturePanel() {
       </div>
       {source === 'ikea' ? <IkeaCatalog disabled={!plan} /> : (<>
       <ProductImport />
+      <OwnModelUpload />
       <input className="search" type="search" placeholder="Search furniture and lights…" aria-label="Search furniture and lights" value={query}
         onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); e.stopPropagation(); }} />
       {query && !tiles.length && !stairs.length && <p className="note">Nothing called “{query}”.</p>}

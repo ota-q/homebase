@@ -127,3 +127,24 @@ export function useThumbnail(type: FurnitureType | undefined): string | undefine
   }, [key]);
   return type ? url ?? cache.get(key) : undefined;
 }
+
+/** A picture of an uploaded model for the catalogue, in the same three-quarter view as the others. */
+export function modelThumbnail(model: THREE.Object3D): string {
+  if (!renderer) draw({ id: '', name: '', shape: 'box', size: [0.1, 0.1, 0.1], color: '#888888' } as FurnitureType);
+  const r3 = renderer!;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a8378', 1.6));
+  const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+  sun.position.set(2, 4, 3);
+  scene.add(sun);
+  const copy = model.clone(true);
+  scene.add(copy);
+  const box = new THREE.Box3().setFromObject(copy), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(28, 1, Math.max(1e-3, sz.length() / 1000), sz.length() * 20 + 1);
+  const dir = new THREE.Vector3(0.75, 0.55, 1.15).normalize();
+  cam.position.copy(c).addScaledVector(dir, (Math.max(1e-3, sz.length() / 2) / Math.sin((14 * Math.PI) / 180)) * 1.02);
+  cam.lookAt(c);
+  r3.setClearColor(0x000000, 0);
+  r3.render(scene, cam);
+  return r3.domElement.toDataURL('image/png');
+}

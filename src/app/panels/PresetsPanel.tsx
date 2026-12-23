@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { usePlan } from '../../store/usePlan';
 import { snapshot, usePresets } from '../../store/usePresets';
 import { getGithubToken, setGithubToken } from '../../lib/devNotes';
-import { publishHouse, sharedFile, shareLink } from '../../lib/shareHouse';
+import { publishHouse, publishModels, sharedFile, shareLink } from '../../lib/shareHouse';
+import { blobOf, isOwn } from '../../lib/ownModels';
+import { db } from '../../db/db';
 
 /** Whole houses saved to start from: plan, tags, stairs, furniture and lighting. */
 export function PresetsPanel() {
@@ -76,6 +78,13 @@ function ShareHouse() {
     setBusy(true); setMsg('');
     try {
       localStorage.setItem('rp-share-name', name);
+      // your own 3D models go up first, so the house never points at one that isn't there
+      const ids = [...new Set((snap.plan.furniture ?? []).map((f) => f.ikea).filter(isOwn).map(blobOf))];
+      if (ids.length) {
+        setMsg(`Sending ${ids.length === 1 ? 'your 3D model' : `${ids.length} 3D models`}…`);
+        const blobs = (await db.blobs.bulkGet(ids)).filter((b): b is NonNullable<typeof b> => !!b);
+        await publishModels(blobs, token);
+      }
       await publishHouse(sharedFile({ ...snap, name: name.trim() || 'Our home' }, withSite), token);
       setMsg('Published. The link shows it in a minute or two, once the site has been built again.');
     } catch (e) {
@@ -87,7 +96,7 @@ function ShareHouse() {
   return (
     <>
       <div className="seglabel" style={{ marginTop: 16 }}>Share this house</div>
-      <p className="note">Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and any pictures you've uploaded can be seen by anyone with the link, and in the repository. Scans aren't included.</p>
+      <p className="note">Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and any pictures or 3D models you've uploaded can be seen by anyone with the link, and in the repository. Scans aren't included.</p>
       <div className="row">
         <label htmlFor="sharename">Name</label>
         <input id="sharename" type="text" value={name} onChange={(e) => setName(e.target.value)} />
