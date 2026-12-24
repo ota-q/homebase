@@ -2,7 +2,7 @@ import { isOwn } from '../lib/ownModels';
 import { useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, shelfGrid, shelved, MAX_SHELF_ROWS, MAX_SHELF_COLS, type ShelfLayout, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
   OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
   type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
@@ -637,6 +637,30 @@ function Fronts({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
           onPick={(v) => edit({ fronts: setFront(piece.fronts, n, k, v) })} />
       ))}
       {!compact && <p className="note">Off takes a door away (as when you've left some off), to show the shelves inside.</p>}
+      <Inside piece={piece} edit={edit} compact={compact} />
+    </>
+  );
+}
+
+/** How a cabinet's inside is divided: rows of shelves, columns, and a divider between a pair of doors that meet. */
+function Inside({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const g = shelfGrid(piece), lay = piece.shelves ?? {};
+  const set = (patch: Partial<ShelfLayout>) => {
+    const next: ShelfLayout = { ...lay, ...patch };
+    for (const k of Object.keys(next) as (keyof ShelfLayout)[]) if (next[k] === undefined || next[k] === false) delete next[k];
+    edit({ shelves: Object.keys(next).length ? next : undefined });
+  };
+  const rows = shelved(piece.shape);
+  return (
+    <>
+      <div className="seglabel">Inside{compact ? '' : ' (seen with a door open or off)'}</div>
+      {rows && <Stepper label="Rows (a shelf between each)" value={g.rows} min={1} max={MAX_SHELF_ROWS} auto={lay.rows === undefined} onSet={(n) => set({ rows: n })} />}
+      <Stepper label="Columns (a divider between each)" value={g.cols} min={1} max={MAX_SHELF_COLS} auto={lay.cols === undefined} onSet={(n) => set({ cols: n })} />
+      {lay.cols === undefined && g.pairs > 0 && (
+        <Seg<'open' | 'split'> label={g.pairs > 1 ? 'Between doors that meet in the middle' : 'Between the two doors that meet'} value={lay.split ? 'split' : 'open'}
+          options={{ open: 'One space', split: 'A divider' }} onPick={(k) => set({ split: k === 'split' || undefined })} />
+      )}
+      {!compact && <p className="note">Auto: shelves about every 35 cm, and a divider where doors meet (not between a pair that open from the middle).</p>}
     </>
   );
 }

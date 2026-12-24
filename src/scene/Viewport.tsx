@@ -13,15 +13,15 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { arrowStep, fmtLen } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { doorsOf, laidSize, MOUNTED, placeFurniture, powered, TOP_HUNG, type Front, type Furniture } from '../lib/furniture';
+import { doorsOf, footprint, laidSize, MOUNTED, placeFurniture, powered, TOP_HUNG, type Front, type Furniture } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight } from '../lib/pieceLight';
 import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
 import { PieceOptions } from '../app/PieceOptions';
 import { ceilingFixed, ceilingLift, FIXTURES, lampTurn, placeLamp, slideLamp, turnLamp } from '../lib/lamps';
 import { LampControls, LampLift } from '../app/LightingPanel';
 import { lampBounds } from './LampFixture';
-import { NearWalls, byNearWall, useNearWalls } from './nearWalls';
-import { AGAINST, againstWall, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
+import { NearWalls, againstWalls, useNearWalls } from './nearWalls';
+import { AGAINST, angleFor, moveWithin, placeInRoom, roomAt, snapToGrid, turnOf, wallGap } from '../lib/furnitureMove';
 import type { Lamp, Plan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { freshLamp, joinLampEdit, useView } from '../store/useView';
@@ -82,7 +82,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const tool = useTool((s) => s.tool), selected = useTool((s) => s.selected);
   // with see-through walls, what stands against them fades too, so you can see into the room past it
-  const walls = useView((s) => s.walls), see = walls === 'see', near = useNearWalls();
+  const walls = useView((s) => s.walls), near = useNearWalls();
   const [draft, setDraft] = useState<{ id: string; at: [number, number]; copy?: Furniture }>();
   const furniture = plan.furniture ?? [];
   const live = useRef({ plan, tool, controls });
@@ -386,7 +386,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     <group>
       {furniture.map((f) => {
         const shown: Furniture = draft?.id === f.id ? { ...f, at: draft.at } : f;
-        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} ghost={see ? againstWall(plan, shown) : walls === 'near' && againstWall(plan, shown) && byNearWall(near.keys, near.edges, shown.at, Math.max(shown.size[0], shown.size[2]) / 2 + 0.08, (plan.levels[f.level]?.y ?? 0) + (shown.lift ?? 0) + 0.05)} />;
+        return <FurniturePiece key={f.id} f={shown} y={plan.levels[f.level]?.y ?? 0} selected={!!sel && sel.id === f.id} ghost={walls !== 'solid' && againstWalls(near.facing, near.edges, footprint(shown), (plan.levels[f.level]?.y ?? 0) + (shown.lift ?? 0) + 0.05, AGAINST)} />;
       })}
       {draft?.copy && <FurniturePiece key={draft.copy.id} f={{ ...draft.copy, at: draft.at }} y={plan.levels[draft.copy.level]?.y ?? 0} selected />}
       {chip && <PieceChip plan={plan} f={chip} leaving={leaving} />}
@@ -1037,7 +1037,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <Framer frameKey={frameKey} content={content} />
       <group onClick={onClick} ref={content}>
         {showPlan && <CleanModel plan={shownPlan!} seeThrough={walls === 'see'} near={walls === 'near' ? nearKeys : undefined} />}
-        {showPlan && <NearWalls plan={shownPlan!} on={walls === 'near'} />}
+        {showPlan && <NearWalls plan={shownPlan!} walls={walls} />}
         {plan && <FurnitureLayer plan={plan} />}
         {tool === 'furniture' && <LampLayer />}
         {plan && <StairLayer plan={plan} />}

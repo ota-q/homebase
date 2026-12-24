@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Shelves inside cabinets**: a cabinet's card has **Inside**: how many **Rows** (a shelf between each) and **Columns** (a divider between each), and, where two doors meet in the middle, **One space** behind them or **A divider** between them. Each is **Auto** to start (shelves about every 35 cm, a divider where doors meet but not between a pair). You see it with a door open or off.
 - **The panel tucks away in 3D**: with a mouse, the open panel fades 3 seconds after the mouse leaves the sidebar, and slides away after 7 seconds to show more of the house. Point at the bar of tabs (or the faded panel) to bring it straight back. It stays put while you type in it or drag something in it. Turn it off in **Settings → Auto-hide the panel**.
 - **Three more lights**: a **Glass table lamp** (milky glass: a tapered shade on a round base, glowing all over), an **Up & down wall light** (a 20 × 11 cm wooden block flat on the wall, washing it with light above and below) and a **Silicone night light** (a soft red glowing blob with little ears and a face; any colour). Each switches on and off on its card.
 - **Robot vacuum with self-emptying dock** (43 × 66 × 46 cm): the tower with its dust bin and ribbed band, the round robot parked on the ramp under it.
@@ -123,6 +124,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **Only what's against the wall you look through fades**: with Walls on **See-through**, a piece or light fades only when it's against a wall that faces you, between you and the room. A kitchen counter against the far wall, seen from the front, stays solid. And in a corner, a piece goes with the wall it touches, not the one beside it: before, anything within about 8 cm of a see-through wall faded with it, even standing against a different one.
 - **Scrolling a piece's card scrolls the card**: with the mouse over a furniture, lamp, door or stairs card, the wheel scrolls its settings and no longer zooms the view.
 - **Opening a big house holds up the page less**: while the opening screen is up, the browser builds the house's shaders all at once, side by side, instead of one at a time as it first draws (each one froze the page). Browsers that can't do this (few now) are no slower than before.
 - **No freeze when the shadows move to another lamp**: the two shadows are split between bulbs and spotlights by which lamps ask for them, not by where you're looking, so moving round the house swaps which lamps cast them without having every shader built again. The lamps casting them always shine.

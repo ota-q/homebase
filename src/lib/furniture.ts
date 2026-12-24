@@ -164,9 +164,21 @@ export interface Furniture {
   opened?: FridgeDoor[];
   /** Cabinets: each door across, left to right, shut (unset), standing open, or taken off to show the shelves. */
   fronts?: Front[];
+  /** Cabinets: how the inside is divided (seen with a door open or off). Unset: by its height and its doors. */
+  shelves?: ShelfLayout;
   /** An IKEA piece drawn simply (so its doors open and come off): the IKEA product it was, and its kind then. */
   ikeaWas?: { id: string; shape: Shape };
 }
+
+/**
+ * The inside of a cabinet: `rows` of space one above another (a shelf between each), `cols` side by side (a divider
+ * between each, evenly spaced; unset: one per door, or per pair of doors that meet in the middle), and whether a
+ * pair of doors meeting in the middle has a divider between them all the same (`split`).
+ */
+export interface ShelfLayout { rows?: number; cols?: number; split?: boolean }
+export const MAX_SHELF_ROWS = 8, MAX_SHELF_COLS = 6;
+/** Cabinets whose inside has shelves (a sink's or vanity's holds the plumbing). */
+export const shelved = (shape: Shape) => TOP_HUNG.includes(shape) && shape !== 'sink' && shape !== 'vanity';
 
 /** A cabinet door: shut, standing open, or taken off. */
 export type Front = 'shut' | 'open' | 'off';
@@ -579,7 +591,7 @@ export function extent(f: Parameters<typeof furnitureParts>[0] & { lie?: Lie; ro
 
 /** The space a piece takes standing upright, as made. */
 export function uprightExtent(f: Parameters<typeof furnitureParts>[0]): Box {
-  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' || f.shape === 'surround' ? f.swivel : 0, f.fronts]);
+  const key = JSON.stringify([f.ikea, f.shape, f.size, f.variant, f.frame, f.seats, f.faucet, f.handle, f.hang, f.inches, f.shape === 'plant' ? f.id : 0, f.tilt, f.doors, f.rows, f.hinge, f.opened, f.shape === 'speaker' ? f.pitch : 0, f.shape === 'speaker' || f.shape === 'surround' ? f.swivel : 0, f.fronts, f.shelves]);
   const hit = extents.get(key);
   if (hit) return hit;
   const [w, h, d] = f.size, min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -745,12 +757,12 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-type PartsOf = Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[] };
+type PartsOf = Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[]; shelves?: ShelfLayout };
 export function furnitureParts(f: PartsOf): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
   const parts = shapeParts(f);
-  return anyFrontAjar(f) && TOP_HUNG.includes(f.shape) ? withFronts(parts, f.fronts!, f.hinge === 'top', f.shape !== 'sink' && f.shape !== 'vanity') : parts;
+  return anyFrontAjar(f) && TOP_HUNG.includes(f.shape) ? withFronts(parts, f.fronts!, f.hinge === 'top', shelved(f.shape), f.shelves) : parts;
 }
 
 /** Part of door `k`: its front and its handle. */
@@ -760,24 +772,11 @@ const ofDoor = (k: number, ps: Part[]): Part[] => ps.map((p) => ({ ...p, door: k
  * A cabinet with some doors open or off: those doors swung out on their hinges (or up, hung from the top) or gone,
  * and the carcass drawn hollow, with a divider between each pair of doors and shelves inside.
  */
-export function withFronts(parts: Part[], fronts: Front[], top: boolean, shelves: boolean): Part[] {
-  const slab = new Map<number, Part>(), grips = new Map<number, number[]>();
-  for (const p of parts) {
-    if (p.door === undefined) continue;
-    const s = slab.get(p.door);
-    if (p.kind === 'box' && (!s || p.s[0] * p.s[1] > s.s[0] * s.s[1])) { if (s) grips.set(p.door, [...(grips.get(p.door) ?? []), s.c[0]]); slab.set(p.door, p); }
-    else grips.set(p.door, [...(grips.get(p.door) ?? []), p.c[0]]);
-  }
-  const ks = [...slab.keys()].sort((a, b) => a - b);
-  // the hinge is on the edge away from the handle (no handle: the outer edge)
-  const hingeLeft = new Map(ks.map((k) => {
-    const d = slab.get(k)!, g = grips.get(k);
-    const at = g?.length ? g.reduce((a, b) => a + b, 0) / g.length - d.c[0] : -d.c[0];
-    return [k, Math.abs(at) < 1e-4 ? d.c[0] <= 0 : at > 0] as const;
-  }));
+export function withFronts(parts: Part[], fronts: Front[], top: boolean, shelves: boolean, layout?: ShelfLayout): Part[] {
+  const { slab, ks, hingeLeft } = doorHinges(parts);
   const out: Part[] = [];
   for (const p of parts) {
-    if (p.body) { out.push(...hollowCarcass(p, ks.map((k) => slab.get(k)!), ks.map((k) => hingeLeft.get(k)!), shelves, top)); continue; }
+    if (p.body) { out.push(...hollowCarcass(p, ks.map((k) => slab.get(k)!), ks.map((k) => hingeLeft.get(k)!), shelves, top, layout)); continue; }
     if (p.door === undefined) { out.push(p); continue; }
     const st = fronts[p.door] ?? 'shut', d = slab.get(p.door)!;
     if (st === 'off') continue;
@@ -792,8 +791,43 @@ export function withFronts(parts: Part[], fronts: Front[], top: boolean, shelves
   return out;
 }
 
+/** Each door's front (its biggest slab) and which side it's hinged on: the edge away from its handle (none: the outer edge). */
+function doorHinges(parts: Part[]) {
+  const slab = new Map<number, Part>(), grips = new Map<number, number[]>();
+  for (const p of parts) {
+    if (p.door === undefined) continue;
+    const s = slab.get(p.door);
+    if (p.kind === 'box' && (!s || p.s[0] * p.s[1] > s.s[0] * s.s[1])) { if (s) grips.set(p.door, [...(grips.get(p.door) ?? []), s.c[0]]); slab.set(p.door, p); }
+    else grips.set(p.door, [...(grips.get(p.door) ?? []), p.c[0]]);
+  }
+  const ks = [...slab.keys()].sort((a, b) => a - b);
+  // the hinge is on the edge away from the handle (no handle: the outer edge)
+  const hingeLeft = new Map(ks.map((k) => {
+    const d = slab.get(k)!, g = grips.get(k);
+    const at = g?.length ? g.reduce((a, b) => a + b, 0) / g.length - d.c[0] : -d.c[0];
+    return [k, Math.abs(at) < 1e-4 ? d.c[0] <= 0 : at > 0] as const;
+  }));
+  return { slab, ks, hingeLeft };
+}
+
+/** Is there a divider where doors i and i + 1 meet? Not between a pair opening from the middle (or flaps side by side), unless asked. */
+const dividedAt = (hingeLeft: boolean[], i: number, top: boolean, split?: boolean) => !!split || top || !(hingeLeft[i] && !hingeLeft[i + 1]);
+
+/** Shelves a cabinet's inside height takes unless set: about one every 35 cm. */
+const autoShelves = (inner: number) => (inner < 0.3 ? 0 : Math.max(1, Math.round(inner / 0.35) - 1));
+
+/** The rows and columns a cabinet's inside is divided into, as drawn (its own layout, or by its height and doors). */
+export function shelfGrid(f: PartsOf & { shelves?: ShelfLayout }): { rows: number; cols: number; pairs: number } {
+  const parts = shapeParts(f), body = parts.find((p) => p.body);
+  const { ks, hingeLeft } = doorHinges(parts), hl = ks.map((k) => hingeLeft.get(k)!), top = f.hinge === 'top';
+  const inner = (body?.s[1] ?? f.size[1]) - 2 * 0.016;
+  let pairs = 0, cuts = 0;
+  for (let i = 0; i < ks.length - 1; i++) { if (!dividedAt(hl, i, top)) pairs++; if (dividedAt(hl, i, top, f.shelves?.split)) cuts++; }
+  return { rows: f.shelves?.rows ?? autoShelves(inner) + 1, cols: f.shelves?.cols ?? cuts + 1, pairs };
+}
+
 /** A solid carcass box as panels (back, sides, top and bottom), with dividers between bays and shelves in them. */
-function hollowCarcass(b: Part, doors: Part[], hingeLeft: boolean[], shelves: boolean, top: boolean): Part[] {
+function hollowCarcass(b: Part, doors: Part[], hingeLeft: boolean[], shelves: boolean, top: boolean, layout?: ShelfLayout): Part[] {
   const t = 0.016, [cx, cy, cz] = b.c, [sx, sy, sz] = b.s, x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2;
   const panel = (c: [number, number, number], s: [number, number, number], tone = b.tone): Part => ({ ...b, c, s, tone, round: undefined, body: undefined });
   const out: Part[] = [
@@ -801,13 +835,16 @@ function hollowCarcass(b: Part, doors: Part[], hingeLeft: boolean[], shelves: bo
     panel([x0 + t / 2, cy, cz], [t, sy, sz]), panel([x1 - t / 2, cy, cz], [t, sy, sz]),
     panel([cx, y0 + t / 2, cz], [sx, t, sz]), panel([cx, y1 - t / 2, cz], [sx, t, sz]),
   ];
-  // a divider where two doors meet unless they're a pair opening from the middle (or flaps side by side)
-  for (let i = 0; i < doors.length - 1; i++) {
-    if (!top && hingeLeft[i] && !hingeLeft[i + 1]) continue;
+  // dividers: evenly spaced for the columns asked for; else where two doors meet, unless they're a pair opening
+  // from the middle (or flaps side by side) and no divider is asked for between them
+  const wide = sx - 2 * t;
+  if (layout?.cols) for (let i = 1; i < layout.cols; i++) out.push(panel([x0 + t + (wide * i) / layout.cols, cy, cz], [t, sy - 2 * t, sz - t]));
+  else for (let i = 0; i < doors.length - 1; i++) {
+    if (!dividedAt(hingeLeft, i, top, layout?.split)) continue;
     const x = (doors[i].c[0] + doors[i].s[0] / 2 + doors[i + 1].c[0] - doors[i + 1].s[0] / 2) / 2;
     if (x > x0 + t && x < x1 - t) out.push(panel([x, cy, cz], [t, sy - 2 * t, sz - t]));
   }
-  const inner = sy - 2 * t, n = !shelves || inner < 0.3 ? 0 : Math.max(1, Math.round(inner / 0.35) - 1);
+  const inner = sy - 2 * t, n = !shelves ? 0 : layout?.rows ? layout.rows - 1 : autoShelves(inner);
   for (let i = 1; i <= n; i++) out.push(panel([cx, y0 + t + (inner * i) / (n + 1), cz + 0.005], [sx - 2 * t, t, sz - t - 0.02], b.tone * 0.97));
   return out;
 }

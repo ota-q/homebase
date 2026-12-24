@@ -5,9 +5,10 @@ import { kelvinToRGB } from '../lib/kelvin';
 import { sunFor } from '../lib/sun';
 import { sunAt, today } from '../lib/site';
 import { usePlan } from '../store/usePlan';
-import { byNearWall, useNearWalls } from './nearWalls';
+import { againstWalls, useNearWalls } from './nearWalls';
 import { useView } from '../store/useView';
-import { LampFixture, lampAgainstWall } from './LampFixture';
+import { LampFixture, lampOutline } from './LampFixture';
+import { AGAINST } from '../lib/furnitureMove';
 import { useTool } from '../store/useTool';
 
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
@@ -24,9 +25,9 @@ export function useDaylight(): number {
 export function Lighting({ target }: { target: [number, number, number] }) {
   const { timeOfDay, sunAzimuth, lamps, selectedLamp, site, date } = useView();
   const tab = useTool((s) => s.tool);
-  const planAngle = usePlan((s) => s.plan?.angle ?? 0), plan = usePlan((s) => s.plan);
+  const planAngle = usePlan((s) => s.plan?.angle ?? 0);
   // lamps on or against see-through walls fade with them
-  const walls = useView((s) => s.walls), see = walls === 'see', near = useNearWalls();
+  const walls = useView((s) => s.walls), near = useNearWalls();
   const sun = site ? sunAt(site, date ?? today(), timeOfDay, planAngle) : sunFor(timeOfDay, sunAzimuth);
   const scene = useThree((s) => s.scene); 
   scene.background = useMemo(() => NIGHT.clone().lerp(DAY, sun.elevation), [sun.elevation]);
@@ -63,7 +64,7 @@ export function Lighting({ target }: { target: [number, number, number] }) {
         useTool.getState().set({ selected: undefined, stair: undefined, item: undefined });
         useView.getState().set({ selectedLamp: o.userData.lampId as string });
       }}>
-        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'furniture' && l.id === selectedLamp} ghost={see ? !!plan && lampAgainstWall(plan, l) : walls === 'near' && !!plan && lampAgainstWall(plan, l) && byNearWall(near.keys, near.edges, [l.position[0], l.position[2]], 0.25, l.position[1])} />)}
+        {lamps.map((l) => <LampFixture key={l.id} l={l} selected={tab === 'furniture' && l.id === selectedLamp} ghost={walls !== 'solid' && againstWalls(near.facing, near.edges, lampOutline(l), l.position[1], AGAINST)} />)}
       </group>
     </>
   );
