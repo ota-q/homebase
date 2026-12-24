@@ -1,4 +1,5 @@
 import { isOwn } from '../lib/ownModels';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -46,7 +47,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
   // each piece has its own copy of the materials, so one can fade against a see-through wall without the rest
   const root = useMemo(() => {
     if (!m) return null;
-    const c = m.root.clone(true);
+    // a rigged model's copy gets its own skeleton (a plain copy stays bound to the original's bones, and is drawn where they are)
+    const c = cloneSkinned(m.root);
     // IKEA's materials are metal/roughness PBR: without a room to reflect, anything metallic renders black. But the
     // made-up studio room also lights everything else evenly from every side, day or night, so it looks flat and
     // glows white in the dark: those (most of each piece) get only a faint reflection, and the room's own light.

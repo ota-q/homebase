@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { FINISHES } from '../lib/finishes';
@@ -137,7 +138,7 @@ export function modelThumbnail(model: THREE.Object3D): string {
   const sun = new THREE.DirectionalLight('#ffffff', 2.2);
   sun.position.set(2, 4, 3);
   scene.add(sun);
-  const copy = model.clone(true);
+  const copy = cloneSkinned(model);
   scene.add(copy);
   const box = new THREE.Box3().setFromObject(copy), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
   const cam = new THREE.PerspectiveCamera(28, 1, Math.max(1e-3, sz.length() / 1000), sz.length() * 20 + 1);
