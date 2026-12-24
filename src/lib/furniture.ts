@@ -14,7 +14,7 @@ export type Shape =
   | 'mirror' | 'picture' | 'stove' | 'oven' | 'bin' | 'microwave' | 'ricecooker' | 'drawers'
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
-  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'deskchair' | 'plush'
+  | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
   | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d';
 
 /** What each shape is, for people and for reading a product page. */
@@ -37,6 +37,7 @@ export const SHAPES: Record<Shape, string> = {
   sign: 'Traffic or road sign (metal, screwed to the wall)', sticker: 'Die-cut sticker or decal (cut to the shape of its picture)',
   outlet: 'Power outlet, wall socket or receptacle', switch: 'Light switch or dimmer', router: 'Wi-Fi router, modem or mesh point',
   nightlight: 'Plug-in night light', speaker: 'Bookshelf speaker on a tilting wall bracket', hvac: 'Wall heating or air-handler (HVAC) unit, with an access door and a return grille',
+  robovac: 'Robot vacuum parked in its self-emptying dock',
   deskchair: 'Office or desk chair on casters',
   plush: 'Plush toy (a stuffed animal or character)',
   surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
@@ -431,6 +432,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'outleteu', name: 'Wall socket (European)', shape: 'outlet', variant: 'eu', size: [0.08, 0.08, 0.012], color: '#f3f2ee', lift: 0.25 },
   { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
+  { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
   { id: 'router', name: 'Wi-Fi router', shape: 'router', variant: 'antennas', size: [0.26, 0.2, 0.17], color: '#1d1f22', lift: 0.75 },
   { id: 'mesh', name: 'Mesh Wi-Fi point', shape: 'router', variant: 'mesh', size: [0.11, 0.17, 0.11], color: '#f2f2f0', lift: 0.75 },
   { id: 'nightlight', name: 'Plug-in night light', shape: 'nightlight', size: [0.06, 0.075, 0.04], color: '#f6f5f0', lift: 0.27 },
@@ -1048,6 +1050,7 @@ function shapeParts(f: PartsOf): Part[] {
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
+    case 'robovac': return robovacParts(w, h, d);
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
       // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor
@@ -2664,6 +2667,35 @@ function routerParts(kind: RouterKind, w: number, h: number, d: number): Part[] 
     parts.push({ kind: 'cyl', c: [x, top + 0.006, bz], s: [0.007, 0.012, 0.007], tone: 0.8 });
     parts.push({ kind: 'box', c: [x - Math.sin(lean) * L / 2, top + 0.012 + Math.cos(lean) * L / 2, bz], s: [0.014, L, 0.006], tone: 1, round: 0.0025, rot: [0, 0, lean] });
   }
+  return parts;
+}
+
+/**
+ * A robot vacuum in its dock: a tall tower at the back, its dust bin on top with a ribbed metal band below it, over
+ * the round robot (a turret on top, a camera and lights on its front), parked on a slatted ramp that runs out front.
+ */
+function robovacParts(w: number, h: number, d: number): Part[] {
+  const back = -d / 2, spine = Math.min(0.13, d * 0.3), block = Math.min(0.3, d * 0.66), under = Math.min(h * 0.3, 0.2);
+  const band = Math.min(0.16, (h - under) * 0.35), r = Math.min(w * 0.41, d * 0.39), rh = Math.min(0.09, under * 0.45), plate = 0.012;
+  const rz = d / 2 - r - 0.03, front = back + block;
+  const parts: Part[] = [
+    // the tower: its spine down to the floor, and the block over the robot (the bin above, the ribbed band below)
+    { kind: 'box', c: [0, h / 2, back + spine / 2], s: [w, h, spine], tone: 1, round: 0.008 },
+    { kind: 'box', c: [0, under + band + (h - under - band) / 2, back + block / 2], s: [w, h - under - band, block], tone: 1.05, round: 0.01 },
+    { kind: 'box', c: [0, under + band / 2, back + block / 2 - 0.004], s: [w - 0.012, band, block - 0.008], tone: 1, color: '#4d5156', metal: true, round: 0.012 },
+    ...Array.from({ length: 28 }, (_, k): Part => ({ kind: 'box', c: [-w / 2 + 0.03 + (k * (w - 0.06)) / 27, under + band / 2, front - 0.003], s: [0.002, band * 0.86, 0.002], tone: 0.55 })),
+    // its status light, a short line near the top of the front
+    { kind: 'box', c: [0, h - 0.035, front + 0.0005], s: [0.016, 0.003, 0.002], tone: 1, lit: '#f4f6ff' },
+    // the ramp, with slats across it
+    { kind: 'box', c: [0, plate / 2, (back + spine + d / 2) / 2], s: [w * 0.92, plate, d - spine], tone: 0.8, round: 0.003 },
+    ...Array.from({ length: 6 }, (_, k): Part => ({ kind: 'box', c: [0, plate + 0.0005, d / 2 - 0.02 - k * 0.012], s: [w * 0.8, 0.001, 0.005], tone: 0.55 })),
+    // the robot: a round body, a turret on top a little back, a bumper band round it, its camera window and two lights
+    { kind: 'cyl', c: [0, plate + rh / 2, rz], s: [r, rh, r], tone: 1.1 },
+    { kind: 'cyl', c: [0, plate + rh * 0.42, rz], s: [r + 0.003, rh * 0.5, r + 0.003], tone: 0.75 },
+    { kind: 'cyl', c: [0, plate + rh + 0.01, rz - r * 0.15], s: [r * 0.26, 0.02, r * 0.26], tone: 1.15 },
+    { kind: 'box', c: [0, plate + rh * 0.45, rz + r + 0.002], s: [r * 0.5, rh * 0.36, 0.006], tone: 1, dark: true, round: 0.004 },
+    ...[-1, 1].map((sx): Part => ({ kind: 'box', c: [sx * r * 0.34, plate + rh * 0.45, rz + r * 0.97], s: [0.006, rh * 0.28, 0.004], tone: 1, lit: '#ffffff' })),
+  ];
   return parts;
 }
 

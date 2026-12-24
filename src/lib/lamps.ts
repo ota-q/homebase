@@ -6,6 +6,7 @@ import { inRoom, levelAt, nearestWall } from './planEdit';
 export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   bulb: { label: 'Bulb', hint: 'A bare bulb where you tap' },
   table: { label: 'Table lamp', hint: 'Tap a table or shelf' },
+  mushroom: { label: 'Glass table lamp', hint: 'Tap a table or shelf: milky glass, a tapered shade on a round base, glowing all over' },
   desk: { label: 'Desk lamp', hint: 'Tap a desk: an angled arm reaches over it' },
   floor: { label: 'Floor lamp', hint: 'Tap the floor' },
   pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
@@ -14,12 +15,14 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf (shines down), a floor or shelf top (shines up), or a wall (shines out of it)' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
+  updown: { label: 'Up & down wall light', hint: 'Tap a wall: a wooden block flat on it, shining up and down the wall (tapped elsewhere, it goes on the nearest wall)' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
   sunset: { label: 'Sunset lamp', hint: 'Tap a floor or table to stand it (it shines up), or a wall to fix it sideways' },
   luna: { label: 'LIFX Luna', hint: 'Tap a wall to fix it there, upright or across (tapped elsewhere, it goes on the nearest wall)' },
   galaxy: { label: 'Galaxy projector', hint: 'Tap a floor, table or shelf: it throws a drifting nebula and stars up onto the ceiling' },
   candle: { label: 'Candle', hint: 'Tap a table, shelf or the floor: a candle with a flickering flame (light it or put it out on its card)' },
   salt: { label: 'Salt lamp', hint: 'Tap a table, shelf or the floor: a glowing pink rock of salt on a wooden base' },
+  blob: { label: 'Silicone night light', hint: 'Tap a table, shelf or the floor: a soft round glowing blob with little ears and a face' },
   string: { label: 'String lights', hint: 'Tap each spot the string is fixed to (a wall, the ceiling, a railing or a hook), then Done' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
@@ -54,6 +57,15 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     case 'table': return { position: [x, y + 0.42, z], mount: y };
     case 'candle': return { position: [x, y + CANDLE_FLAME.pillar, z], mount: y };
     case 'salt': return { position: [x, y + SALT_LIGHT, z], mount: y };
+    case 'mushroom': return { position: [x, y + MUSHROOM_LIGHT, z], mount: y };
+    case 'blob': return { position: [x, y + BLOB_LIGHT, z], mount: y };
+    case 'updown': {
+      // flat on the wall tapped (or the nearest), its middle at the height tapped, else 1.6 m up
+      const floorY = plan?.levels[level]?.y ?? 0, half = UPDOWN_SIZE[1] / 2;
+      const wy = onWall ? Math.min(Math.max(y, floorY + half + 0.1), ceil - half - 0.15) : floorY + 1.6;
+      const { at, yaw } = onNearWall(plan, level, p, n, onWall, UPDOWN_SIZE[2] / 2);
+      return { position: [at[0], wy, at[1]], mount: undefined, yaw };
+    }
     // the head over where you tap, its base a little behind, square to the main walls
     case 'desk': return { position: [x, y + 0.36, z], mount: y, yaw: -(plan?.angle ?? 0) };
     case 'floor': return { position: [x, (plan?.levels[level]?.y ?? y) + 1.5, z], mount: plan?.levels[level]?.y ?? y };
@@ -88,16 +100,7 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       // the room's side of the wall, even when it was tapped from outside
       const floorY = plan?.levels[level]?.y ?? 0, k = LUNA_SIZE[2] / 2 + 0.004;
       const half = LUNA_SIZE[1] / 2, wy = onWall ? Math.min(Math.max(y, floorY + half + 0.1), ceil - half - 0.05) : floorY + 1.3;
-      const w = plan && nearestWall(plan, level, p, onWall ? 0.4 : 3);
-      let at: Pt = [x + n[0] * k, z + n[2] * k], yaw = facing;
-      if (plan && w) {
-        const r = plan.levels[level].rooms[w.ref.room], loop = w.ref.loop < 0 ? r.outline : r.holes[w.ref.loop];
-        const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q: Pt = [a[0] + u[0] * w.d, a[1] + u[1] * w.d];
-        let m: Pt = [-u[1], u[0]];
-        if (!inRoom(r, [q[0] + m[0] * 0.05, q[1] + m[1] * 0.05])) m = [-m[0], -m[1]];
-        at = [q[0] + m[0] * k, q[1] + m[1] * k]; yaw = Math.atan2(m[0], m[1]);
-      } else if (!onWall) yaw = 0;
+      const { at, yaw } = onNearWall(plan, level, p, n, onWall, k);
       return { position: [at[0], wy, at[1]], mount: undefined, yaw, sideways: true };
     }
     case 'puck':
@@ -119,6 +122,23 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     }
     default: return { position: [x + n[0] * 0.2, y + n[1] * 0.2, z + n[2] * 0.2] };
   }
+}
+
+/**
+ * Where something fixed flat to a wall goes, its middle `k` out from the wall's face: on the wall tapped, or the
+ * nearest one, always on the room's side of it (even when tapped from outside). `yaw` turns its front (+z) out of it.
+ */
+function onNearWall(plan: Floorplan | undefined, level: number, p: Pt, n: [number, number, number], onWall: boolean, k: number): { at: Pt; yaw: number } {
+  const w = plan && nearestWall(plan, level, p, onWall ? 0.4 : 3);
+  if (plan && w) {
+    const r = plan.levels[level].rooms[w.ref.room], loop = w.ref.loop < 0 ? r.outline : r.holes[w.ref.loop];
+    const a = loop[w.edge], b = loop[(w.edge + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q: Pt = [a[0] + u[0] * w.d, a[1] + u[1] * w.d];
+    let m: Pt = [-u[1], u[0]];
+    if (!inRoom(r, [q[0] + m[0] * 0.05, q[1] + m[1] * 0.05])) m = [-m[0], -m[1]];
+    return { at: [q[0] + m[0] * k, q[1] + m[1] * k], yaw: Math.atan2(m[0], m[1]) };
+  }
+  return { at: [p[0] + n[0] * k, p[1] + n[2] * k], yaw: onWall ? Math.atan2(n[0], n[2]) : 0 };
 }
 
 const norm360 = (d: number) => ((Math.round(d) % 360) + 360) % 360;
@@ -356,5 +376,15 @@ export const GLOW_START: Partial<Record<LampFixture, Partial<Lamp>>> = {
   candle: { intensity: 0.15, kelvin: 1850, castShadow: false, candle: 'pillar' },
   salt: { intensity: 0.4, kelvin: 2000 },
   string: { intensity: 2, kelvin: 2200, castShadow: false },
+  mushroom: { intensity: 0.6, kelvin: 2700 },
+  updown: { intensity: 1.2, kelvin: 3000 },
+  blob: { intensity: 0.25, color: '#ff3b30', castShadow: false },
 };
+
+/** How high a glass table lamp's light (in its shade) is above what it stands on, m. */
+export const MUSHROOM_LIGHT = 0.19;
+/** How high a silicone night light's light (its middle) is above what it stands on, m. */
+export const BLOB_LIGHT = 0.065;
+/** An up & down wall light's block: width, height, depth out from the wall, m (7.87 × 4.3 × 1.3 in). */
+export const UPDOWN_SIZE: [number, number, number] = [0.2, 0.109, 0.033];
 export const candleStyle = (l: Pick<Lamp, 'candle'>): CandleStyle => l.candle ?? 'pillar';

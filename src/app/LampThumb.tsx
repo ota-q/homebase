@@ -73,6 +73,22 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         <path d="M36 74 L32 58 L38 40 L46 26 L58 24 L66 36 L70 52 L64 74 Z" fill="#f0956a" stroke="#d9774d" strokeWidth={1} />
         <path d="M46 26 L50 44 L38 40 M50 44 L66 36 M50 44 L52 62 L32 58 M52 62 L70 52 M52 62 L50 74" fill="none" stroke="#ffc9a3" strokeWidth={0.8} opacity={0.8} /></>;
       break;
+    case 'mushroom':
+      // milky glass: a round base, a tapered shade glowing over it
+      body = <>{glow(50, 44, 34)}<rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" /><rect x={41} y={60} width={18} height={24} rx={2} fill="#f4ecdc" stroke="#e0d3bb" strokeWidth={0.8} />
+        <path d="M37 22 L63 22 L69 60 Q50 63 31 60 Z" fill="#fff3d9" stroke="#f0dcb4" strokeWidth={0.8} /><ellipse cx={50} cy={22} rx={13} ry={2.2} fill="#fffaf0" /></>;
+      break;
+    case 'updown':
+      // a wooden block on the wall, light washing up and down from it
+      body = <><rect x={6} y={6} width={88} height={88} fill="#8d8a84" opacity={0.35} /><path d="M32 40 L22 8 L78 8 L68 40 Z" fill="url(#lgUp)" /><path d="M32 60 L22 92 L78 92 L68 60 Z" fill="url(#lgDown)" />
+        <rect x={30} y={40} width={40} height={20} rx={1} fill="#c79f74" stroke="#a57e55" strokeWidth={0.8} /><path d="M33 46 H67 M33 51 H67 M33 55 H67" stroke="#ad875d" strokeWidth={0.6} /><rect x={33} y={39} width={34} height={1.6} fill="#fff6dc" /><rect x={33} y={59.4} width={34} height={1.6} fill="#fff6dc" /></>;
+      break;
+    case 'blob':
+      // a round red glowing blob with two little ears and a face
+      body = <><circle cx={50} cy={56} r={36} fill="url(#lgRed)" /><rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" />
+        <path d="M30 50 Q21 44 23 38 Q30 39 35 45 Z M70 50 Q79 44 77 38 Q70 39 65 45 Z" fill="#d8352b" /><ellipse cx={50} cy={60} rx={24} ry={23} fill="#ff5a4a" />
+        <ellipse cx={41} cy={54} rx={4} ry={2.4} fill="#c4231c" /><ellipse cx={59} cy={54} rx={4} ry={2.4} fill="#c4231c" /><circle cx={50} cy={60} r={1.6} fill="#c4231c" /></>;
+      break;
     case 'pot':
       body = <><rect x={12} y={18} width={76} height={6} fill="#d8d6d1" /><ellipse cx={50} cy={24} rx={11} ry={3} fill="#fff6dc" /><path d="M40 25 L22 86 L78 86 L60 25 Z" fill="url(#lgDown)" /></>;
       break;
@@ -95,6 +111,8 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         <radialGradient id="lgGalaxy"><stop offset="0" stopColor="#d8fff2" stopOpacity="0.9" /><stop offset="0.45" stopColor="#19d6a8" stopOpacity="0.75" /><stop offset="0.8" stopColor="#1d4fff" stopOpacity="0.45" /><stop offset="1" stopColor="#1d4fff" stopOpacity="0" /></radialGradient>
         <radialGradient id="lgLuna"><stop offset="0" stopColor="#d58cff" /><stop offset="1" stopColor="#d58cff" stopOpacity="0" /></radialGradient>
         <linearGradient id="lgLunaFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe1f1" /><stop offset="0.5" stopColor="#d77cf0" /><stop offset="1" stopColor="#efe9ff" /></linearGradient>
+        <radialGradient id="lgRed"><stop offset="0" stopColor="#ff6a55" stopOpacity="0.8" /><stop offset="1" stopColor="#ff6a55" stopOpacity="0" /></radialGradient>
+        <linearGradient id="lgUp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>
         <linearGradient id="lgDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>
       </defs>
       {body}

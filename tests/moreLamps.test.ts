@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import type { Lamp } from '../src/db/schema';
+import { BLOB_LIGHT, FIXTURES, GLOW_START, MUSHROOM_LIGHT, placeLamp, UPDOWN_SIZE } from '../src/lib/lamps';
+import { lampAgainstWall, lampBounds } from '../src/scene/LampFixture';
+import type { Floorplan } from '../src/lib/floorplan';
+
+const flat: Floorplan = { angle: 0, levels: [{ y: 0, height: 2.6, rooms: [{ outline: [[0, 0], [4, 0], [4, 3], [0, 3]], holes: [], heights: [2.6, 2.6, 2.6, 2.6], holeHeights: [], area: 12, perimeter: 14 }] }] };
+const lamp = (fixture: Lamp['fixture'], at: ReturnType<typeof placeLamp>): Lamp => ({ id: 'l', name: 'L', intensity: 1, kelvin: 2700, castShadow: false, kind: 'point', fixture, ...at });
+
+describe('glass table lamp, up & down wall light, silicone night light', () => {
+  it('are offered, named plainly', () => {
+    expect(FIXTURES.mushroom.label).toBe('Glass table lamp');
+    expect(FIXTURES.updown.label).toBe('Up & down wall light');
+    expect(FIXTURES.blob.label).toBe('Silicone night light');
+    expect(GLOW_START.blob?.color).toBe('#ff3b30');
+  });
+
+  it('stand on what is tapped, their box from it up', () => {
+    for (const [f, k, h] of [['mushroom', MUSHROOM_LIGHT, 0.275], ['blob', BLOB_LIGHT, 0.14]] as const) {
+      const at = placeLamp(f, flat, [2, 0.75, 2], [0, 1, 0]);
+      expect(at.mount).toBe(0.75);
+      expect(at.position[1]).toBeCloseTo(0.75 + k);
+      const [c, s] = lampBounds(lamp(f, at));
+      expect(at.position[1] + c[1] - s[1] / 2).toBeCloseTo(0.75);
+      expect(s[1]).toBeCloseTo(h);
+    }
+  });
+
+  it('puts the wall light flat on the wall tapped, facing out of it, so it fades with the wall', () => {
+    const at = placeLamp('updown', flat, [2, 1.5, 0], [0, 0, 1]);
+    expect(at.position[2]).toBeCloseTo(UPDOWN_SIZE[2] / 2);
+    expect(at.position[1]).toBeCloseTo(1.5);
+    expect(at.yaw).toBeCloseTo(0);
+    expect(lampAgainstWall(flat, lamp('updown', at))).toBe(true);
+  });
+
+  it('puts a wall light tapped on the floor onto the nearest wall', () => {
+    const at = placeLamp('updown', flat, [2, 0, 0.6], [0, 1, 0]);
+    expect(at.position[2]).toBeCloseTo(UPDOWN_SIZE[2] / 2);
+    expect(at.position[1]).toBeCloseTo(1.6);
+    expect(lampAgainstWall(flat, lamp('updown', at))).toBe(true);
+  });
+});
+
+describe('robot vacuum in its dock', () => {
+  it('fills its box (43.2 W × 66 H × 45.7 D cm), the robot parked under the tower on the ramp', async () => {
+    const { CATALOG, furnitureParts } = await import('../src/lib/furniture');
+    const t = CATALOG.find((c) => c.id === 'robovac')!;
+    expect(t.size).toEqual([0.432, 0.66, 0.457]);
+    expect(t.name).not.toMatch(/dreame/i);
+    const parts = furnitureParts(t), [w, h, d] = t.size;
+    for (const p of parts) {
+      expect(Math.abs(p.c[0]) + p.s[0] / 2).toBeLessThanOrEqual(w / 2 + 1e-6);
+      expect(p.c[1] + p.s[1] / 2).toBeLessThanOrEqual(h + 1e-6);
+    }
+    const robot = parts.find((p) => p.kind === 'cyl')!;
+    expect(robot.c[2] + robot.s[0]).toBeLessThanOrEqual(d / 2);
+  });
+});

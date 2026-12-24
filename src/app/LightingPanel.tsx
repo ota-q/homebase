@@ -143,7 +143,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
         </div>
       )}
-      {(fixture === 'candle' || fixture === 'salt') && <GlowControls lamp={lamp} up={up} />}
+      {(fixture === 'candle' || fixture === 'salt' || fixture === 'mushroom' || fixture === 'updown' || fixture === 'blob') && <GlowControls lamp={lamp} up={up} />}
       {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : fixture === 'galaxy' ? <GalaxyControls lamp={lamp} up={up} /> : fixture === 'luna' && lunaMode(lamp) !== 'colour' ? (
         lunaMode(lamp) === 'fire'
           ? <p className="note">Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</p>
@@ -263,9 +263,9 @@ function StringControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) =
   );
 }
 
-/** A candle (lit or put out, and its style) or a salt lamp (on or off). */
+/** A candle (lit or put out, and its style), or a lamp that switches on and off. */
 function GlowControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
-  if (lamp.fixture === 'salt') return <Seg label="Light" value={lamp.off ? 'off' : 'on'} options={{ on: 'On', off: 'Off' }} onPick={(k) => up({ off: k === 'off' || undefined })} />;
+  if (lamp.fixture !== 'candle') return <Seg label="Light" value={lamp.off ? 'off' : 'on'} options={{ on: 'On', off: 'Off' }} onPick={(k) => up({ off: k === 'off' || undefined })} />;
   const style = candleStyle(lamp), base = lamp.mount ?? lamp.position[1] - CANDLE_FLAME[style];
   return (
     <>

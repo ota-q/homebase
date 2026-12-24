@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Three more lights**: a **Glass table lamp** (milky glass: a tapered shade on a round base, glowing all over), an **Up & down wall light** (a 20 × 11 cm wooden block flat on the wall, washing it with light above and below) and a **Silicone night light** (a soft red glowing blob with little ears and a face; any colour). Each switches on and off on its card.
+- **Robot vacuum with self-emptying dock** (43 × 66 × 46 cm): the tower with its dust bin and ribbed band, the round robot parked on the ramp under it.
 - **Your own 3D models**: in Furniture, **Upload a .glb** of a piece of furniture. It's kept in this browser, added to the catalogue with a picture of it, at the size the file gives (models made in centimetres or millimetres are read as such), and ready to tap into a room. Placed, it moves, turns, stacks and resizes like any piece; if it lies the wrong way, **Stands** sets it upright. Publishing the house to share it sends your models along too, so the link shows them.
 
 ### Changed

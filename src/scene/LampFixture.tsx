@@ -6,13 +6,14 @@ import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
-import { LUNA_SIZE, puckFacing, type PuckFacing } from '../lib/lamps';
+import { LUNA_SIZE, puckFacing, UPDOWN_SIZE, type PuckFacing } from '../lib/lamps';
 import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
 import { CandleLamp, SaltLamp } from './GlowLamps';
 import { GalaxyLamp } from './GalaxyLamp';
+import { GlassTableLamp, SiliconeBlob, UpDownWallLight } from './MoreLamps';
 import { StringLights } from './StringLights';
 import { anchorsOf, stringBulbs } from '../lib/stringLights';
 
@@ -135,6 +136,9 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
     case 'puck': return l.sideways ? [[0, 0, 0], [0.1, 0.1, 0.03]] : [[0, 0, 0], [0.1, 0.03, 0.1]];
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
+    case 'updown': return [[0, 0, 0], UPDOWN_SIZE];
+    case 'mushroom': { const h = y - mount; return [[0, 0.275 / 2 - h, 0], [0.21, 0.275, 0.21]]; }
+    case 'blob': { const h = y - mount; return [[0, 0.07 - h, -0.01], [0.19, 0.14, 0.17]]; }
     case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
     case 'galaxy': { const h = y - mount; return [[0, (0.06 - h) / 2, 0.01], [0.18, h + 0.08, 0.2]]; }
     case 'candle': { const h = y - mount, w = l.candle === 'tea' ? 0.05 : l.candle === 'taper' ? 0.1 : 0.09; return [[0, (0.05 - h) / 2, 0], [w, h + 0.05, w]]; }
@@ -296,6 +300,12 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       return <CandleLamp key={key} l={l} color={c} />;
     case 'salt':
       return <SaltLamp key={key} l={l} color={c} />;
+    case 'mushroom':
+      return <GlassTableLamp key={key} l={l} color={c} />;
+    case 'updown':
+      return <UpDownWallLight key={key} l={l} color={c} />;
+    case 'blob':
+      return <SiliconeBlob key={key} l={l} color={c} />;
     case 'luna':
       return <LunaLamp key={key} l={l} white={lampColor({ ...l, color: undefined }).getStyle()} selected={selected} />;
     case 'sconce':
