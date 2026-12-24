@@ -59,6 +59,10 @@ body { background: var(--bg); color: var(--ink); font: 400 14px/1.5 "Source Sans
   width: min(350px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; scrollbar-width: none;
 }
 #side::-webkit-scrollbar { display: none; }
+/* auto-hide: faded while the mouse is away from the sidebar, then tucked away (the rail brings it back) */
+#side { transition: opacity .45s ease, transform .45s ease, visibility 0s; }
+#side.dim { opacity: .35; }
+#side.hidden { opacity: 0; transform: translateX(-28px); pointer-events: none; visibility: hidden; transition: opacity .45s ease, transform .45s ease, visibility 0s .45s; }
 #side > .xclose { position: absolute; right: 8px; top: 8px; z-index: 1; }
 section {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 14px;

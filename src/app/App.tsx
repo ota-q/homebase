@@ -8,6 +8,7 @@ import { useView } from '../store/useView';
 import { ScansPanel } from './ScansPanel';
 import { PlanEditor } from './PlanEditor';
 import { ElevationView } from './ElevationView';
+import { useAutoHide } from './useAutoHide';
 import { Rail } from './Rail';
 import { WallsPanel } from './panels/WallsPanel';
 import { ViewPanel } from './panels/ViewPanel';
@@ -54,6 +55,8 @@ export function App() {
   useEditKeys();
   const { tool, panel, pick } = useTool();
   const wide = useWide();
+  const autoHide = useView((s) => s.autoHide);
+  const tuck = useAutoHide(autoHide && panel && mode === '3d');
   useEffect(() => {
     if (VIEW_ONLY) {
       // the shared house only: not this browser's own scans and houses
@@ -104,7 +107,7 @@ export function App() {
       {!VIEW_ONLY && <DevMode />}
       <Rendering />
       {panel && (
-        <aside id="side" aria-label={`${tool} panel`}>
+        <aside id="side" aria-label={`${tool} panel`} className={tuck === 'shown' ? undefined : tuck}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
           {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
           {tool === 'view' && <ViewPanel />}

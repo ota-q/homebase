@@ -32,7 +32,7 @@ import { useTool, ACTION_TOOLS } from '../store/useTool';
 import { armedType } from '../store/useIkea';
 import { Cutaway } from './Cutaway';
 import { Lighting } from './Lighting';
-import { FirstDraw } from './FirstDraw';
+import { FirstDraw, ShaderWarmup } from './FirstDraw';
 import { ShadowBudget } from './ShadowBudget';
 import { ScanModel } from './ScanModel';
 import { CleanModel } from './CleanModel';
@@ -446,7 +446,7 @@ function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st
   const y = (plan.levels[level]?.y ?? 0) + st.rise + 0.35;
   return (
     <Html position={[st.at[0], y, st.at[1]]} center zIndexRange={[20, 0]}>
-      <div className={'chip3d' + (leaving ? ' out' : '')} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'chip3d' + (leaving ? ' out' : '')} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <span>Stairs</span>
         <button aria-label="Turn stairs left 90°" onClick={() => set({ angle: st.angle - Math.PI / 2 })}>⟲</button>
         <button aria-label="Turn stairs right 90°" onClick={() => set({ angle: st.angle + Math.PI / 2 })}>⟳</button>
@@ -499,7 +499,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const turn = (by: number) => useView.getState().updateLamp(l.id, turnLamp(l, lampTurn(l, planAngle) + by, planAngle, snap));
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <div className="row"><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           {l.fixture === 'string' ? (
@@ -538,7 +538,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + laidSize(f)[1] * 0.75;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <div className="row"><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
@@ -683,7 +683,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
   const swing = it.swing ?? DOOR_SWING;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <div className="row"><b>{ITEM_DEFAULTS[it.kind].label}</b><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
         <dl>
           <dt>Size</dt><dd>{L(it.width)} × {L(it.height)}</dd>
@@ -1032,6 +1032,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       <ShareCamera />
       <ShadowBudget />
       <FirstDraw />
+      <ShaderWarmup />
       <PerformanceMonitor flipflops={3} onDecline={() => setDpr(1)} onIncline={() => setDpr(sharp)} onFallback={() => setDpr(1)} />
       <Framer frameKey={frameKey} content={content} />
       <group onClick={onClick} ref={content}>

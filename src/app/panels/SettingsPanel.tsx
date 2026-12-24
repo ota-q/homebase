@@ -16,6 +16,7 @@ export function SettingsPanel() {
       <section>
         <h2>Settings</h2>
         <UnitsPick />
+        <AutoHide />
         <HomeType />
         <PlanSource />
       </section>
@@ -174,5 +175,15 @@ function UnitsPick() {
       </div>
       <p className="note">Any length field takes ↑ ↓ (Shift for ten steps), or drag its name sideways. You can also type a unit, like 90cm or 6'2".</p>
     </>
+  );
+}
+
+/** The panel fading and tucking away in 3D while the mouse is elsewhere. */
+function AutoHide() {
+  const on = useView((s) => s.autoHide), set = useView((s) => s.set);
+  return (
+    <label className="check" title="In 3D, with a mouse">
+      <input type="checkbox" checked={on} onChange={(e) => set({ autoHide: e.target.checked })} /> Auto-hide the panel: it fades 3 s after the mouse leaves the sidebar and tucks away after 7 s. Point at the bar of tabs to bring it back.
+    </label>
   );
 }

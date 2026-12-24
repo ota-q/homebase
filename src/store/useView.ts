@@ -8,7 +8,7 @@ import type { WallItemKind } from '../lib/openings';
 import type { Site } from '../lib/site';
 import type { Side } from '../lib/floorplan';
 
-type Settable = 'units' | 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'ceilings' | 'ceilingOpacity' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home';
+type Settable = 'units' | 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'ceilings' | 'ceilingOpacity' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home' | 'autoHide';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
@@ -40,6 +40,8 @@ interface ViewState {
   snap: number;
   /** Units lengths are shown and typed in. */
   units: Units;
+  /** In 3D, with a mouse: the panel fades, then tucks away, while the mouse is off the sidebar. */
+  autoHide: boolean;
   timeOfDay: number;
   sunAzimuth: number;
   /** Where the home is: when set, the sun follows the real sky there instead of `sunAzimuth`. */
@@ -122,6 +124,7 @@ export const useView = create<ViewState>()(
       grid: false,
       snap: 15,
       units: 'm',
+      autoHide: true,
       timeOfDay: 15,
       sunAzimuth: 40,
       lamps: [makeLamp([1.5, 1.2, -1.4], 1, true)],

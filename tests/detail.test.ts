@@ -18,3 +18,15 @@ describe('lighter detail', () => {
     expect(frontZ(s, 0.2, 0)).toBeUndefined();
   });
 });
+
+describe('shadows split by kind', async () => {
+  const { shadowSplit, PIECE_SHADOWS } = await import('../src/scene/ShadowBudget');
+  it('two in all, one a spotlight when both kinds ask, whatever the view', () => {
+    expect(PIECE_SHADOWS).toBe(2);
+    expect(shadowSplit(0, 0)).toEqual([0, 0]);
+    expect(shadowSplit(5, 0)).toEqual([2, 0]);
+    expect(shadowSplit(0, 3)).toEqual([0, 2]);
+    expect(shadowSplit(4, 3)).toEqual([1, 1]);
+    expect(shadowSplit(1, 0)).toEqual([1, 0]);
+  });
+});
