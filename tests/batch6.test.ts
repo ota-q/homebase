@@ -78,7 +78,7 @@ describe('pieces stay in rooms', () => {
 
 describe('new pieces', () => {
   it('every built-in piece has parts', () => {
-    for (const c of CATALOG) expect(furnitureParts(c).length).toBeGreaterThan(0);
+    for (const c of CATALOG.filter((x) => !x.ikea)) expect(furnitureParts(c).length).toBeGreaterThan(0);
   });
   it('a framed mirror has glass inside its frame; a frameless one is all glass at the front', () => {
     const framed = furnitureParts({ shape: 'mirror', size: [0.6, 0.9, 0.03], frame: 0.04 }), bare = furnitureParts({ shape: 'mirror', size: [0.6, 0.9, 0.03], frame: 0 });

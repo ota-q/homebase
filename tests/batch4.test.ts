@@ -69,7 +69,8 @@ describe('elevations', () => {
 
 describe('new furniture', () => {
   it('builds every catalogue piece from finite parts', () => {
-    for (const c of CATALOG) {
+    // pieces drawn from a 3D model (the wall oven) have no simple parts
+    for (const c of CATALOG.filter((x) => !x.ikea)) {
       const parts = furnitureParts(c);
       expect(parts.length, c.name).toBeGreaterThan(0);
       for (const p of parts) for (const v of [...p.c, ...p.s]) expect(Number.isFinite(v), c.name).toBe(true);

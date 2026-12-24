@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Wall oven, 30″ stainless**: a detailed 3D model of a built-in wall oven in brushed stainless, with its dials, clock, handle, window and racks, in the Furniture catalogue (it comes with the app, so it shows in a shared house too). Set **Off floor** to raise it into your cabinets.
+- **Pictures of metal models**: catalogue pictures of uploaded 3D models now show metal as metal (they reflect a soft room), not black.
 - **Shelves inside cabinets**: a cabinet's card has **Inside**: how many **Rows** (a shelf between each) and **Columns** (a divider between each), and, where two doors meet in the middle, **One space** behind them or **A divider** between them. Each is **Auto** to start (shelves about every 35 cm, a divider where doors meet but not between a pair). You see it with a door open or off.
 - **The panel tucks away in 3D**: with a mouse, the open panel fades 3 seconds after the mouse leaves the sidebar, and slides away after 7 seconds to show more of the house. Point at the bar of tabs (or the faded panel) to bring it straight back. It stays put while you type in it or drag something in it. Turn it off in **Settings → Auto-hide the panel**.
 - **Three more lights**: a **Glass table lamp** (milky glass: a tapered shade on a round base, glowing all over), an **Up & down wall light** (a 20 × 11 cm wooden block flat on the wall, washing it with light above and below) and a **Silicone night light** (a soft red glowing blob with little ears and a face; any colour). Each switches on and off on its card.

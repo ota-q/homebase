@@ -505,6 +505,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'painting', name: 'Large painting', shape: 'picture', size: [1.2, 0.8, 0.04], color: '#b39572', frame: 0.05, lift: 1.2 },
   { id: 'stove', name: 'Stove with oven', shape: 'stove', size: [0.6, 0.9, 0.62], color: '#c9cbce' },
   { id: 'oven', name: 'Wall oven', shape: 'oven', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
+  { id: 'walloven30', name: 'Wall oven, 30″ stainless', shape: 'oven', size: [0.746, 0.591, 0.623], color: '#c9c9c6', ikea: 'own:wall-oven', image: 'models/wall-oven.png' },
   { id: 'microwave', name: 'Microwave', shape: 'microwave', size: [0.5, 0.3, 0.38], color: '#2b2d31', lift: 0.92 },
   { id: 'ricecooker', name: 'Rice cooker', shape: 'ricecooker', size: [0.28, 0.26, 0.3], color: '#f1f1ef', lift: 0.92 },
   // an all-in-one photo printer: scanner lid on top, a tilting touch screen, ink tanks you can see, a print coming out

@@ -57,3 +57,16 @@ describe('robot vacuum in its dock', () => {
     expect(robot.c[2] + robot.s[0]).toBeLessThanOrEqual(d / 2);
   });
 });
+
+describe('wall oven model', () => {
+  it('comes with the app: its model and picture are beside the site', async () => {
+    const fs = await import('fs');
+    const { CATALOG } = await import('../src/lib/furniture');
+    const t = CATALOG.find((c) => c.id === 'walloven30')!;
+    expect(t.ikea).toBe('own:wall-oven');
+    expect(fs.existsSync('public/models/wall-oven.glb')).toBe(true);
+    expect(fs.existsSync(`public/${t.image}`)).toBe(true);
+    // no maker's name in the model
+    expect(fs.readFileSync('public/models/wall-oven.glb').toString('latin1').toLowerCase()).not.toContain('fulgor');
+  });
+});

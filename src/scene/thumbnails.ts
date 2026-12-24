@@ -134,6 +134,8 @@ export function modelThumbnail(model: THREE.Object3D): string {
   if (!renderer) draw({ id: '', name: '', shape: 'box', size: [0.1, 0.1, 0.1], color: '#888888' } as FurnitureType);
   const r3 = renderer!;
   const scene = new THREE.Scene();
+  // a soft room round it to reflect: metal with nothing to reflect is drawn black
+  scene.environment = roomEnv(r3);
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a8378', 1.6));
   const sun = new THREE.DirectionalLight('#ffffff', 2.2);
   sun.position.set(2, 4, 3);
