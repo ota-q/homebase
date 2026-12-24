@@ -309,6 +309,9 @@ input.deg { width: 58px; text-align: right; }
 .swatches .sw.fin { font-size: 11px; color: #fff; display: grid; place-items: center; }
 .swatches .sw.fin-glass { background: linear-gradient(135deg, #e8f1f4 0 45%, #b9ccd3 50%, #e8f1f4 55%) !important; }
 .swatches .sw.fin-marble { background: linear-gradient(120deg, #efefec 0 40%, #a9a9a6 42%, #efefec 46%, #efefec 70%, #bdbdba 72%, #efefec 75%) !important; }
+.swatches .sw.fin-granite { background: radial-gradient(circle at 30% 30%, #d8d4cc 0 1.5px, transparent 2px) 0 0/7px 7px, radial-gradient(circle at 70% 60%, #1b1a19 0 1.5px, transparent 2px) 0 0/9px 9px, #4a4846 !important; }
+.swatches .sw.fin-quartz { background: radial-gradient(circle at 30% 30%, #b9b4aa 0 1px, transparent 1.5px) 0 0/6px 6px, #f2f0eb !important; }
+.swatches .sw.fin-concrete { background: radial-gradient(circle at 40% 50%, #8a8883 0 1px, transparent 1.5px) 0 0/8px 8px, #a9a7a2 !important; }
 .swatches .sw.fin-brushed { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.18) 0 1px, rgba(0,0,0,.06) 1px 2px), linear-gradient(180deg, rgba(255,255,255,.35), rgba(0,0,0,.12)) !important; }
 .swatches .sw.fin-metal, .swatches .sw.fin-brass { background-image: linear-gradient(180deg, rgba(255,255,255,.45), rgba(0,0,0,.15)) !important; }
 

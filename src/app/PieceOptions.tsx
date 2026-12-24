@@ -12,7 +12,7 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
-import { CATALOG, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
+import { CATALOG, WORKTOPS, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -503,6 +503,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
       </div>
       {piece.finish && !compact && <p className="note">{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</p>}
+      {WORKTOPS.includes(piece.shape) && <Countertop piece={piece} edit={edit} />}
       {piece.shape === 'plant' && (
         <>
           <div className="seglabel">Plant</div>
@@ -764,6 +765,34 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
       </div>
       {!busy && !compact && tx.weave === 'organza' && <p className="note">{SHEER}</p>}
       {busy ? <p className="note">{busy}</p> : !compact && tx.image && <p className="note">The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</p>}
+    </>
+  );
+}
+
+/** The countertop: like the rest of the piece, or its own colour and finish (stone over painted doors, say). */
+function Countertop({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const top = piece.top, own = !!top;
+  const set = (t: NonNullable<Furniture['top']>) => edit({ top: t });
+  return (
+    <>
+      <Seg label="Countertop" value={own ? 'own' : 'same'} options={{ same: 'Same as the rest', own: 'Its own' }}
+        onPick={(k) => (k === 'same' ? edit({ top: undefined }) : !own && set({ finish: 'quartz' }))} />
+      {own && (
+        <>
+          <div className="swatches">
+            {PAINTS.map(([name, c]) => (
+              <button key={c} className={'sw' + (!top.finish && top.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (countertop)`} onClick={() => set({ color: c })} />
+            ))}
+            <label className="sw custom" title="Any colour"><input type="color" aria-label="Countertop colour" value={top.color ?? piece.color} onChange={(e) => set({ color: e.target.value })} /></label>
+          </div>
+          <div className="swatches">
+            {(Object.keys(FINISHES) as Finish[]).filter((k) => FINISHES[k].kind !== 'glass').map((k) => (
+              <button key={k} className={'sw fin fin-' + k + (top.finish === k ? ' active' : '')} style={{ background: FINISHES[k].base }} title={FINISHES[k].label} aria-label={`${FINISHES[k].label} countertop`} onClick={() => set({ ...top, finish: k })} />
+            ))}
+          </div>
+          <p className="note">{top.finish ? `${FINISHES[top.finish].label} countertop. Pick a colour above for a painted or laminate one.` : 'A plain countertop in this colour. Pick a finish for stone, wood or steel.'}</p>
+        </>
+      )}
     </>
   );
 }

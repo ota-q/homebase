@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Countertops of their own**: kitchen counters, sinks and vanities have a **Countertop** setting on their card: the same as the rest, or its own colour or finish, so a stone top can sit on painted or wood doors. New stone finishes for it (and any piece): **Granite**, **Quartz** and **Concrete**, speckled rather than veined.
 - **Wall oven, 30″ stainless**: a detailed 3D model of a built-in wall oven in brushed stainless, with its dials, clock, handle, window and racks, in the Furniture catalogue (it comes with the app, so it shows in a shared house too). Set **Off floor** to raise it into your cabinets.
 - **Pictures of metal models**: catalogue pictures of uploaded 3D models now show metal as metal (they reflect a soft room), not black.
 - **Shelves inside cabinets**: a cabinet's card has **Inside**: how many **Rows** (a shelf between each) and **Columns** (a divider between each), and, where two doors meet in the middle, **One space** behind them or **A divider** between them. Each is **Auto** to start (shelves about every 35 cm, a divider where doors meet but not between a pair). You see it with a door open or off.

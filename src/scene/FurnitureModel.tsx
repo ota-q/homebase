@@ -94,10 +94,13 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const tilt = useMemo(() => tiltPivot(shape, box as Parameters<typeof tiltPivot>[1]), [shape, box]);
   const look = f.finish ? FINISHES[f.finish] : undefined;
   const map = f.finish ? finishTexture(f.finish) : null;
+  // a countertop of its own (kitchen counters, sinks, vanities): its own colour and finish over the rest
+  const topLook = f.top?.finish ? FINISHES[f.top.finish] : undefined;
+  const topMap = f.top?.finish ? finishTexture(f.top.finish) : null;
   const gl = useThree((t) => t.gl);
   const art = useArt(parts.some((p) => p.art) ? f.art ?? '' : undefined);
   // shiny parts need a room to reflect: a metal's colour is nearly all reflection, so without one it renders black
-  const shiny = look?.kind === 'metal' || look?.kind === 'glass';
+  const shiny = look?.kind === 'metal' || look?.kind === 'glass' || topLook?.kind === 'metal';
   const env = useMemo(() => (shiny || parts.some((p) => p.mirror || p.dark || p.screen || p.metal || p.glass) ? roomEnv(gl) : null), [parts, gl, shiny]);
   const screens = parts.filter((p) => p.screen), on = !!f.screenOn && screens.length > 0;
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
@@ -117,11 +120,12 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
     const done = new Set<number>();
     if (f.shape !== 'rug') parts.forEach((p, i) => {
       if (p.seam && pillow) { done.add(i); return; }
-      const fin = look && takes[i] ? look : undefined;
+      const ownTop = !!p.worktop && !!f.top;
+      const fin = ownTop ? topLook : look && takes[i] ? look : undefined, fmap = ownTop ? topMap : map, paint = ownTop ? f.top!.color ?? f.color : f.color;
       // their own looks: textiles, screens, pictures, mirrors and glass stay as they are
       if (p.fabric || p.screen || p.art || p.mirror || p.glass || fin?.kind === 'glass') return;
       const flat = p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus';
-      let color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'metal' && !fin.grain ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      let color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'metal' && !fin.grain ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(paint, p.tone);
       let key: string, params: THREE.MeshStandardMaterialParameters, glow = true;
       if (p.metal) { key = 'metal'; color = new THREE.Color('#d4d8dd'); params = { metalness: 1, roughness: 0.18, envMap: env, envMapIntensity: 1 }; }
       else if (p.lit) { key = 'lit' + p.lit; color = new THREE.Color(p.lit); glow = false; params = { emissive: new THREE.Color(p.lit), emissiveIntensity: 1.6, toneMapped: false }; }
@@ -146,7 +150,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       else if (p.dark) { key = 'dark'; color = new THREE.Color('#1b1d21'); params = { roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6 }; }
       else {
         const cl = p.cloth && !fin && !flat ? clothFor(f, p) : null;
-        const tex = cl ? cl.map : fin && map ? map : null;
+        const tex = cl ? cl.map : fin && fmap ? fmap : null;
         const roughness = cl ? cl.roughness : fin?.kind === 'metal' ? (fin.grain ? 0.42 : 0.3) : fin?.kind === 'stone' ? 0.25 : fin ? 0.55 : flat ? (p.kind === 'plate' ? 0.7 : 0.45) : 0.85;
         const metal = fin?.kind === 'metal', sheer = !!cl && cl.opacity < 1;
         params = { map: tex, bumpMap: cl?.bump ?? null, bumpScale: cl ? cl.bumpScale : 1, roughness, metalness: metal ? 0.85 : 0, envMap: metal ? env : null, ...(sheer ? { transparent: true, opacity: cl.opacity, depthWrite: false } : {}) };
@@ -169,7 +173,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       material: 'sheen' in g.params ? new THREE.MeshPhysicalMaterial({ ...(g.params as THREE.MeshPhysicalMaterialParameters), color: '#ffffff', vertexColors: true }) : new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
     }));
     return { done, meshes };
-  }, [parts, f.shape, f.color, f.pot, f.screenOn, f.glow, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
+  }, [parts, f.shape, f.color, f.top, topLook, topMap, f.pot, f.screenOn, f.glow, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
   useEffect(() => () => batch.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [batch]);
   // picked: the plain parts glow warm like the rest
   useEffect(() => {

@@ -18,7 +18,7 @@ const cache = new Map<string, string>();
 const waiting = new Map<string, { type: FurnitureType; done: Set<(url: string) => void> }>();
 let renderer: THREE.WebGLRenderer | null = null, busy = false;
 
-const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang, t.fabrics ? JSON.stringify(t.fabrics).length : 0, t.fabrics?.duvet?.color, t.fabrics?.pillows?.color, t.fabrics?.cushion?.color]);
+const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.top?.color, t.top?.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang, t.fabrics ? JSON.stringify(t.fabrics).length : 0, t.fabrics?.duvet?.color, t.fabrics?.pillows?.color, t.fabrics?.cushion?.color]);
 
 function draw(type: FurnitureType): string {
   if (!renderer) {
@@ -37,8 +37,9 @@ function draw(type: FurnitureType): string {
   const env = parts.some((p) => p.mirror || p.dark || p.screen || p.metal) ? roomEnv(renderer) : null;
   const group = new THREE.Group();
   parts.forEach((p, i) => {
-    const fin = look && takes[i] ? look : undefined;
-    const color = p.fabric ? tint(fabricColor(type, p.fabric), p.tone) : p.pot && type.pot ? tint(type.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(type.color, p.tone);
+    const ownTop = !!p.worktop && !!type.top, topFin = type.top?.finish;
+    const fin = ownTop ? (topFin ? FINISHES[topFin] : undefined) : look && takes[i] ? look : undefined, fmap = ownTop ? (topFin ? finishTexture(topFin) : null) : map;
+    const color = p.fabric ? tint(fabricColor(type, p.fabric), p.tone) : p.pot && type.pot ? tint(type.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'glass' || fin.kind === 'metal' ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(ownTop ? type.top!.color ?? type.color : type.color, p.tone);
     const glass = fin?.kind === 'glass';
     const side = p.kind === 'lathe' ? THREE.DoubleSide : THREE.FrontSide;
     const mat = p.metal ? new THREE.MeshStandardMaterial({ color: '#d4d8dd', metalness: 1, roughness: 0.18, envMap: env, side })
@@ -48,7 +49,7 @@ function draw(type: FurnitureType): string {
         : p.lit ? new THREE.MeshStandardMaterial({ color: p.lit, emissive: p.lit, emissiveIntensity: 1.2 })
         : p.glass ? new THREE.MeshStandardMaterial({ color: p.glass === 'frosted' ? '#eef2f4' : '#bcd3dd', roughness: 0.3, transparent: true, opacity: p.glass === 'frosted' ? 0.7 : 0.35, depthWrite: false })
           : new THREE.MeshStandardMaterial({
-            side, color, map: fin && map ? map : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
+            side, color, map: fin && fmap ? fmap : null, roughness: glass ? 0.05 : fin?.kind === 'metal' ? 0.3 : fin ? 0.55 : 0.85,
             metalness: fin?.kind === 'metal' ? 0.85 : 0, transparent: glass, opacity: glass ? 0.32 : 1,
           });
     made.push(mat);

@@ -44,6 +44,17 @@ export function finishTexture(f: Finish): THREE.Texture | null {
         g.stroke();
       }
     }
+  } else if (look.fleck) {
+    // granite, quartz, concrete: thousands of small flecks, some lighter, some darker than the stone
+    const n = f === 'concrete' ? 1800 : 5200;
+    for (let k = 0; k < n; k++) {
+      const r = (f === 'granite' ? 0.6 + rnd() * 1.6 : 0.4 + rnd() * 0.9);
+      g.globalAlpha = (f === 'concrete' ? 0.12 : 0.25) + rnd() * 0.45;
+      g.fillStyle = rnd() < 0.55 ? look.grain! : f === 'granite' ? '#1b1a19' : '#ffffff';
+      g.beginPath();
+      g.arc(rnd() * S, rnd() * S, r, 0, Math.PI * 2);
+      g.fill();
+    }
   } else {
     // marble: a few soft branching veins
     for (let k = 0; k < 9; k++) {

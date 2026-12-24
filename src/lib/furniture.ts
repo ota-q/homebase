@@ -110,6 +110,8 @@ export interface Furniture {
   lift?: number;
   /** What its hard parts are made of (wood, glass, stone or metal); unset, they take its colour. */
   finish?: Finish;
+  /** Kitchen counters, sinks and vanities: the countertop's own colour and finish; unset, it's like the rest. */
+  top?: { color?: string; finish?: Finish };
   /** Plants: which plant, and the pot's colour. Mirrors: their outline. Clothes rails: 'bare' has no clothes. */
   variant?: Variant;
   pot?: string;
@@ -210,6 +212,9 @@ export type Hinge = 'top' | 'left' | 'right';
 /** An integrated fridge's two doors: the fridge above, the freezer below. */
 export type FridgeDoor = 'fridge' | 'freezer';
 /** Pieces whose doors can hang from the top, a pull along their bottom edge. */
+/** Pieces with a countertop that can be its own material. */
+export const WORKTOPS: Shape[] = ['counter', 'sink', 'vanity'];
+
 export const TOP_HUNG: Shape[] = ['cabinet', 'wallcab', 'counter', 'console', 'tv', 'sink', 'vanity'];
 /** An integrated fridge's open doors with one opened or shut (undefined when none is open). */
 export function toggleDoor(opened: FridgeDoor[] | undefined, d: FridgeDoor, open: boolean): FridgeDoor[] | undefined {
@@ -384,6 +389,8 @@ export interface FurnitureType {
   builtIn?: boolean;
   /** Tipped forward or back, degrees (see Furniture.pitch). */
   pitch?: number;
+  /** A countertop of its own (see Furniture.top). */
+  top?: { color?: string; finish?: Finish };
   /** Where it came from (a product page), and its picture. */
   url?: string;
   image?: string;
@@ -560,7 +567,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.top ? { top: { ...type.top } } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.glow ? { glow: type.glow } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
@@ -712,6 +719,8 @@ export interface Part {
   door?: number;
   /** cabinets: the solid carcass behind the doors, drawn hollow with shelves when a door isn't shut */
   body?: boolean;
+  /** the countertop, which can have its own colour and finish (Furniture.top) */
+  worktop?: boolean;
 }
 
 /** Taps: a straight spout, or a gooseneck curving over. */
@@ -1040,7 +1049,7 @@ function shapeParts(f: PartsOf): Part[] {
     case 'counter': {
       // cupboards under the worktop, about 60 cm a door, each with its handle near the top
       const n = doorsOf(f), dw = (w - 0.04) / n;
-      const parts: Part[] = [{ ...box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), body: true }, { ...box(0, h - 0.02, 0, w, 0.04, d, 1.15), round: 0.006 }];
+      const parts: Part[] = [{ ...box(0, (h - 0.04) / 2, 0, w - 0.04, h - 0.04, d - 0.04, 0.85), body: true }, { ...box(0, h - 0.02, 0, w, 0.04, d, 1.15), round: 0.006, worktop: true }];
       for (let k = 0; k < n; k++) {
         const cx = -w / 2 + 0.02 + dw * (k + 0.5);
         parts.push(...ofDoor(k, [box(cx, (h - 0.04) / 2 + 0.03, d / 2 - 0.012, dw - 0.006, h - 0.04 - 0.07, 0.016, 1.04), ...doorGrip(cx, h - 0.04 - 0.09, d / 2 - 0.004, false, Math.min(0.2, dw * 0.4), 0.065, cx, dw)]));
@@ -1191,7 +1200,7 @@ function shapeParts(f: PartsOf): Part[] {
         box(-w / 2 + 0.03, (low + h - top) / 2, 0, 0.02, h - top - low, d - 0.04, 0.85),
         box(w / 2 - 0.03, (low + h - top) / 2, 0, 0.02, h - top - low, d - 0.04, 0.85),
         box(0, (low + h - top) / 2, -d / 2 + 0.03, w - 0.04, h - top - low, 0.02, 0.85),
-        { kind: 'plate', c: [0, h - top / 2, 0], s: [w, d, top], tone: 1.15, corner: 0.01, hole: [bw / 2, bd / 2, 6], holeAt: [0, -bz], rot: [-Math.PI / 2, 0, 0] },
+        { kind: 'plate', c: [0, h - top / 2, 0], s: [w, d, top], tone: 1.15, corner: 0.01, hole: [bw / 2, bd / 2, 6], holeAt: [0, -bz], rot: [-Math.PI / 2, 0, 0], worktop: true },
         { kind: 'lathe', c: [0, h - 0.004 - deep / 2, bz], s: [bw / 2, deep, bd / 2], tone: 1, sq: 6, metal: true, profile: [[0, 0], [0.86, 0], [0.95, 0.05], [0.99, 0.25], [1, 1]] },
         { kind: 'cyl', c: [0, h - deep - 0.002, bz], s: [0.035, 0.006, 0.035], tone: 0.3 },
         ...tap(f.faucet ?? 'straight', 0, h, bz - bd / 2 - 0.045, 0, f.faucet === 'curved' ? 0.13 : 0.2, 0.06 + bd * 0.4),
@@ -1217,7 +1226,7 @@ function shapeParts(f: PartsOf): Part[] {
       const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = doorsOf(f), dw = w / doors;
       const parts: Part[] = [
         { ...box(0, (h - top) / 2, -0.01, w, h - top, d - 0.02, 0.9), round: 0.01, body: true },
-        { ...box(0, h - top / 2, 0, w, top, d, 1.15), round: 0.008 },
+        { ...box(0, h - top / 2, 0, w, top, d, 1.15), round: 0.008, worktop: true },
         { kind: 'lathe', c: [0, h + 0.065, bz], s: [r, 0.13, rz], tone: 1.3, sq: 2, profile: [[0.55, 0], [0.8, 0.15], [0.96, 0.5], [1, 0.95], [0.99, 1], [0.93, 1], [0.91, 0.6], [0.76, 0.3], [0.45, 0.13], [0, 0.11]] },
         { kind: 'cyl', c: [0, h + 0.016, bz], s: [0.02, 0.004, 0.02], tone: 1, metal: true },
         ...tap(f.faucet ?? 'straight', 0, h, bz - rz - 0.035, 0, f.faucet === 'curved' ? 0.1 : 0.17, rz + 0.02),

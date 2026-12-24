@@ -169,7 +169,7 @@ export function FurniturePanel() {
             <button className="pill" onClick={async () => {
               await addToCatalog({
                 name: piece.name, shape: piece.shape, size: piece.size, color: piece.color, ...(piece.lift ? { lift: piece.lift } : {}),
-                ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.seats ? { seats: piece.seats } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
+                ...(piece.finish ? { finish: piece.finish } : {}), ...(piece.top ? { top: piece.top } : {}), ...(piece.variant ? { variant: piece.variant } : {}), ...(piece.seats ? { seats: piece.seats } : {}), ...(piece.pot ? { pot: piece.pot } : {}),
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
                 ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
                 ...(piece.faucet ? { faucet: piece.faucet } : {}), ...(piece.handle ? { handle: piece.handle } : {}), ...(piece.hang ? { hang: piece.hang } : {}), ...(piece.fabrics ? { fabrics: piece.fabrics } : {}), ...(piece.pile ? { pile: piece.pile } : {}), ...(piece.mask ? { mask: piece.mask } : {}), ...(piece.doors ? { doors: piece.doors } : {}), ...(piece.rows ? { rows: piece.rows } : {}),

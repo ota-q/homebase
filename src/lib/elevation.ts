@@ -116,8 +116,9 @@ function pieceShapes(f: Furniture, y: number, across: (p: Pt) => number, depth: 
       if (p.rot) [hx, hy, hz] = turnedExtent(p.rot, p.kind === 'cyl' ? [p.s[0], p.s[1] / 2, p.s[0]] : [hx, hy, hz]);
       const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => world(p.c[0] + x, p.c[2] + z));
       const ax = corners.map(across), xa = Math.min(...ax), xb = Math.max(...ax), ya = lift + p.c[1] - hy, yb = lift + p.c[1] + hy;
-      const fin = f.finish && takes[i] ? FINISHES[f.finish] : undefined;
-      const fill = p.glass ? (p.glass === 'frosted' ? '#e3e9ec' : '#cfe0e8') : p.fabric ? tint(fabricColor(f, p.fabric), p.tone) : p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(f.color, p.tone);
+      const ownTop = !!p.worktop && !!f.top;
+      const fin = ownTop ? (f.top!.finish ? FINISHES[f.top!.finish] : undefined) : f.finish && takes[i] ? FINISHES[f.finish] : undefined;
+      const fill = p.glass ? (p.glass === 'frosted' ? '#e3e9ec' : '#cfe0e8') : p.fabric ? tint(fabricColor(f, p.fabric), p.tone) : p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.base, Math.max(0.75, p.tone)) : tint(ownTop ? f.top!.color ?? f.color : f.color, p.tone);
       const sh: ElevShape = { kind: 'part', what: f.name, fill, pts: [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], ellipse: p.kind === 'ball' || (p.kind === 'lathe' && (p.sq ?? 2) <= 2 && !!p.rot), ...(p.round ? { round: p.round } : {}) };
       return { d: depth(world(p.c[0], p.c[2])), sh };
     })
