@@ -43,6 +43,27 @@ export interface IkeaModel {
 
 const models = new Map<string, Promise<IkeaModel>>();
 
+/** The largest side a model's picture keeps, px: a piece of furniture never fills enough of the screen to need more. */
+export const MAX_TEXTURE = 1024;
+const TEXTURE_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap'] as const;
+const shrunk = new WeakSet<THREE.Texture>();
+
+/**
+ * A model's picture drawn down to at most MAX_TEXTURE a side. Models from scanning apps and model sites often come
+ * with 4096 px pictures: 64 MB each on the graphics card, and a long stall as each one is sent to it.
+ */
+function shrink(t: THREE.Texture | null | undefined) {
+  const img = t?.image as (CanvasImageSource & { width: number; height: number; close?: () => void }) | undefined;
+  if (!t || !img || shrunk.has(t) || !(img.width > MAX_TEXTURE || img.height > MAX_TEXTURE) || typeof document === 'undefined') return;
+  const k = MAX_TEXTURE / Math.max(img.width, img.height), cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+  cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height);
+  img.close?.();
+  t.image = cv;
+  t.needsUpdate = true;
+  shrunk.add(t);
+}
+
 /** An IKEA product's model (loaded once, then shared). */
 export function loadIkeaModel(id: string): Promise<IkeaModel> {
   let p = models.get(id);
@@ -55,7 +76,10 @@ export function loadIkeaModel(id: string): Promise<IkeaModel> {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = o.receiveShadow = true;
         const mats = (Array.isArray(o.material) ? o.material : [o.material]) as THREE.MeshStandardMaterial[];
-        for (const m of mats) if (m.map) m.map.anisotropy = 4;
+        for (const m of mats) {
+          if (m.map) m.map.anisotropy = 4;
+          for (const k of TEXTURE_SLOTS) shrink(m[k] as THREE.Texture | null | undefined);
+        }
       });
       inner.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(inner), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());

@@ -24,7 +24,7 @@ describe('string lights', () => {
     expect(frosted.length).toBe(2 * globe.length);
   });
   it('a few real lights stand in for the bulbs', () => {
-    expect(stringLightSpots(lamp([[0, 0, 0], [3, 0, 0]]))).toHaveLength(2);
+    expect(stringLightSpots(lamp([[0, 0, 0], [6, 0, 0]]))).toHaveLength(2);
     expect(stringLightSpots(lamp([[0, 0, 0], [40, 0, 0]]))).toHaveLength(MAX_STRING_LIGHTS);
   });
   it('adds, moves and removes anchors, the lamp staying at the first', () => {

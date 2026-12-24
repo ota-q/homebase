@@ -4,6 +4,15 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 
 ## Unreleased
 
+### Changed
+- **A full house opens and moves much faster.** With your published house (93 pieces, 17 lamps, three of your own models), the first picture comes about twice as soon, and the page freezes for about half as long while it loads:
+  - **Only the lights near what you're looking at shine**: the 10 bulbs and 6 spotlights nearest (and brightest) light the room. Lamps further off still glow, but they don't light up the surfaces around them. Before, every surface worked out every light in the house for every pixel.
+  - **Fewer lights per lamp**: screens no longer add a light of their own (their picture still glows), a light strip adds one light (two if it's longer than 2.4 m) instead of four, and a string of bulbs adds at most three.
+  - **Shadows from two lamps at a time**: the two nearest lamps set to cast shadows cast them, now including lights from the Lighting tab. Small parts (under 3 cm) don't cast shadows.
+  - **Small round parts are drawn with fewer facets** (spheres, rods, rounded corners), where you can't see the difference. A wall rail of plants went from 142,000 triangles to 38,000.
+  - **Big pictures on your own 3D models are shrunk** to 1024 pixels a side when they load. A 4096-pixel picture took 64 MB of graphics memory, and there's no visible difference at the size furniture is shown.
+  - **Soft shapes (the octopus plush, the guitar) are worked out faster**: the guitar went from 7 s to under a second.
+
 ### Added
 - **Three more lights**: a **Glass table lamp** (milky glass: a tapered shade on a round base, glowing all over), an **Up & down wall light** (a 20 × 11 cm wooden block flat on the wall, washing it with light above and below) and a **Silicone night light** (a soft red glowing blob with little ears and a face; any colour). Each switches on and off on its card.
 - **Robot vacuum with self-emptying dock** (43 × 66 × 46 cm): the tower with its dust bin and ribbed band, the round robot parked on the ramp under it.

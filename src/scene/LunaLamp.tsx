@@ -141,7 +141,7 @@ export function LunaLamp({ l, white, selected }: { l: Lamp; white: string; selec
         <mesh position={[0, -h / 2 - cord / 2, -D / 2 + 0.008]}><cylinderGeometry args={[0.0022, 0.0022, cord, 6]} /><meshStandardMaterial color="#efefec" roughness={0.6} /></mesh>
       )}
       {/* its light, out of the face: the top colour from high up, the bottom's from low down */}
-      <pointLight ref={top} position={[0, h * 0.25, D / 2 + 0.08]} intensity={l.intensity * (fire ? 0.35 : 0.5)} color={cols[0]} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />
+      <pointLight ref={top} position={[0, h * 0.25, D / 2 + 0.08]} intensity={l.intensity * (fire ? 0.35 : 0.5)} color={cols[0]} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />
       <pointLight ref={low} position={[0, -h * 0.25, D / 2 + 0.08]} intensity={l.intensity * (fire ? 0.65 : 0.5)} color={cols[2]} decay={2} />
       {selected && <mesh position={[0, 0, D / 2 + 0.02]}><ringGeometry args={[0.2, 0.22, 32]} /><meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} transparent opacity={0.7} /></mesh>}
     </group>

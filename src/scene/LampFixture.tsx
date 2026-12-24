@@ -81,7 +81,7 @@ function Down({ l, c, angle, sel, at = [0, 0, 0] }: { l: Lamp; c: THREE.Color; a
   return (
     <>
       <primitive object={target} />
-      <spotLight position={at} target={target} intensity={l.intensity * 2.2} color={c} angle={angle} penumbra={0.6} decay={2} distance={0} castShadow={l.castShadow} shadow-bias={-0.002} shadow-normalBias={0.03} />
+      <spotLight position={at} target={target} intensity={l.intensity * 2.2} color={c} angle={angle} penumbra={0.6} decay={2} distance={0} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.002} shadow-normalBias={0.03} />
       {sel && <Halo />}
     </>
   );
@@ -102,7 +102,7 @@ const Halo = () => (
 );
 
 const point = (l: Lamp, c: THREE.Color, scale = 1) => (
-  <pointLight intensity={l.intensity * scale} color={c} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />
+  <pointLight intensity={l.intensity * scale} color={c} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />
 );
 
 const noHit = () => null;
@@ -318,11 +318,12 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
         </group>
       );
     case 'strip': {
-      const L = l.length ?? 1.5, n = Math.max(2, Math.round(L / 0.5));
+      // one light along it (two on a long one): each light in the house slows every surface down
+      const L = l.length ?? 1.5, n = L > 2.4 ? 2 : 1;
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           <mesh><boxGeometry args={[L, 0.012, 0.012]} />{glow}</mesh>
-          {/* a few soft lights along it (no shadows: they'd cost too much) */}
+          {/* soft light from along it (no shadows: they'd cost too much) */}
           {Array.from({ length: n }, (_, k) => (
             <pointLight key={k} position={[-L / 2 + (L * (k + 0.5)) / n, 0, 0]} intensity={(l.intensity * 0.9) / n} color={c} decay={2} />
           ))}

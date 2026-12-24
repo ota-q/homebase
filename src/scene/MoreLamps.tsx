@@ -12,7 +12,7 @@ function Beam({ at, dir, l, c, angle, scale, shadow }: { at: THREE.Vector3Tuple;
   return (
     <>
       <primitive object={target} />
-      <spotLight position={at} target={target} intensity={l.intensity * scale} color={c} angle={angle} penumbra={0.7} decay={2} distance={0} castShadow={shadow} shadow-bias={-0.002} shadow-normalBias={0.03} />
+      <spotLight position={at} target={target} intensity={l.intensity * scale} color={c} angle={angle} penumbra={0.7} decay={2} distance={0} castShadow={false} userData={{ wantsShadow: shadow }} shadow-bias={-0.002} shadow-normalBias={0.03} />
     </>
   );
 }
@@ -33,7 +33,7 @@ export function GlassTableLamp({ l, color }: { l: Lamp; color: THREE.Color }) {
       <mesh position={[0, below + 0.05, 0]} castShadow><cylinderGeometry args={[0.052, 0.054, 0.1, 40]} />{glass(0.45)}</mesh>
       <mesh position={[0, below + 0.002, 0]}><cylinderGeometry args={[0.05, 0.05, 0.004, 40]} /><meshStandardMaterial color="#d8d2c6" roughness={0.6} /></mesh>
       <mesh geometry={shade} position={[0, below + 0.095 + 0.089, 0]} scale={[0.104, 0.178, 0.104]} castShadow={!on}>{glass(0.95)}</mesh>
-      {on && <pointLight position={[0, 0, 0]} intensity={l.intensity} color={color} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />}
+      {on && <pointLight position={[0, 0, 0]} intensity={l.intensity} color={color} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />}
     </group>
   );
 }
@@ -96,7 +96,7 @@ export function SiliconeBlob({ l, color }: { l: Lamp; color: THREE.Color }) {
       {face(0, 0.07, 0.004, 0.004)}
       {/* the cord, out of the back low down */}
       <mesh position={[0, below + 0.012, -R - 0.05]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.0025, 0.0025, 0.1, 6]} /><meshStandardMaterial color="#5a2a22" roughness={0.6} /></mesh>
-      {on && <pointLight position={[0, 0, 0]} intensity={l.intensity} color={color} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />}
+      {on && <pointLight position={[0, 0, 0]} intensity={l.intensity} color={color} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />}
     </group>
   );
 }

@@ -85,7 +85,7 @@ export function CandleLamp({ l, color }: { l: Lamp; color: THREE.Color }) {
       <mesh position={[0, -0.008, 0]}><cylinderGeometry args={[0.0011, 0.0011, 0.024, 6]} /><meshStandardMaterial color={WICK} emissive={lit ? '#ff5a1a' : '#000000'} emissiveIntensity={lit ? 0.6 : 0} /></mesh>
       {lit && (
         <>
-          <pointLight ref={light} position={[0, 0.014, 0]} intensity={l.intensity} color={color} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} />
+          <pointLight ref={light} position={[0, 0.014, 0]} intensity={l.intensity} color={color} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} />
           <group ref={flame}>
             {/* a bright core inside a warm outer flame, a little blue at its root */}
             <mesh geometry={shape} position={[0, fh / 2 - 0.004, 0]} scale={[fr, fh, fr]}>
@@ -146,7 +146,7 @@ export function SaltLamp({ l, color }: { l: Lamp; color: THREE.Color }) {
       <mesh geometry={geo} position={[0, below + 0.028 + 0.118 * 0.82, 0]} scale={[0.066, 0.118, 0.06]} castShadow={!on}>
         <meshStandardMaterial color="#ef8f63" roughness={0.7} flatShading emissive={on ? '#ff6526' : '#000000'} emissiveIntensity={on ? 1.1 : 0} />
       </mesh>
-      {on && <pointLight position={[0, 0.02, 0]} intensity={l.intensity} color={color} decay={2} castShadow={l.castShadow} shadow-bias={-0.003} shadow-normalBias={0.03} />}
+      {on && <pointLight position={[0, 0.02, 0]} intensity={l.intensity} color={color} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />}
     </group>
   );
 }

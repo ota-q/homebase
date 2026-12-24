@@ -74,12 +74,39 @@ function polyDist(pts: [number, number][], x: number, y: number): number {
   return s * d;
 }
 
+/** The fine grid an outline's distances are read from, side `step` m: its corner, size and values. */
+interface Lattice { x0: number; y0: number; step: number; nx: number; ny: number; v: Float32Array }
+const lattices = new WeakMap<Extract<Prim, { t: 'outline' }>, Lattice>();
+/** How far apart the grid's points are, m: well under the grid the mesh is found on (4.5 mm), so it can't be seen. */
+const LATTICE_STEP = 0.002, LATTICE_PAD = 0.04;
+
+/**
+ * Distance to an outline, read off a fine grid worked out once (a guitar body's outline has 200 corners, and the
+ * mesh asks for millions of distances: seconds, worked out every time). Exact outside the grid.
+ */
+function outlineDist(p: Extract<Prim, { t: 'outline' }>, x: number, y: number): number {
+  let L = lattices.get(p);
+  if (!L) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [px, py] of p.pts) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+    x0 -= LATTICE_PAD; y0 -= LATTICE_PAD; x1 += LATTICE_PAD; y1 += LATTICE_PAD;
+    const nx = Math.ceil((x1 - x0) / LATTICE_STEP) + 1, ny = Math.ceil((y1 - y0) / LATTICE_STEP) + 1;
+    const v = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[i + nx * j] = polyDist(p.pts, x0 + i * LATTICE_STEP, y0 + j * LATTICE_STEP);
+    lattices.set(p, L = { x0, y0, step: LATTICE_STEP, nx, ny, v });
+  }
+  const u = (x - L.x0) / L.step, w = (y - L.y0) / L.step, i = Math.floor(u), j = Math.floor(w);
+  if (i < 0 || j < 0 || i >= L.nx - 1 || j >= L.ny - 1) return polyDist(p.pts, x, y);
+  const fu = u - i, fw = w - j, k = i + L.nx * j, v = L.v;
+  return (v[k] * (1 - fu) + v[k + 1] * fu) * (1 - fw) + (v[k + L.nx] * (1 - fu) + v[k + L.nx + 1] * fu) * fw;
+}
+
 /** Distance to one shape. */
 export function primDist(p: Prim, x: number, y: number, z: number): number {
   if (p.t === 'ell') return ell(x, y, z, p.c, p.r);
   if (p.t === 'slab') return slab(p, x, y, z);
   if (p.t === 'outline') {
-    const a = polyDist(p.pts, x, y) + p.re, b = Math.abs(z - p.z) - p.hz + p.re;
+    const a = outlineDist(p, x, y) + p.re, b = Math.abs(z - p.z) - p.hz + p.re;
     return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - p.re;
   }
   const s = p.sz ?? 1;
@@ -150,7 +177,16 @@ export function blobMesh(s: BlobSpec): BlobMesh {
   const nx = Math.ceil((b.max[0] + pad - x0) / h) + 1, ny = Math.ceil((b.max[1] + pad - y0) / h) + 1, nz = Math.ceil((b.max[2] + pad - z0) / h) + 1;
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
   const val = new Float32Array(nx * ny * nz);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[at(i, j, k)] = blobDist(s, x0 + i * h, y0 + j * h, z0 + k * h);
+  // the field at every grid point; a block of points well clear of the surface (its middle further from it than its
+  // corners are from the middle, with room to spare) all take the middle's value, as only the side of the surface
+  // they're on is used there: far fewer distances to work out (a stuffed toy took seconds)
+  const B = 4, clear = Math.sqrt(3) * (B / 2) * h * 1.6 + 1e-4;
+  for (let k0 = 0; k0 < nz; k0 += B) for (let j0 = 0; j0 < ny; j0 += B) for (let i0 = 0; i0 < nx; i0 += B) {
+    const k1 = Math.min(nz, k0 + B + 1), j1 = Math.min(ny, j0 + B + 1), i1 = Math.min(nx, i0 + B + 1);
+    const mid = blobDist(s, x0 + ((i0 + i1 - 1) / 2) * h, y0 + ((j0 + j1 - 1) / 2) * h, z0 + ((k0 + k1 - 1) / 2) * h);
+    const far = Math.abs(mid) > clear;
+    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) val[at(i, j, k)] = far ? mid : blobDist(s, x0 + i * h, y0 + j * h, z0 + k * h);
+  }
 
   // one point in each cell the surface passes through: the mean of where it crosses the cell's edges
   const vid = new Int32Array(nx * ny * nz).fill(-1), pts: number[] = [];

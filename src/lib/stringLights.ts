@@ -15,7 +15,7 @@ export const BULB_RADIUS: Record<StringBulb, number> = { globe: 0.024, frosted: 
 /** How much a span droops at its middle unless set, as a share of its length. */
 export const STRING_SAG = 0.08;
 /** Real lights along a string: about one every this many metres, and never more than `MAX_STRING_LIGHTS`. */
-export const STRING_LIGHT_EVERY = 1.5, MAX_STRING_LIGHTS = 6;
+export const STRING_LIGHT_EVERY = 2.5, MAX_STRING_LIGHTS = 3;
 
 export const bulbOf = (l: Pick<Lamp, 'bulb'>): StringBulb => l.bulb ?? 'globe';
 export const spacingOf = (l: Pick<Lamp, 'bulb' | 'spacing'>) => Math.max(0.05, l.spacing ?? BULB_SPACING[bulbOf(l)]);

@@ -13,6 +13,15 @@ import { drapeGeometry, latheGeometry, outlineGeometry, plateGeometry, torusGeom
 /** A part's shape where it sits in the piece (its own place, turn and scale applied). */
 /** A part's shape, placed in the piece. A soft shape (`blob`) comes coloured point by point, its own colours and
  *  `body` (the piece's colour) where it has none, in a `blobColor` attribute. */
+/**
+ * How finely a rounded box's edges are rounded: a key or a knob needs far fewer steps than a cushion to look
+ * smooth (each step more costs a lot of triangles: 4 steps is nearly 1,000).
+ */
+export const roundSteps = (s: [number, number, number]) => { const m = Math.max(...s); return m < 0.03 ? 1 : m < 0.12 ? 2 : m < 0.4 ? 3 : 4; };
+
+/** Parts smaller than this (m) don't cast shadows: a key's or a knob's shadow can't be seen, and costs as much to draw. */
+export const SHADOW_MIN = 0.03;
+
 export function partGeometry(p: Part, pillow?: THREE.BufferGeometry | null, body?: THREE.Color): THREE.BufferGeometry {
   if (p.blob) return blobGeometry(p.blob, body ?? new THREE.Color(1, 1, 1));
   let g: THREE.BufferGeometry;
@@ -20,10 +29,10 @@ export function partGeometry(p: Part, pillow?: THREE.BufferGeometry | null, body
   if (p.kind === 'plate') g = (p.outline ? outlineGeometry(p.outline, p.s[2], p.holes) : plateGeometry(p.s[0], p.s[1], p.s[2], p.corner ?? 0, p.hole, p.holeAt)).clone();
   else if (p.kind === 'lathe') { g = (p.model === 'pillow' && pillow ? pillow : latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush)).clone(); scale = p.s; }
   else if (p.kind === 'torus') g = torusGeometry(p.s[0], p.s[1], p.s[2]).clone();
-  else if (p.kind === 'cyl') g = new THREE.CylinderGeometry(p.s[0], p.s[0] * 0.8, p.s[1], 20);
-  else if (p.kind === 'ball') { g = new THREE.SphereGeometry(1, 20, 14); scale = p.s; }
+  else if (p.kind === 'cyl') g = new THREE.CylinderGeometry(p.s[0], p.s[0] * 0.8, p.s[1], p.s[0] < 0.015 ? 10 : p.s[0] < 0.05 ? 14 : 20);
+  else if (p.kind === 'ball') { const m = Math.max(...p.s); g = m < 0.03 ? new THREE.SphereGeometry(1, 10, 7) : m < 0.08 ? new THREE.SphereGeometry(1, 14, 9) : new THREE.SphereGeometry(1, 20, 14); scale = p.s; }
   else if (p.round && (p.cloth === 'garment' || p.cloth === 'towel')) g = drapeGeometry(p.s[0], p.s[1], p.s[2], p.s[0] < p.s[2] ? 'x' : 'z', Math.round((p.c[0] * 37 + p.c[2] * 11) * 100) / 100).clone();
-  else if (p.round) g = new RoundedBoxGeometry(p.s[0], p.s[1], p.s[2], 4, Math.max(0.001, Math.min(p.round, Math.min(...p.s) / 2 - 1e-3)));
+  else if (p.round) g = new RoundedBoxGeometry(p.s[0], p.s[1], p.s[2], roundSteps(p.s), Math.max(0.001, Math.min(p.round, Math.min(...p.s) / 2 - 1e-3)));
   else g = new THREE.BoxGeometry(p.s[0], p.s[1], p.s[2]);
   const r = p.rot ?? [p.rx ?? 0, 0, 0];
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p.c), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2])), new THREE.Vector3(...scale)));

@@ -16,7 +16,7 @@ import { ProjectedPicture } from './ProjectedPicture';
 import { useGhost } from './ghost';
 import { IkeaPiece } from './IkeaPiece';
 import { PieceLightRig } from './PieceLightRig';
-import { mergeParts, partGeometry } from './batchParts';
+import { mergeParts, partGeometry, roundSteps, SHADOW_MIN } from './batchParts';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -154,7 +154,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         if (cl?.sheen) Object.assign(params, { sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') });
         key = `std|${tex?.uuid ?? ''}|${cl?.bump.uuid ?? ''}|${params.bumpScale}|${roughness}|${metal}|${cl?.opacity ?? 1}|${!!cl?.sheen}`;
       }
-      const side = p.kind === 'lathe' || params.transparent ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut && !params.transparent;
+      const side = p.kind === 'lathe' || params.transparent ? THREE.DoubleSide : THREE.FrontSide, cast = !p.cut && !params.transparent && Math.max(...p.s) * (p.kind === 'ball' || p.kind === 'lathe' ? 2 : 1) >= SHADOW_MIN;
       key += `|${side}|${cast}`;
       let grp = groups.get(key);
       if (!grp) groups.set(key, grp = { params: { ...params, side }, glow, cast, list: [] });
@@ -190,11 +190,8 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       {/* laid on its side or back: the piece turned, and set back on the floor in the middle of its footprint */}
       <group position={lay.rollOffset} rotation={[0, 0, lay.roll]}>
       <group position={lay.offset} rotation={lieRotation(lay.lie)}>
-      {on && screens.map((p, i) => {
-        // a lit screen throws a faint light on what's in front of it (kept low: 5% of what it once was, so it doesn't glare)
-        const r = p.rot?.[0] ?? 0, area = p.s[0] * p.s[1];
-        return <pointLight key={'l' + i} position={[p.c[0], p.c[1] - Math.sin(r) * 0.25, p.c[2] + Math.cos(r) * 0.25]} color="#cfdcff" intensity={Math.min(2.2, 0.6 + area * 2) * SCREEN_GLOW} distance={Math.max(1.5, Math.sqrt(area) * 4)} decay={2} />;
-      })}
+      {/* a lit screen used to throw a faint light of its own too (5% strength): left out, as every light in the house
+          slows every surface down, and that one could hardly be seen */}
       {mist.map((p, i) => <Mist key={'m' + i} at={p.c} tint={f.glow} />)}
       {f.glow && parts.filter((p) => p.shine).map((p, i) => <pointLight key={'g' + i} position={p.c} color={f.glow} intensity={0.5} distance={2.5} decay={2} />)}
       {ledOn && (() => {
@@ -261,7 +258,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
             <group key={i} position={p.c} rotation={p.rot ?? [p.rx ?? 0, 0, 0]}>
               {pil
                 ? <mesh geometry={p.model === 'pillow' && pillow ? pillow : latheGeometry(p.profile ?? [[1, 0], [1, 1]], p.sq, 48, p.plush)} scale={p.s} castShadow receiveShadow dispose={null}>{cloth}</mesh>
-                : <RoundedBox args={p.s} radius={r} smoothness={4} castShadow receiveShadow>{cloth}</RoundedBox>}
+                : <RoundedBox args={p.s} radius={r} smoothness={roundSteps(p.s)} castShadow receiveShadow>{cloth}</RoundedBox>}
               {print && p.face && (
                 <mesh geometry={plateGeometry(Math.max(0.02, face.w), Math.max(0.02, face.h), 0.001, Math.min(face.w, face.h) * 0.06)} position={face.pos as [number, number, number]} rotation={face.rot as [number, number, number]} dispose={null}>
                   <meshStandardMaterial key={print.uuid} map={print} color={tint('#ffffff', p.tone)} roughness={0.95} {...lit} />
@@ -317,7 +314,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
         if (p.kind === 'box' && p.round) {
           const r = Math.min(p.round, Math.min(...p.s) / 2 - 1e-3);
           return (
-            <RoundedBox key={i} args={p.s} radius={Math.max(0.001, r)} smoothness={4} position={p.c} rotation={rotation} castShadow={!glass} receiveShadow>
+            <RoundedBox key={i} args={p.s} radius={Math.max(0.001, r)} smoothness={roundSteps(p.s)} position={p.c} rotation={rotation} castShadow={!glass} receiveShadow>
               {material}
             </RoundedBox>
           );
