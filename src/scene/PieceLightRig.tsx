@@ -29,7 +29,7 @@ function Beam({ e, shadow, shown }: { e: Emitter; shadow: boolean; shown: boolea
   return (
     <>
       <primitive object={target} />
-      <spotLight position={e.at} target={target} intensity={POWER * 2.2 * e.share} color={WARM} angle={Math.min(angle, 1.45)} penumbra={0.55} decay={2} distance={0}
+      <spotLight position={e.at} target={target} intensity={POWER * 2.2 * e.share} color={e.color ?? WARM} angle={Math.min(angle, 1.45)} penumbra={0.55} decay={2} distance={0}
         castShadow={false} userData={{ wantsShadow: shadow }} shadow-mapSize={[512, 512]} shadow-bias={-0.002} shadow-normalBias={0.03} />
       {shown && (
         <mesh geometry={cone} position={e.at} quaternion={q} raycast={noHit} renderOrder={2}>
@@ -110,7 +110,7 @@ export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolea
         <group key={i}>
           {e.dir
             ? <Beam e={e} shadow={i === 0} shown={!!selected} />
-            : <pointLight position={e.at} intensity={POWER * e.share} color={WARM} decay={2} castShadow={false} userData={{ wantsShadow: i === 0 && kind !== 'night' && kind !== 'deck' }} shadow-mapSize={[512, 512]} shadow-bias={-0.003} shadow-normalBias={0.03} />}
+            : <pointLight position={e.at} intensity={POWER * e.share} color={e.color ?? WARM} decay={2} castShadow={false} userData={{ wantsShadow: i === 0 && kind !== 'night' && kind !== 'deck' && kind !== 'neon' }} shadow-mapSize={[512, 512]} shadow-bias={-0.003} shadow-normalBias={0.03} />}
           {/* a small bright bulb at each source: IKEA's models have their own bulbs and shades, glowing */}
           {kind !== 'strip' && kind !== 'builtin' && kind !== 'night' && !f.ikea && (
             <mesh position={e.at} raycast={noHit}>

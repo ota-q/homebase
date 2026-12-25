@@ -5,6 +5,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Neon sign** (in Lighting): pink "GIRLS GIRLS GIRLS" tubes on a clear panel, hung on a chain. Switched on, the tubes glow and throw a pink light on the wall and the room in front; switched off, they go dark.
+- **Metal bench with frame**: a grey perforated steel bench under a tall open frame.
 - **Lighting tab**: the Furniture panel's catalogue has three tabs, **Furniture**, **Lighting** and **IKEA**. Every lamp and light (and any piece that gives light) is on Lighting; Furniture holds the rest.
 - **Picture light**: a black picture light for over a picture, throwing a wide beam down the wall. **Solar deck light**: a low glowing marker for a deck or path. Both switch on and off, and their own lenses glow only while they're on.
 - **Milk crate**: a 3D model of a plastic crate, in any colour (**Colour** on its card) and any size.

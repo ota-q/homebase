@@ -135,3 +135,18 @@ describe('picture light, deck light, milk crate', () => {
     expect(CATALOG.find((x) => x.id === 'milkcrate')!.tinted).toBe(true);
   });
 });
+
+describe('neon sign and metal bench (own models)', () => {
+  it('the neon sign is a light that hangs on the wall and glows pink; the bench is furniture', async () => {
+    const { CATALOG: FURNITURE } = await import('../src/lib/furniture');
+    const { lightRig, pieceLight, NEON } = await import('../src/lib/pieceLight');
+    const neon = FURNITURE.find((t) => t.id === 'neonsign')!, bench = FURNITURE.find((t) => t.id === 'metalbench')!;
+    expect(neon.ikea).toBe('own:neon-sign');
+    expect(pieceLight(neon)).toBe('neon');
+    const rig = lightRig('neon', neon.size, 1);
+    expect(rig.length).toBeGreaterThan(0);
+    expect(rig.every((e) => e.color === NEON)).toBe(true);
+    expect(bench.ikea).toBe('own:metal-bench');
+    expect(pieceLight(bench)).toBeFalsy();
+  });
+});

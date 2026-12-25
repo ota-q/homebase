@@ -475,6 +475,8 @@ export const CATALOG: FurnitureType[] = [
   { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
+  { id: 'metalbench', name: 'Metal bench with frame, grey perforated steel', shape: 'bench', size: [1.191, 1.79, 0.48], color: '#5a5a58', ikea: 'own:metal-bench', image: 'models/metal-bench.png' },
+  { id: 'neonsign', name: 'Neon sign, GIRLS GIRLS GIRLS', shape: 'sign', size: [0.388, 0.709, 0.037], color: '#ff6fcf', ikea: 'own:neon-sign', image: 'models/neon-sign.png', light: 'neon' as PieceLight, lift: 1.2 },
   { id: 'milkcrate', name: 'Milk crate', shape: 'box', size: [0.43, 0.28, 0.35], color: '#1a1a1a', ikea: 'own:milk-crate', image: 'models/milk-crate.png', tinted: true },
   { id: 'picturelight', name: 'Picture light, black', shape: 'sign', size: [0.178, 0.037, 0.16], color: '#111111', ikea: 'own:picture-light', image: 'models/picture-light.png', light: 'picture' as PieceLight, lift: 1.75 },
   { id: 'decklight', name: 'Solar deck light', shape: 'box', size: [0.2, 0.027, 0.049], color: '#cbbfa8', ikea: 'own:solar-deck-light', image: 'models/solar-deck-light.png', light: 'deck' as PieceLight },

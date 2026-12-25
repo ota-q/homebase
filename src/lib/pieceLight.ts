@@ -4,7 +4,7 @@
  */
 export type PieceLight =
   | 'pendant' | 'chandelier' | 'ceiling' | 'track' | 'spots' | 'table' | 'floor' | 'uplight' | 'work' | 'wall' | 'updown'
-  | 'spot' | 'strip' | 'bulb' | 'builtin' | 'night' | 'picture' | 'deck';
+  | 'spot' | 'strip' | 'bulb' | 'builtin' | 'night' | 'picture' | 'deck' | 'neon';
 
 export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' | 'wall' }> = {
   pendant: { label: 'Pendant: a wide pool of light below, a soft glow round it', hang: 'ceiling' },
@@ -25,6 +25,7 @@ export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' 
   night: { label: 'Night light: a faint glow low on the wall', hang: 'wall' },
   picture: { label: 'Picture light: a wide beam down onto the wall below it, over a picture', hang: 'wall' },
   deck: { label: 'Deck light: a soft glow all round, low down' },
+  neon: { label: 'Neon sign: a pink glow out from its tubes and onto the wall behind', hang: 'wall' },
 };
 
 /** How many spot heads a product says it has ("Ceiling spotlight with 3 spots", "Floor lamp with 2-spot"). */
@@ -114,6 +115,9 @@ export function spotHeads(f: { name?: string; size: [number, number, number] }):
 }
 
 /** One source of a piece's light, in the piece's own frame (front +z, floor y = 0). */
+/** The pink of a neon sign's light. */
+export const NEON = '#ff3fb4';
+
 export interface Emitter {
   at: [number, number, number];
   /** A spotlight's direction (unit); undefined for light all round. */
@@ -124,6 +128,8 @@ export interface Emitter {
   share: number;
   /** A chandelier with two or three lamps: which lamp it's in (unset: the whole fitting's). */
   head?: number;
+  /** Its colour, when it isn't warm white (a neon sign's). */
+  color?: string;
 }
 
 const DOWN: [number, number, number] = [0, -1, 0], UP: [number, number, number] = [0, 1, 0];
@@ -166,6 +172,8 @@ export function lightRig(kind: PieceLight, size: [number, number, number], heads
     case 'picture': return [{ at: [0, h * 0.2, d * 0.42], dir: [0, -1, -0.5], angle: 0.75, share: 0.7 }];
     // a little light round a marker on the deck or path
     case 'deck': return [{ at: [0, h + 0.03, 0], share: 0.04 }];
+    // pink neon: a glow out in front of its tubes, and a little onto the wall it's on
+    case 'neon': return [{ at: [0, h * 0.4, d + 0.15], share: 0.09, color: NEON }, { at: [0, h * 0.4, -d / 2 + 0.03], share: 0.02, color: NEON }];
   }
 }
 
@@ -190,7 +198,7 @@ function band(kind: PieceLight, h: number): [number, number] {
  * Strips and built-in lights stay where they are (under or in front of the piece).
  */
 export function snapRig(kind: PieceLight, rig: Emitter[], size: [number, number, number], s: Surface): Emitter[] {
-  if (kind === 'strip' || kind === 'builtin' || kind === 'picture' || kind === 'deck' || !rig.length || !s.a.length) return rig;
+  if (kind === 'strip' || kind === 'builtin' || kind === 'picture' || kind === 'deck' || kind === 'neon' || !rig.length || !s.a.length) return rig;
   const [w, h, d] = size, [y0, y1] = band(kind, h), cs = Math.max(0.03, Math.max(w, d) / 8);
   const n = s.a.length, many = rig.length > 1 && (kind === 'track' || kind === 'spots');
   const inBand = (i: number) => s.c[i * 3 + 1] >= y0 && s.c[i * 3 + 1] <= y1;

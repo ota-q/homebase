@@ -60,6 +60,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         y.userData.metal = metalShare(y);
         // a model that glows by itself (its diffuser, its lens) keeps that glow for when it's switched on
         if (y.emissive.getHex() !== 0) y.userData.glow = { color: y.emissive.clone(), map: y.emissiveMap, intensity: y.emissiveIntensity };
+        // a see-through sheet that's only glow (a neon sign's light thrown on the wall behind it): shown only while lit
+        if (y.transparent && y.emissiveMap && y.map && /spill|glow|halo/i.test(y.name)) y.userData.spill = true;
         // its own ambient occlusion (from the model), at full strength
         if (y.aoMap) y.aoMapIntensity = 1;
       }
@@ -93,6 +95,7 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         // its own glowing parts light up while it's on; a model with none (IKEA's) glows a little all over instead
         const map = glow ? (selfLit ? own?.map ?? null : y.map) : null;
         if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
+        if (y.userData.spill) y.visible = glow;
         if (glow && selfLit) { y.emissive.copy(own ? own.color : new THREE.Color(0)); y.emissiveIntensity = own ? own.intensity : 1; }
         else { y.emissive.set(glow ? '#ffe2b8' : '#000000'); y.emissiveIntensity = glow ? 0.35 : 1; }
         // metal reflects the room (dimmer at night); wood, cloth and plastic only a little, so lamps and the sun shape them
