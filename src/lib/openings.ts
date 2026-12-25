@@ -48,6 +48,9 @@ export interface WallItem {
   slide?: number;
   /** Doors: what the leaf is made of; unset = painted. */
   make?: DoorMake;
+  /** Doors: the handle (unset = a plain pull bar) and its finish (unset = brushed steel). */
+  hardware?: DoorHardware;
+  hardwareFinish?: HardwareFinish;
   /** Railings: glass panels (default), bars, or black bars under a wooden handrail. */
   rail?: 'glass' | 'frosted' | 'bars' | 'woodbars';
   /** Glass railings: how many panes along it (unset: one per 1.2 m). */
@@ -57,6 +60,10 @@ export interface WallItem {
 }
 
 export type DoorMake = 'painted' | 'wood' | 'glass' | 'metal';
+export type DoorHardware = 'bar' | 'lever' | 'knob' | 'entry';
+export const DOOR_HARDWARE: Record<DoorHardware, string> = { bar: 'Bar', lever: 'Lever', knob: 'Knob', entry: 'Front door' };
+export type HardwareFinish = 'steel' | 'black' | 'brass';
+export const HARDWARE_FINISHES: Record<HardwareFinish, [string, string]> = { steel: ['Steel', '#c4c6c9'], black: ['Black', '#1f2023'], brass: ['Brass', '#b8955c'] };
 export const DOOR_MAKES: Record<DoorMake, string> = { painted: 'Painted', wood: 'Wood', glass: 'Glass', metal: 'Metal' };
 /** How far a door stands open when nobody has set it, degrees. */
 export const DOOR_SWING = 24;

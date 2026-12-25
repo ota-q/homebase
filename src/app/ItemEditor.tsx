@@ -1,5 +1,5 @@
 import type { Floorplan, WallItem, WallItemKind } from '../lib/floorplan';
-import { BAR_GAP, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
+import { BAR_GAP, DOOR_HARDWARE, HARDWARE_FINISHES, type DoorHardware, type HardwareFinish, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
 import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
 import { useView } from '../store/useView';
@@ -88,6 +88,19 @@ export function DoorOptions({ it, up }: { it: WallItem; up: (patch: Partial<Wall
           <button key={m} className={(it.make ?? 'painted') === m ? 'active' : ''} onClick={() => up({ make: m === 'painted' ? undefined : m })}>{DOOR_MAKES[m]}</button>
         ))}
       </div>
+      <div className="seglabel">Handle</div>
+      <div className="seg seg4" role="group" aria-label="Door handle">
+        {(Object.keys(DOOR_HARDWARE) as DoorHardware[]).map((h) => (
+          <button key={h} className={(it.hardware ?? 'bar') === h ? 'active' : ''} onClick={() => up({ hardware: h === 'bar' ? undefined : h })}>{DOOR_HARDWARE[h]}</button>
+        ))}
+      </div>
+      {it.hardware && it.hardware !== 'bar' && (
+        <div className="seg seg3" role="group" aria-label="Handle finish" style={{ marginTop: 6 }}>
+          {(Object.keys(HARDWARE_FINISHES) as HardwareFinish[]).map((f) => (
+            <button key={f} className={(it.hardwareFinish ?? 'steel') === f ? 'active' : ''} onClick={() => up({ hardwareFinish: f === 'steel' ? undefined : f })}>{HARDWARE_FINISHES[f][0]}</button>
+          ))}
+        </div>
+      )}
       <div className="row" style={{ marginTop: 6 }}>
         <label htmlFor={`swing-${it.id}`}>Open</label>
         <input id={`swing-${it.id}`} type="range" min={0} max={110} step={1} value={swing} onChange={(e) => up({ swing: +e.target.value })} />

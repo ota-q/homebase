@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Door handles**: a door's card has **Handle**: the plain **Bar**, a **Lever** on a round rose, a round **Knob**, or a **Front door** set (a lever with a deadbolt above it, a keyhole on the outside and a thumb turn on the inside), in **Steel**, **Black** or **Brass**.
 - **Stake spotlights and flood lights**: two new outdoor lights in **Furniture**, in any colour. A **Stake spotlight** is a black spot on a spike: tap the ground or a planter, and it's aimed up at the nearest wall. A **Flood light** is a flat panel in a U bracket: tap the ground to stand it, aimed at the nearest wall, or tap a wall to fix it there, shining out and down. **Aim** on its card tips the head.
 - **AV receiver**: a black receiver on four feet, with a glowing display, a big volume knob and an input knob, a row of buttons and vents on top.
 - **Outdoor bench with frame**: a grey steel bench in a tall frame, ladder rails up its sides to a bar across the top, perforated sheet for its back and sides, and a seat like a shelf.

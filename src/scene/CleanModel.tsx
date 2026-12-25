@@ -23,6 +23,9 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
   doorMetal: { color: '#8a8f96', roughness: 0.32, metalness: 0.75 },
   mirror: { color: '#f2f4f7', roughness: 0.03, metalness: 1 },
   rail: { color: '#2c2f34', roughness: 0.4, metalness: 0.6 },
+  // door handles: brushed metal (steel unless painted another finish), and a keyhole's dark slot
+  hardware: { color: '#c4c6c9', roughness: 0.28, metalness: 0.9 },
+  keyhole: { color: '#0d0d0e', roughness: 0.6 },
   stair: { color: '#a58c6f', roughness: 0.8 },
   stairConcrete: { color: '#9c9c98', roughness: 0.95 },
   stairWhite: { color: '#efefed', roughness: 0.7 },
@@ -31,6 +34,14 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
 /** Depth of a floor's finish layer, m (half an inch): only this much of a floor takes its wood, tile or carpet. */
 const INLAY = 0.0127;
 const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4', zone: '#bfae96' };
+
+/** A cylinder filling a box of size `s`, its axis along the box's x or z (door handles). */
+function roundPart(axis: 'x' | 'z', s: [number, number, number]) {
+  const g = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
+  if (axis === 'x') g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2);
+  g.scale(...s);
+  return g;
+}
 
 function shapeOf(outline: Pt[], holes: Pt[][]) {
   // the shape lies in x/y; it's turned flat below, which maps shape (x, y) to world (x, −y)
@@ -60,7 +71,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
     const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
-      const g = new THREE.BoxGeometry(...s.s);
+      const g = s.cyl ? roundPart(s.cyl, s.s) : new THREE.BoxGeometry(...s.s);
       g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
       let key = s.m + '|' + (s.color ?? '');
       if (s.look) {
