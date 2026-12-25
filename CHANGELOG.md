@@ -179,6 +179,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **A window over a door couldn't be moved or have its sill changed**: a window over a door was always kept as the door's transom (as wide as the door, in line with it, resting on it), whatever you set. Now a window you move or resize is your own: change its width and it can be dragged off to the side of the door, its sill and height set as you like. One you haven't touched still follows its door.
+- **A window put onto a door that already has one over it** no longer lands inside that one, where it couldn't be grabbed. And pressing on the window you've picked grabs that one, even where two share a spot.
 - **Moving doors and windows in 3D**: a picked door, window or mirror now drags with the pointer (one not picked drags after a moment's hold, like furniture). Doors slide along the wall; windows and mirrors move up and down it too. Its card has **Width**, **Height** and **Sill** fields, where the sill used to be shown but not editable.
 - **A dragged window isn't pulled onto a door or another window**: where it would overlap one (and be put on top of it, or made the door's transom), it waits at the last free spot and hops past once you're clear. A window put in over a door can be dragged off it. Also in the plan.
 - **LED matrix sign**: the sign's lights could stay dark though it was switched on; each text is now drawn before it's first shown, and scrolling runs with the 3D view. Its catalogue picture shows it lit.

@@ -354,7 +354,7 @@ export function PlanEditor() {
       const to = Math.round(Math.max(f.item.width / 2, Math.min(L - f.item.width / 2, t)) * 100) / 100;
       const next = updateItem(d.base, level, d.id, { d: to, auto: false });
       // not onto a door or window it would overlap: it waits at the last free spot and hops past
-      if (landsWhere(next, level, d.id, to)) setDraft(next);
+      if (landsWhere(next, level, d.id, to, f.item.sill)) setDraft(next);
     } else if (d.kind === 'stair') {
       const st = d.base.levels[level]?.stairs?.find((x) => x.id === d.id);
       if (!st) return;

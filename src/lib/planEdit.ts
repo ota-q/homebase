@@ -349,6 +349,9 @@ export function addItem(plan: Floorplan, r: LoopRef, edge: number, d: number, ki
   if (kind === 'window') {
     const door = (plan.levels[r.level].rooms[r.room].items ?? []).find((o) => isDoorway(o.kind) && o.loop === r.loop && o.edge === edge && Math.abs(o.d - d) <= o.width / 2 + 0.05);
     if (door) it = { ...it, d: door.d, width: door.width, height: Math.min(def.height, 0.5) };
+    // the door has its window already: this one goes on that (below), not in the same place
+    const placed = door && placedItems(plan, r.level, r.room).find((o) => o.over === door.id);
+    if (placed) it = { ...it, width: def.width, d, own: true };
   }
   // a window (or mirror) tapped onto another: in line with it and as wide, standing on it (or under it, if there's
   // no room above)
@@ -388,7 +391,9 @@ export function updateItem(plan: Floorplan, level: number, id: string, patch: Pa
   if (!f) return plan;
   const l = loopOf(plan, { level, room: f.room, loop: f.item.loop });
   if (!l) return plan;
-  return withItems(plan, level, f.room, (items) => items.map((x) => (x.id === id ? clampOnWall({ ...x, ...patch }, edgeLength(l.pts, x.edge)) : x)));
+  // a window moved or resized by hand is its own: no longer kept in line with a door under it
+  const own = f.item.kind === 'window' && ['d', 'width', 'sill', 'height'].some((k) => k in patch && (patch as Record<string, unknown>)[k] !== (f.item as unknown as Record<string, unknown>)[k]);
+  return withItems(plan, level, f.room, (items) => items.map((x) => (x.id === id ? clampOnWall({ ...x, ...patch, ...(own ? { own: true } : {}) }, edgeLength(l.pts, x.edge)) : x)));
 }
 
 /**
@@ -578,6 +583,19 @@ export function gridOrigin(plan: Floorplan): Pt {
  * The door, window, opening, mirror or railing at a point in the scene (plan x/z, height y above the
  * level's floor): in or on a wall, or an open door's leaf standing out from it.
  */
+/** Whether a point on a level (at height `y` above its floor) is on a given door, window or mirror. */
+export function onItem(plan: Floorplan, level: number, id: string, p: Pt, y: number): boolean {
+  const f = findItem(plan, level, id), room = f && plan.levels[level].rooms[f.room];
+  const pts = f && room && (f.item.loop < 0 ? room.outline : room.holes[f.item.loop]);
+  if (!f || !pts) return false;
+  const it = f.item, a = pts[it.edge], b = pts[(it.edge + 1) % pts.length], L = len(sub(b, a));
+  if (!a || !b || L < 1e-6) return false;
+  const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+  const t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, across = Math.abs((p[0] - a[0]) * -uz + (p[1] - a[1]) * ux);
+  const lo = it.kind === 'railing' ? 0 : it.sill, hi = it.kind === 'railing' ? it.height : it.sill + it.height;
+  return y >= lo - 0.05 && y <= hi + 0.05 && Math.abs(t - it.d) <= it.width / 2 + 0.05 && across <= 0.3;
+}
+
 export function itemNear(plan: Floorplan, level: number, p: Pt, y: number): { room: number; item: WallItem } | undefined {
   let best: { room: number; item: WallItem; score: number } | undefined;
   plan.levels[level]?.rooms.forEach((room, ri) => {

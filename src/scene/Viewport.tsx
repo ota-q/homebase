@@ -4,7 +4,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { setZone, zoneAt } from '../lib/zones';
-import { landsWhere, addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { landsWhere, onItem, addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
 import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItem, type WallItemKind } from '../lib/openings';
 import { NumberField } from '../app/NumberField';
 import { WALL } from '../lib/houseModel';
@@ -171,9 +171,11 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       // a door, window or mirror: the picked one drags at once, another once it's held a moment
       if (plan && ITEM_LOOKS.includes(first.object.userData.material) && !useTool.getState().armed && !useTool.getState().lampPlacing) {
         const wl = levelAt(plan, first.point.y - 0.31);
-        const f = itemNear(plan, wl, [first.point.x, first.point.z], first.point.y - (plan.levels[wl]?.y ?? 0));
+        const pt: [number, number] = [first.point.x, first.point.z], y = first.point.y - (plan.levels[wl]?.y ?? 0);
+        // the one already picked, if the press is on it (it may share its place with another), else the nearest
+        const picked = useTool.getState().item, mine = picked && picked.level === wl && onItem(plan, wl, picked.id, pt, y) ? findItem(plan, wl, picked.id) : undefined;
+        const f = mine ?? itemNear(plan, wl, pt, y);
         if (f) {
-          const picked = useTool.getState().item;
           if (picked?.id === f.item.id) return dragItem(ev, plan, wl, f.room, f.item, controls);
           return holdThen(ev, () => dragItem(ev, plan, wl, f.room, f.item, controls));
         }
@@ -768,7 +770,9 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
           {tool !== 'walls' && <button onClick={() => useTool.getState().pick('walls')}>More…</button>}
           <button aria-label={`Delete ${ITEM_DEFAULTS[it.kind].label}`} onClick={() => { change(deleteItem(plan, level, id)); useTool.getState().set({ item: undefined }); }}>Delete</button>
         </div>
-        <small className="mute">Drag it {it.kind === 'window' || it.kind === 'mirror' ? 'over the wall' : 'along the wall'}, or ← → to nudge it</small>
+        {it.over
+          ? <small className="mute">It's the window over the door, as wide as the door and in line with it. Change its width to move it on its own (say, to the side of the door); drag it up to lift it off.</small>
+          : <small className="mute">Drag it {it.kind === 'window' || it.kind === 'mirror' ? 'over the wall' : 'along the wall'}, or ← → to nudge it. It can't overlap a door or another window.</small>}
       </div>
     </Html>
   );

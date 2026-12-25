@@ -12,6 +12,8 @@ export interface WallItem {
   /** Worked out when walls are built, never stored: a window that is the transom over door `over`, and a door's
    *  top when a transom sits above it (`topped`, m from the floor). */
   over?: string;
+  /** Moved or resized by hand: a window over a door is then not made its transom (in line with it, as wide). */
+  own?: boolean;
   topped?: number;
   /** Worked out when walls are built, never stored: a window standing on another window (`stacked`, so no sill of its
    *  own), and a window with one standing on it (`capped`, so no trim across its top). */
@@ -169,8 +171,10 @@ export function stackItems(items: WallItem[], wallH: (it: WallItem) => number): 
     // it rests on the door's head and stays under the door's top trim, below the ceiling
     const sill = Math.max(...under.map((o) => o.sill + o.height)) + OVER_DOOR, top = wallH(it) - OVER_DOOR - 0.08;
     const height = Math.max(0.1, Math.min(it.height, top - sill));
-    // a window over one door is its transom: exactly as wide as the door and in line with it
-    const door = under.length === 1 && it.kind === 'window' ? under[0] : undefined;
+    // a window over one door is its transom: as wide as the door and in line with it (following it when it moves),
+    // sharing its frame. One that's been moved or resized by hand (`own`) keeps its own place and width: still above
+    // the door while it's over it, but free to be moved off to the side
+    const door = under.length === 1 && it.kind === 'window' && !it.own ? under[0] : undefined;
     return { ...it, sill: r(sill), height: r(height), ...(door ? { d: door.d, width: door.width, over: door.id } : {}) };
   });
   const out = settleWindows(stacked, wallH, r);
