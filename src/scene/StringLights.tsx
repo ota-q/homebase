@@ -13,7 +13,8 @@ export function StringLights({ l, c, selected }: { l: Lamp; c: THREE.Color; sele
   const anchors = useMemo(() => anchorsOf(l), [l]);
   const path = useMemo(() => cablePath(anchors, sagOf(l)), [anchors, l]);
   const bulbs = useMemo(() => stringBulbs(l), [l]);
-  const spots = useMemo(() => (l.off ? [] : stringLightSpots(l)), [l]);
+  // the few real lights sit on bulbs (the nearest to where they're spread), so light comes from a bulb
+  const spots = useMemo(() => (l.off ? [] : stringLightSpots(l).map((p) => bulbs.reduce((a, b) => (dist2(b, p) < dist2(a, p) ? b : a), bulbs[0] ?? p))), [l, bulbs]);
   const kind = bulbOf(l), r = BULB_RADIUS[kind], socket = kind === 'globe' ? 0.022 : 0.012, on = !l.off;
   const cable = l.cable ?? '#1d1e21';
   const tube = useMemo(() => {
@@ -21,6 +22,13 @@ export function StringLights({ l, c, selected }: { l: Lamp; c: THREE.Color; sele
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p))), Math.min(600, path.length * 3), 0.0028, 5, false);
   }, [path]);
   useLayoutEffect(() => () => tube?.dispose(), [tube]);
+  // every bulb's own soft glow round it, so each one reads as lit (one draw for the lot)
+  const halos = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(bulbs.flatMap((p) => [p[0], p[1] - socket - r * 0.9, p[2]]), 3));
+    return g;
+  }, [bulbs, socket, r]);
+  useLayoutEffect(() => () => halos.dispose(), [halos]);
   const glass = useRef<THREE.InstancedMesh>(null), sockets = useRef<THREE.InstancedMesh>(null), wires = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
@@ -56,14 +64,40 @@ export function StringLights({ l, c, selected }: { l: Lamp; c: THREE.Color; sele
           {on ? <meshBasicMaterial color={c.clone().multiplyScalar(1.6)} toneMapped={false} /> : <meshStandardMaterial color="#f1eee8" roughness={0.6} />}
         </instancedMesh>
       )}
+      {on && bulbs.length > 0 && (
+        <points geometry={halos} frustumCulled={false} raycast={() => null}>
+          <pointsMaterial map={haloTexture()} color={c} size={r * (kind === 'globe' ? 16 : 24)} sizeAttenuation transparent opacity={Math.min(1, 0.6 + l.intensity * 0.15)} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </points>
+      )}
+      {/* a gentle fall-off, so the light spreads along the string rather than pooling in bright patches */}
       {spots.map((p, i) => (
-        <pointLight key={i} position={[p[0], p[1] - 0.06, p[2]]} color={c} intensity={(l.intensity * Math.min(1.6, bulbs.length * 0.06 + 0.4)) / spots.length} decay={2} distance={4} />
+        <pointLight key={i} position={[p[0], p[1] - socket - r, p[2]]} color={c} intensity={(l.intensity * Math.min(1.6, bulbs.length * 0.06 + 0.4)) / spots.length} decay={1.2} distance={3.5} />
       ))}
       {selected && anchors.map((p, i) => <Anchor key={i} at={p} i={i} />)}
       {/* with one anchor so far, the first bulb shows where it starts */}
       {anchors.length === 1 && !bulbs.length && <mesh position={anchors[0]}><sphereGeometry args={[0.02, 10, 8]} /><meshBasicMaterial color={c} /></mesh>}
     </group>
   );
+}
+
+const dist2 = (a: Vec, b: Vec) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+let halo: THREE.Texture | undefined;
+/** A soft round glow, bright in the middle and fading to nothing at its edge. */
+function haloTexture(): THREE.Texture {
+  if (halo) return halo;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d')!, grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.18, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  halo = new THREE.CanvasTexture(cv);
+  halo.colorSpace = THREE.SRGBColorSpace;
+  return halo;
 }
 
 /** An anchor's handle: a small ring-marked ball, held and dragged to move that anchor. */

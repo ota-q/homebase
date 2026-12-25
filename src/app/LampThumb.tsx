@@ -83,6 +83,19 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
       body = <><rect x={6} y={6} width={88} height={88} fill="#8d8a84" opacity={0.35} /><path d="M32 40 L22 8 L78 8 L68 40 Z" fill="url(#lgUp)" /><path d="M32 60 L22 92 L78 92 L68 60 Z" fill="url(#lgDown)" />
         <rect x={30} y={40} width={40} height={20} rx={1} fill="#c79f74" stroke="#a57e55" strokeWidth={0.8} /><path d="M33 46 H67 M33 51 H67 M33 55 H67" stroke="#ad875d" strokeWidth={0.6} /><rect x={33} y={39} width={34} height={1.6} fill="#fff6dc" /><rect x={33} y={59.4} width={34} height={1.6} fill="#fff6dc" /></>;
       break;
+    case 'stake':
+      // a black spot on a spike in the grass, its coloured beam up a wall
+      body = <><path d="M54 52 L92 6 L96 30 Z" fill="#7a5cff" opacity={0.35} /><rect x={4} y={84} width={92} height={8} fill="#4f7a3a" />
+        <line x1={48} y1={84} x2={48} y2={64} stroke="#1d1e21" strokeWidth={3} /><path d="M40 66 L40 58 M56 66 L56 58 M40 66 L56 66" fill="none" stroke="#1d1e21" strokeWidth={2.4} />
+        <g transform="rotate(40 48 56)"><rect x={40} y={38} width={16} height={24} rx={2} fill="#1d1e21" /><rect x={41} y={36} width={14} height={3} fill="#9b84ff" /></g></>;
+      break;
+    case 'flood':
+      // a flat panel in a U bracket on a foot, throwing a wide wash
+      body = <><path d="M36 42 L4 4 L96 4 L64 42 Z" fill="#ff5fa2" opacity={0.28} /><rect x={4} y={86} width={92} height={4} fill="#6b6b66" />
+        <rect x={34} y={78} width={32} height={8} rx={1} fill="#1d1e21" /><line x1={50} y1={78} x2={50} y2={66} stroke="#1d1e21" strokeWidth={3} />
+        <path d="M28 52 L28 66 L72 66 L72 52" fill="none" stroke="#1d1e21" strokeWidth={3} />
+        <g transform="rotate(-20 50 52)"><rect x={30} y={40} width={40} height={20} rx={2} fill="#1d1e21" /><rect x={32} y={41} width={36} height={4} fill="#ff8cc0" /></g></>;
+      break;
     case 'blob':
       // a round red glowing blob with two little ears and a face
       body = <><circle cx={50} cy={56} r={36} fill="url(#lgRed)" /><rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" />

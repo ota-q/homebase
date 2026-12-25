@@ -4,7 +4,7 @@ import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
 import type { Lamp, LampFixture } from '../db/schema';
 import { Seg } from './PieceOptions';
-import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode } from '../lib/lamps';
+import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode, FLOOD_TILT, STAKE_TILT } from '../lib/lamps';
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -144,6 +144,13 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
         </div>
       )}
       {(fixture === 'candle' || fixture === 'salt' || fixture === 'mushroom' || fixture === 'updown' || fixture === 'blob') && <GlowControls lamp={lamp} up={up} />}
+      {(fixture === 'stake' || fixture === 'flood') && (
+        <div className="row">
+          <label htmlFor={'aim' + lamp.id}>Aim</label>
+          <input id={'aim' + lamp.id} type="range" min={0} max={lamp.sideways ? 180 : 110} step={1} value={lamp.tilt ?? (fixture === 'flood' ? FLOOD_TILT : STAKE_TILT)} onChange={(e) => up({ tilt: +e.target.value })} />
+          <output>{lamp.tilt ?? (fixture === 'flood' ? FLOOD_TILT : STAKE_TILT)}°</output>
+        </div>
+      )}
       {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : fixture === 'galaxy' ? <GalaxyControls lamp={lamp} up={up} /> : fixture === 'luna' && lunaMode(lamp) !== 'colour' ? (
         lunaMode(lamp) === 'fire'
           ? <p className="note">Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</p>

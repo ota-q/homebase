@@ -24,6 +24,8 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   salt: { label: 'Salt lamp', hint: 'Tap a table, shelf or the floor: a glowing pink rock of salt on a wooden base' },
   blob: { label: 'Silicone night light', hint: 'Tap a table, shelf or the floor: a soft round glowing blob with little ears and a face' },
   string: { label: 'String lights', hint: 'Tap each spot the string is fixed to (a wall, the ceiling, a railing or a hook), then Done' },
+  stake: { label: 'Stake spotlight', hint: 'Tap the ground or a planter: a black spot on a spike, aimed up at the wall or plant nearest it' },
+  flood: { label: 'Flood light', hint: 'Tap the ground to stand it, aimed at the nearest wall, or a wall to fix it there, shining out and down' },
   track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
 };
 
@@ -83,6 +85,17 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       }
       // on its stand, the head 32 cm up, tipped towards the nearest wall so the circle lands on it
       return { position: [x, y + SUNSET_STAND, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: SUNSET_TILT };
+    }
+    case 'stake':
+      // pushed into the ground where you tap, its head a hand up, aimed up at the nearest wall
+      return { position: [x, y + STAKE_HEAD, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: STAKE_TILT };
+    case 'flood': {
+      if (onWall) {
+        // on its bracket on the wall, at the height tapped (2.2 m off the floor by default), aimed out and down
+        const floorY = plan?.levels[level]?.y ?? 0, wy = Math.min(Math.max(y, floorY + 0.4), ceil - 0.2);
+        return { position: [x + n[0] * 0.08, wy, z + n[2] * 0.08], yaw: facing, sideways: true, mount: undefined, tilt: FLOOD_WALL_TILT };
+      }
+      return { position: [x, y + FLOOD_HEAD, z], mount: y, yaw: plan ? towardsWall(plan, level, p) : 0, sideways: false, tilt: FLOOD_TILT };
     }
     case 'galaxy': {
       // on what you tap, tipped a little away from the nearest wall, so it throws over the room; tapped on a wall, it
@@ -158,6 +171,25 @@ export function turnLamp(l: Pick<Lamp, 'yaw' | 'position' | 'target'>, degrees: 
   const r = (n: number) => Math.round(n * 1000) / 1000;
   // three's rotation.y: x' = x cos + z sin, z' = −x sin + z cos
   return { yaw, target: [r(x + dx * c + dz * s), l.target[1], r(z - dx * s + dz * c)] };
+}
+
+// ---- stake spotlights and flood lights
+
+/** How high a stake spotlight's head stands above the ground, m. */
+export const STAKE_HEAD = 0.2;
+/** How high a flood light's pivot stands over what it stands on, m. */
+export const FLOOD_HEAD = 0.14;
+/** How far each is tipped from straight up, new, degrees: a stake spot looks up a wall, a flood light at it, and one on a wall out and down. */
+export const STAKE_TILT = 35;
+export const FLOOD_TILT = 70;
+export const FLOOD_WALL_TILT = 125;
+/** Half the angle of each one's beam, radians. */
+export const BEAM: Record<'stake' | 'flood', number> = { stake: 0.32, flood: 0.85 };
+
+/** Which way an aimed light's beam leaves its head, in its own (turned) frame: up, tipped `tilt` degrees towards its front (+z). */
+export function aimDir(l: Pick<Lamp, 'tilt' | 'fixture'>): [number, number, number] {
+  const t = ((l.tilt ?? (l.fixture === 'flood' ? FLOOD_TILT : STAKE_TILT)) * Math.PI) / 180;
+  return [0, Math.cos(t), Math.sin(t)];
 }
 
 // ---- sunset lamps
@@ -259,7 +291,7 @@ export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing):
 /** Fixed to a wall: sconces, LIFX Lunas, sunset lamps and pucks fixed sideways, and light strips run along a wall's face. */
 export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways' | 'position' | 'mount'>): boolean {
   const f = l.fixture ?? 'bulb';
-  if (f === 'sconce' || f === 'luna' || ((f === 'sunset' || f === 'puck') && l.sideways)) return true;
+  if (f === 'sconce' || f === 'luna' || ((f === 'sunset' || f === 'puck' || f === 'flood') && l.sideways)) return true;
   if (f !== 'strip') return false;
   const [x, y, z] = l.position;
   return !!nearestWall(plan, levelAt(plan, Math.min(y, l.mount ?? y) + 0.01), [x, z], 0.06);

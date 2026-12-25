@@ -5,6 +5,10 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Stake spotlights and flood lights**: two new outdoor lights in **Furniture**, in any colour. A **Stake spotlight** is a black spot on a spike: tap the ground or a planter, and it's aimed up at the nearest wall. A **Flood light** is a flat panel in a U bracket: tap the ground to stand it, aimed at the nearest wall, or tap a wall to fix it there, shining out and down. **Aim** on its card tips the head.
+- **AV receiver**: a black receiver on four feet, with a glowing display, a big volume knob and an input knob, a row of buttons and vents on top.
+- **Outdoor bench with frame**: a grey steel bench in a tall frame, ladder rails up its sides to a bar across the top, perforated sheet for its back and sides, and a seat like a shelf.
+- **Toilet paper holder**: a chrome bar on the wall with a roll on it, open at the end (no flap), its sheet hanging down the front.
 - **Dishwasher, 24″ stainless**: a detailed 3D model of a built-in dishwasher in brushed stainless, with its control strip along the top of the door and its handle pocket, in the Furniture catalogue (it comes with the app, so it shows in a shared house too). Slide it in under a counter.
 - **Cabinet rows, drawers and hinges**: a cabinet's fronts (kitchen counters, sinks, vanities, wall units, cabinets, consoles, TV units) can be laid out in rows, top to bottom, each a row of doors or of pull-out drawers with its own count across and share of the height (**+ Row above**, **+ Row below**). Drawers pull out with their box, and a shelf divides the rows inside. Each door can hang **Left**, **Right** or from the **Top** on its own, its handle moving to its free edge.
 - **Countertops of their own**: kitchen counters, sinks and vanities have a **Countertop** setting on their card: the same as the rest, or its own colour or finish, so a stone top can sit on painted or wood doors. New stone finishes for it (and any piece): **Granite**, **Quartz** and **Concrete**, speckled rather than veined.
@@ -166,6 +170,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Walls two rooms share**: each room now sees its own paint or tile on a wall it shares with the room next door. Before, the other room's side of the wall could show in front of yours, so tile or paint you'd put on it could look white (or another room's colour).
+- **String lights**: every bulb on a string now glows, each with its own soft halo, and the lights that light the room sit on bulbs instead of between them.
+- **Candles**: a candle's selection box now covers the whole candle, from its base to its flame, not just the flame.
 - **Galaxy projector hidden on walls**: its nebula didn't use the view's depth buffer the way everything else does, so on a wall (or anything seen at a slant) it could be hidden behind the surface it was on.
 - **IKEA pieces lit like the rest of the room**: they no longer glow bright white at night or look flat by day. Each was lit evenly from every side by a bright made-up studio, whatever the time; now metal parts reflect a room that dims at night, and wood, cloth and plastic are lit by the sun and your lamps, with their own shading in the folds and corners.
 - **Windows put in on a window** no longer land in the same spot as it, flickering in and out of each other and only one of them pickable. The new one stands on top of the one you tapped, in line with it and as wide, sharing its frame with no sill or trim between them (or under it, when there's no room above). Windows already saved in the same spot are drawn this way too.

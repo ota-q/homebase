@@ -15,7 +15,8 @@ export type Shape =
   | 'monitor' | 'laptop' | 'walltv' | 'dishwasher' | 'wallrail' | 'humidifier' | 'cushion' | 'basin' | 'projector'
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
-  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d';
+  | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d'
+  | 'receiver' | 'framebench' | 'tpholder';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -38,6 +39,8 @@ export const SHAPES: Record<Shape, string> = {
   outlet: 'Power outlet, wall socket or receptacle', switch: 'Light switch or dimmer', router: 'Wi-Fi router, modem or mesh point',
   nightlight: 'Plug-in night light', speaker: 'Bookshelf speaker on a tilting wall bracket', hvac: 'Wall heating or air-handler (HVAC) unit, with an access door and a return grille',
   robovac: 'Robot vacuum parked in its self-emptying dock',
+  receiver: 'AV receiver or stereo amplifier (a display and two big knobs on the front)', framebench: 'Outdoor metal bench in a tall frame (perforated back and sides, ladder rails up the sides)',
+  tpholder: 'Toilet paper holder (a bar on the wall with the roll on it)',
   deskchair: 'Office or desk chair on casters',
   plush: 'Plush toy (a stuffed animal or character)',
   surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
@@ -47,7 +50,7 @@ export const SHAPES: Record<Shape, string> = {
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -464,6 +467,9 @@ export const CATALOG: FurnitureType[] = [
   { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
+  { id: 'receiver', name: 'AV receiver', shape: 'receiver', size: [0.434, 0.167, 0.389], color: '#1b1c1e', lift: 0.5 },
+  { id: 'framebench', name: 'Outdoor bench with frame, grey steel', shape: 'framebench', size: [1.22, 1.55, 0.46], color: '#8a8f94' },
+  { id: 'tpholder', name: 'Toilet paper holder', shape: 'tpholder', size: [0.17, 0.17, 0.14], color: '#c9cbce', lift: 0.58 },
   { id: 'router', name: 'Wi-Fi router', shape: 'router', variant: 'antennas', size: [0.26, 0.2, 0.17], color: '#1d1f22', lift: 0.75 },
   { id: 'mesh', name: 'Mesh Wi-Fi point', shape: 'router', variant: 'mesh', size: [0.11, 0.17, 0.11], color: '#f2f2f0', lift: 0.75 },
   { id: 'nightlight', name: 'Plug-in night light', shape: 'nightlight', size: [0.06, 0.075, 0.04], color: '#f6f5f0', lift: 0.27 },
@@ -1228,6 +1234,9 @@ function shapeParts(f: PartsOf): Part[] {
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
     case 'robovac': return robovacParts(w, h, d);
+    case 'receiver': return receiverParts(w, h, d);
+    case 'framebench': return frameBenchParts(w, h, d);
+    case 'tpholder': return tpHolderParts(w, h, d);
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
       // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor
@@ -2845,6 +2854,93 @@ function routerParts(kind: RouterKind, w: number, h: number, d: number): Part[] 
     parts.push({ kind: 'box', c: [x - Math.sin(lean) * L / 2, top + 0.012 + Math.cos(lean) * L / 2, bz], s: [0.014, L, 0.006], tone: 1, round: 0.0025, rot: [0, 0, lean] });
   }
   return parts;
+}
+
+/**
+ * An AV receiver: a black box on four feet, vents on top; on its face a display across the middle, a big input knob
+ * at the left and a bigger volume knob at the right, and a row of small buttons under the display.
+ */
+function receiverParts(w: number, h: number, d: number): Part[] {
+  const foot = Math.min(0.018, h * 0.1), body = h - foot, fz = d / 2, mid = foot + body * 0.55;
+  const big = Math.min(0.045, body * 0.32), small = big * 0.72;
+  return [
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => ({ kind: 'cyl', c: [sx * (w / 2 - 0.05), foot / 2, sz * (d / 2 - 0.05)], s: [0.022, foot, 0.022], tone: 0.5 }))),
+    { kind: 'box', c: [0, foot + body / 2, -0.004], s: [w, body, d - 0.008], tone: 1, round: 0.003 },
+    // the front panel, a shade lighter, and the slots across the top
+    { kind: 'box', c: [0, foot + body / 2, fz - 0.005], s: [w - 0.002, body - 0.002, 0.01], tone: 1.18, round: 0.003 },
+    ...Array.from({ length: 9 }, (_, k): Part => ({ kind: 'box', c: [0, h + 0.0004, -d * 0.36 + k * d * 0.06], s: [w * 0.55, 0.0008, 0.006], tone: 0.55 })),
+    // the display, glowing faintly, and its window
+    { kind: 'box', c: [0, mid, fz + 0.0008], s: [w * 0.42, body * 0.17, 0.002], tone: 1, dark: true },
+    { kind: 'box', c: [-w * 0.05, mid, fz + 0.0022], s: [w * 0.22, body * 0.045, 0.001], tone: 1, lit: '#7fd8ff' },
+    { kind: 'box', c: [w * 0.13, mid, fz + 0.0022], s: [w * 0.05, body * 0.045, 0.001], tone: 1, lit: '#7fd8ff' },
+    // the knobs: a skirt, the knob, its ridged rim
+    ...([[-w * 0.36, small], [w * 0.35, big]] as [number, number][]).flatMap(([x, r]): Part[] => [
+      { kind: 'cyl', c: [x, mid, fz + 0.004], s: [r * 1.08, 0.006, r * 1.08], tone: 0.6, rx: Math.PI / 2 },
+      { kind: 'cyl', c: [x, mid, fz + 0.016], s: [r, 0.024, r], tone: 1.35, rx: Math.PI / 2, metal: true },
+      { kind: 'cyl', c: [x, mid, fz + 0.0285], s: [r * 0.82, 0.002, r * 0.82], tone: 1.1, rx: Math.PI / 2 },
+    ]),
+    // buttons under the display, a power button and its light, a headphone socket
+    ...Array.from({ length: 7 }, (_, k): Part => ({ kind: 'box', c: [-w * 0.18 + k * w * 0.06, foot + body * 0.22, fz + 0.002], s: [0.016, 0.006, 0.004], tone: 1.5, round: 0.001 })),
+    { kind: 'cyl', c: [-w * 0.43, foot + body * 0.22, fz + 0.003], s: [0.006, 0.006, 0.006], tone: 1.5, rx: Math.PI / 2 },
+    { kind: 'box', c: [-w * 0.43, foot + body * 0.36, fz + 0.0015], s: [0.003, 0.003, 0.001], tone: 1, lit: '#ff5a4a' },
+    { kind: 'cyl', c: [w * 0.2, foot + body * 0.22, fz + 0.0015], s: [0.004, 0.003, 0.004], tone: 0.3, rx: Math.PI / 2 },
+  ];
+}
+
+/** A perforated sheet, w by h, its round holes on a grid about `pitch` apart. */
+function perforated(w: number, h: number, pitch = 0.055): Pick<Part, 'outline' | 'holes'> {
+  const nx = Math.max(1, Math.floor((w - pitch * 0.6) / pitch)), ny = Math.max(1, Math.floor((h - pitch * 0.6) / pitch)), r = pitch * 0.3;
+  const holes: [number, number, number][] = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) holes.push([(i - (nx - 1) / 2) * pitch, (j - (ny - 1) / 2) * pitch, r]);
+  return { outline: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], holes };
+}
+
+/**
+ * An outdoor bench in a tall steel frame: square posts at the four corners up to a bar across the top, ladder rails up
+ * each side above the arms, a seat of folded sheet like a shelf, and perforated sheet for the back and the sides.
+ */
+function frameBenchParts(w: number, h: number, d: number): Part[] {
+  const t = 0.025, seat = Math.min(0.45, h * 0.3), arm = seat + 0.25, back = Math.min(h - 0.15, seat + 0.5);
+  const px = w / 2 - t / 2, pz = d / 2 - t / 2, iw = w - 2 * t, id = d - 2 * t;
+  const parts: Part[] = [
+    // the posts, and rails joining them: low down, under the arms, at the top
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Part => ({ kind: 'box', c: [sx * px, h / 2, sz * pz], s: [t, h, t], tone: 1 }))),
+    ...[-1, 1].flatMap((sx): Part[] => [0.12, arm, h - t / 2].map((y): Part => ({ kind: 'box', c: [sx * px, y, 0], s: [t, t, id], tone: 0.95 }))),
+    { kind: 'box', c: [0, h - t / 2, -pz], s: [iw, t, t], tone: 0.95 },
+    { kind: 'box', c: [0, h - t / 2, pz], s: [iw, t, t], tone: 0.95 },
+    { kind: 'box', c: [0, back + t / 2, -pz], s: [iw, t, t], tone: 0.95 },
+    { kind: 'box', c: [0, 0.12, -pz], s: [iw, t, t], tone: 0.95 },
+    // the seat: a sheet with its front edge turned down, on rails
+    { kind: 'box', c: [0, seat - 0.0015, 0.01], s: [iw, 0.003, id - 0.01], tone: 1.08 },
+    { kind: 'box', c: [0, seat - 0.02, pz - 0.006], s: [iw, 0.04, 0.003], tone: 1.04 },
+    { kind: 'box', c: [0, seat - 0.035, -pz + 0.01], s: [iw, 0.03, 0.02], tone: 0.9 },
+    // the back and the sides, perforated
+    { kind: 'plate', c: [0, (seat + back) / 2, -pz], s: [iw, back - seat, 0.002], tone: 1.05, ...perforated(iw, back - seat - 0.01) },
+    ...[-1, 1].map((sx): Part => ({ kind: 'plate', c: [sx * px, (seat + arm) / 2, 0], s: [id, arm - seat, 0.002], tone: 1.05, rot: [0, Math.PI / 2, 0], ...perforated(id, arm - seat - 0.01) })),
+  ];
+  // ladder rungs up each side, from the arms to the top
+  const n = Math.max(2, Math.round((h - arm) / 0.2));
+  for (let k = 1; k < n; k++) for (const sx of [-1, 1]) parts.push({ kind: 'cyl', c: [sx * px, arm + ((h - t - arm) * k) / n, 0], s: [0.008, id, 0.008], tone: 1.1, rx: Math.PI / 2 });
+  return parts;
+}
+
+/**
+ * A toilet paper holder: a round plate on the wall, an arm out from it and a bar running sideways from the arm's end,
+ * open at the far end (no flap), with a roll on it and its end hanging down the front.
+ */
+function tpHolderParts(w: number, h: number, d: number): Part[] {
+  const back = -d / 2, R = Math.min(h * 0.75, d - 0.02) / 2 - 0.002, cy = h - R - 0.004, cz = d / 2 - R - 0.002, x0 = -w / 2 + 0.012;
+  const PAPER = '#f6f5f1', rollL = Math.min(0.1, w - 0.05), rx = x0 + 0.018 + rollL / 2;
+  return [
+    { kind: 'cyl', c: [x0, cy, back + 0.004], s: [0.026, 0.008, 0.026], tone: 1, rx: Math.PI / 2, metal: true },
+    { kind: 'cyl', c: [x0, cy, (back + 0.008 + cz) / 2], s: [0.008, cz - back - 0.008, 0.008], tone: 1, rx: Math.PI / 2, metal: true },
+    { kind: 'ball', c: [x0, cy, cz], s: [0.017, 0.017, 0.017], tone: 1, metal: true },
+    { kind: 'cyl', c: [x0 + (w - 0.016) / 2, cy, cz], s: [0.0075, w - 0.024, 0.0075], tone: 1, rot: [0, 0, Math.PI / 2], metal: true },
+    // the roll, its cardboard core showing at the ends, and the sheet hanging off the front
+    { kind: 'cyl', c: [rx, cy, cz], s: [R, rollL, R], tone: 1, rot: [0, 0, Math.PI / 2], color: PAPER, soft: true },
+    ...[-1, 1].map((sx): Part => ({ kind: 'cyl', c: [rx + sx * (rollL / 2 + 0.0005), cy, cz], s: [0.021, 0.0015, 0.021], tone: 1, rot: [0, 0, Math.PI / 2], color: '#b88f5e', soft: true })),
+    { kind: 'box', c: [rx, cy - 0.045, cz + R - 0.0008], s: [rollL - 0.002, 0.09, 0.0012], tone: 1, color: PAPER, soft: true },
+  ];
 }
 
 /**

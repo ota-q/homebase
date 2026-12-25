@@ -80,6 +80,17 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   plan.levels.forEach((lvl, li) => {
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
+    // every room's walls on this floor, with their finish, so a shared wall can show each room its own
+    const facing: (Facing & { ri: number })[] = [];
+    lvl.rooms.forEach((room, ri) => [room.outline, ...room.holes].forEach((loop, k) => {
+      const hs = k === 0 ? room.heights : room.holeHeights[k - 1] ?? [], ccw = signedArea(loop) > 0;
+      loop.forEach((a, i) => {
+        const b = loop[(i + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 0.05 || (hs[i] ?? 0) < 0.05) return;
+        const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], look = room.wallLook?.[`${k - 1}:${i}`] ?? room.look;
+        facing.push({ ri, key: `${li}:${ri}:${k}:${i}`, a, u, L, out: ccw ? [u[1], -u[0]] : [-u[1], u[0]], H: hs[i] ?? 0, color: room.wallPaint?.[`${k - 1}:${i}`] ?? room.paint ?? style.wall, ...(look && look.kind !== 'paint' ? { look } : {}) });
+      });
+    }));
     lvl.rooms.forEach((room, ri) => {
       // each room's walls and floor sit a hair apart from the next room's, so where two rooms' walls or
       // floors overlap (a shared wall, a doorway) no two faces share a plane and flicker as the view moves
@@ -97,7 +108,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
         const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
-        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair, key: `${li}:${ri}:${k}`, edges });
+        walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, facing: facing.filter((f) => f.ri !== ri), trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair, key: `${li}:${ri}:${k}`, edges });
         loop.forEach((a, i) => mine.push({ a, b: loop[(i + 1) % loop.length], top: yL + (hs[i] ?? 0) }));
       });
     });
@@ -109,7 +120,9 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
   return { solids, surfaces, edges };
 }
 
-interface Paints { paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number; /** this loop's walls: their keys start with this, and each is listed in `edges` */ key?: string; edges?: WallEdge[] }
+/** A wall another room on the same floor has along the same line, its room on the far side: its finish for that wall. */
+interface Facing { /** its key (see WallEdge) */ key: string; a: Pt; u: Pt; L: number; out: Pt; H: number; color?: string; look?: WallLook }
+interface Paints { /** neighbours' walls on this floor (see sharedSkin) */ facing?: Facing[]; paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number; /** this loop's walls: their keys start with this, and each is listed in `edges` */ key?: string; edges?: WallEdge[] }
 /** Step between neighbouring rooms' wall faces, m (see `hair`). */
 const JITTER = 0.0008;
 
@@ -178,13 +191,13 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
     if (edge) paints.edges?.push({ key: edge, a, b, out: [ox, oz], y0: yL, y1: yL + H });
     const colorOf = (m: Material, own?: string) => own ?? (m === 'wall' ? paints.edge?.(i) ?? paints.paint : m === 'trim' ? paints.trim : m === 'frame' ? paints.frame : m === 'door' ? paints.door : m === 'doorWood' ? undefined : m === 'doorMetal' ? undefined : m === 'rail' ? paints.rail : undefined);
     /** a box on this wall: along t0..t1, heights y0..y1, from `off` to `off + depth` outward (negative = into the room) */
-    const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color) => {
+    const box: BoxFn = (t0, t1, y0, y1, m, off = 0, depth = WALL, color, skin) => {
       if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
-      const t = (t0 + t1) / 2, o = off + depth / 2, c = colorOf(m, color);
-      const look = m === 'wall' && !color ? paints.look?.(i) : undefined;
+      const t = (t0 + t1) / 2, o = off + depth / 2, c = skin ? skin.color : colorOf(m, color);
+      const look = skin ? skin.look : m === 'wall' && !color ? paints.look?.(i) : undefined;
       // the room is against `outward`; a solid's local +z points (−uz, ux) in the world
       const face = m === 'mirror' ? ((-ox * -uz + -oz * ux) >= 0 ? 1 : -1) : undefined;
-      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}), ...(edge && (m === 'wall' || m === 'trim') ? { edge } : {}) });
+      out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}), ...(skin ? { edge: skin.key } : edge && (m === 'wall' || m === 'trim') ? { edge } : {}) });
     };
     // a leaf turned about a vertical hinge on this wall (an open door)
     const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color) => {
@@ -215,6 +228,11 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       const cut = holes.filter((h) => h.t0 < m && m < h.t1).map((h) => [h.lo, h.hi] as [number, number]);
       for (const [y0, y1] of subtract(0, H, cut)) {
         box(p, q, y0, y1 >= H - 1e-6 ? H - hair : y1, 'wall', 0, WALL - hair);
+        // a wall shared with the room beyond: its far face (which stands in that room) in that room's own finish
+        for (const sk of sharedSkin(paints.facing, a, [ux, uz], [ox, oz], p, q)) {
+          const top = Math.min(y1 >= H - 1e-6 ? H - hair : y1, sk.H);
+          if (top - y0 > 0.01) box(sk.t0, sk.t1, y0, top, 'wall', WALL - hair, SKIN, undefined, sk);
+        }
         // skirting along the room side where the wall meets the floor
         if (paints.indoor && y0 < 0.01 && H >= 1.3 && q - p > 0.05) box(Math.max(p, 0), Math.min(q, L), 0, Math.min(SKIRT, y1), 'trim', -SKIRT_D, SKIRT_D);
       }
@@ -223,7 +241,30 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
   });
 }
 
-type BoxFn = (t0: number, t1: number, y0: number, y1: number, m: Material, off?: number, depth?: number, color?: string) => void;
+type BoxFn = (t0: number, t1: number, y0: number, y1: number, m: Material, off?: number, depth?: number, color?: string, skin?: { key: string; color?: string; look?: WallLook }) => void;
+
+/** How thick the skin on a shared wall's far face is, m. */
+const SKIN = 0.002;
+
+/**
+ * Where this stretch (t0..t1 along a wall from `a`, direction `u`, outward `out`) is shared with a neighbour's wall:
+ * one along the same line whose room lies on the far side. Each overlap, with that wall's height and finish.
+ */
+function sharedSkin(facing: Facing[] | undefined, a: Pt, u: Pt, out: Pt, t0: number, t1: number): { key: string; t0: number; t1: number; H: number; color?: string; look?: WallLook }[] {
+  if (!facing?.length) return [];
+  const res: { key: string; t0: number; t1: number; H: number; color?: string; look?: WallLook }[] = [];
+  for (const f of facing) {
+    // facing the other way, on (near enough) the same line
+    if (f.out[0] * out[0] + f.out[1] * out[1] > -0.98) continue;
+    const off = (p: Pt) => (p[0] - a[0]) * out[0] + (p[1] - a[1]) * out[1];
+    const fb: Pt = [f.a[0] + f.u[0] * f.L, f.a[1] + f.u[1] * f.L];
+    if (Math.abs(off(f.a)) > 0.06 || Math.abs(off(fb)) > 0.06) continue;
+    const along = (p: Pt) => (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+    const s0 = Math.max(t0, Math.min(along(f.a), along(fb))), s1 = Math.min(t1, Math.max(along(f.a), along(fb)));
+    if (s1 - s0 > 0.02) res.push({ key: f.key, t0: s0, t1: s1, H: f.H, color: f.color, ...(f.look ? { look: f.look } : {}) });
+  }
+  return res;
+}
 /** hinge at `th` along the wall, leaf running `dir` (±1) along it, at `side` (0 = room face, WALL = outside face), opened `ang` */
 type LeafFn = (th: number, dir: number, side: number, ang: number, w0: number, w1: number, y0: number, y1: number, depth: number, m: Material, color?: string) => void;
 

@@ -88,7 +88,7 @@ export type CandleStyle = 'pillar' | 'taper' | 'tea';
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt' | 'string' | 'mushroom' | 'updown' | 'blob';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt' | 'string' | 'mushroom' | 'updown' | 'blob' | 'stake' | 'flood';
 
 export interface LightingLook {
   id: Id;
