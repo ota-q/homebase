@@ -179,6 +179,8 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Moving doors and windows in 3D**: a picked door, window or mirror now drags with the pointer (one not picked drags after a moment's hold, like furniture). Doors slide along the wall; windows and mirrors move up and down it too. Its card has **Width**, **Height** and **Sill** fields, where the sill used to be shown but not editable.
+- **A dragged window isn't pulled onto a door or another window**: where it would overlap one (and be put on top of it, or made the door's transom), it waits at the last free spot and hops past once you're clear. A window put in over a door can be dragged off it. Also in the plan.
 - **LED matrix sign**: the sign's lights could stay dark though it was switched on; each text is now drawn before it's first shown, and scrolling runs with the 3D view. Its catalogue picture shows it lit.
 - **Joining a balcony's windows into the room's wall**: where a balcony meets a room and its side of the wall was opened up but kept its own windows, those windows stood a wall's thickness off the room's, so the two never lined up. **Walls** now offers to join it like any doubled wall (**Join into one wall**, or **Join them into one** at the top): the balcony's windows move into the room's wall where they are, in line with its own.
 - **Walls two rooms share**: each room now sees its own paint or tile on a wall it shares with the room next door. Before, the other room's side of the wall could show in front of yours, so tile or paint you'd put on it could look white (or another room's colour).

@@ -391,6 +391,15 @@ export function updateItem(plan: Floorplan, level: number, id: string, patch: Pa
   return withItems(plan, level, f.room, (items) => items.map((x) => (x.id === id ? clampOnWall({ ...x, ...patch }, edgeLength(l.pts, x.edge)) : x)));
 }
 
+/**
+ * Whether an item moved to `d` (and `sill`) is drawn there, rather than put on top of a door or window it would
+ * overlap: a drag skips the spots where it isn't.
+ */
+export function landsWhere(plan: Floorplan, level: number, id: string, d: number, sill?: number): boolean {
+  const got = findItem(plan, level, id)?.item;
+  return !!got && Math.abs(got.d - d) < 0.011 && (sill === undefined || Math.abs(got.sill - sill) < 0.011);
+}
+
 export function deleteItem(plan: Floorplan, level: number, id: string): Floorplan {
   const f = findItem(plan, level, id);
   return f ? withItems(plan, level, f.room, (items) => items.filter((x) => x.id !== id)) : plan;

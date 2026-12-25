@@ -4,8 +4,9 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { setZone, zoneAt } from '../lib/zones';
-import { addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
-import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItemKind } from '../lib/openings';
+import { landsWhere, addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
+import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItem, type WallItemKind } from '../lib/openings';
+import { NumberField } from '../app/NumberField';
 import { WALL } from '../lib/houseModel';
 import { onStair } from '../lib/stairs';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
@@ -167,6 +168,16 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         if (lampId && typeof first.object.userData.anchor === 'number' && !t.lampPlacing) return dragAnchor(plan, lampId, first.object.userData.anchor as number, controls);
         if (lampId && !t.lampPlacing && !t.armed) return holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
       }
+      // a door, window or mirror: the picked one drags at once, another once it's held a moment
+      if (plan && ITEM_LOOKS.includes(first.object.userData.material) && !useTool.getState().armed && !useTool.getState().lampPlacing) {
+        const wl = levelAt(plan, first.point.y - 0.31);
+        const f = itemNear(plan, wl, [first.point.x, first.point.z], first.point.y - (plan.levels[wl]?.y ?? 0));
+        if (f) {
+          const picked = useTool.getState().item;
+          if (picked?.id === f.item.id) return dragItem(ev, plan, wl, f.room, f.item, controls);
+          return holdThen(ev, () => dragItem(ev, plan, wl, f.room, f.item, controls));
+        }
+      }
       if (!picks(tool) || useTool.getState().armed) return;
       let o: THREE.Object3D | null = first?.object ?? null;
       while (o && !o.userData.furnitureId) o = o.parent;
@@ -178,6 +189,52 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       }
       // a press only grabs the piece once it's held still a moment: a quick drag moves the view instead
       holdThen(ev, () => grabPiece(ev, plan, f, controls));
+    };
+    /**
+     * Drags a door, window or mirror over its wall: along it, and (a window or mirror) up and down it too. The whole
+     * drag undoes in one step.
+     */
+    const dragItem = (ev: PointerEvent, plan: Plan, level: number, room: number, it: WallItem, controls: { enabled: boolean } | null) => {
+      const w = wallFrame(plan, level, room, it.loop, it.edge);
+      if (!w) return;
+      if (controls) controls.enabled = false;
+      gl.domElement.style.cursor = 'grabbing';
+      useTool.getState().set({ item: { level, id: it.id }, selected: undefined, stair: undefined });
+      // the wall's face, as a plane
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(w.o[0], 0, w.o[1]), new THREE.Vector3(w.a[0], 0, w.a[1]));
+      const at = (e: PointerEvent): [number, number] | undefined => {
+        ray.setFromCamera(toNdc(e), camera);
+        if (!ray.ray.intersectPlane(plane, hit)) return undefined;
+        return [(hit.x - w.a[0]) * w.u[0] + (hit.z - w.a[1]) * w.u[1], hit.y - w.y];
+      };
+      const start = at(ev);
+      if (!start) return;
+      const upDown = it.kind === 'window' || it.kind === 'mirror';
+      const r = plan.levels[level].rooms[room], H = (it.loop < 0 ? r.heights[it.edge] : r.holeHeights[it.loop]?.[it.edge]) ?? plan.levels[level].height;
+      let moved = false;
+      const move = (e: PointerEvent) => {
+        const p = at(e), now = usePlan.getState().plan;
+        if (!p || !now) return;
+        const d = Math.round(Math.max(it.width / 2, Math.min(w.L - it.width / 2, it.d + p[0] - start[0])) * 100) / 100;
+        const sill = upDown ? Math.round(Math.max(0, Math.min(H - it.height, it.sill + p[1] - start[1])) * 100) / 100 : it.sill;
+        if (!moved && Math.abs(d - it.d) < 0.01 && Math.abs(sill - it.sill) < 0.01) return;
+        const next = updateItem(now, level, it.id, { d, ...(upDown ? { sill } : {}), auto: false });
+        // it doesn't go where it would overlap a door or another window (it would be put on top of it): it waits at
+        // the last free spot, and hops past once the pointer is clear of it
+        if (!landsWhere(next, level, it.id, d, upDown ? sill : undefined)) return;
+        if (moved) usePlan.getState().amend(next); else usePlan.getState().change(next);
+        moved = true;
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        setTimeout(() => { if (controls) controls.enabled = true; }, 0);
+        gl.domElement.style.cursor = '';
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     };
     const grabPiece = (ev: PointerEvent, plan: Plan, f: Furniture, controls: { enabled: boolean } | null) => {
       if (controls) controls.enabled = false;
@@ -675,20 +732,21 @@ function WallPickLayer({ plan }: { plan: Plan }) {
 }
 
 function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number; id: string; at: [number, number, number]; leaving?: boolean }) {
-  const units = useView((s) => s.units), change = usePlan((s) => s.change), tool = useTool((s) => s.tool);
+  const change = usePlan((s) => s.change), tool = useTool((s) => s.tool);
   const f = findItem(plan, level, id);
   if (!f) return null;
-  const it = f.item, L = (m: number) => fmtLen(m, units);
+  const it = f.item;
   const up = (patch: Parameters<typeof updateItem>[3]) => change(updateItem(plan, level, id, { ...patch, auto: false }));
   const swing = it.swing ?? DOOR_SWING;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <div className="row"><b>{ITEM_DEFAULTS[it.kind].label}</b><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
-        <dl>
-          <dt>Size</dt><dd>{L(it.width)} × {L(it.height)}</dd>
-          {it.kind !== 'railing' && <><dt>{it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor'}</dt><dd>{L(it.sill)}</dd></>}
-        </dl>
+        <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <NumberField label="Width" value={it.width} min={0.1} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
+          <NumberField label="Height" value={it.height} min={0.1} onCommit={(v) => up({ height: Math.max(0.1, v) })} />
+          {it.kind !== 'railing' && <NumberField label={it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor'} value={it.sill} min={0} onCommit={(v) => up({ sill: Math.max(0, v) })} />}
+        </div>
         {it.kind === 'door' && (
           <div className="row">
             <label htmlFor={`cswing-${id}`}>Open</label>
@@ -710,7 +768,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
           {tool !== 'walls' && <button onClick={() => useTool.getState().pick('walls')}>More…</button>}
           <button aria-label={`Delete ${ITEM_DEFAULTS[it.kind].label}`} onClick={() => { change(deleteItem(plan, level, id)); useTool.getState().set({ item: undefined }); }}>Delete</button>
         </div>
-        <small className="mute">← → slide it along the wall</small>
+        <small className="mute">Drag it {it.kind === 'window' || it.kind === 'mirror' ? 'over the wall' : 'along the wall'}, or ← → to nudge it</small>
       </div>
     </Html>
   );

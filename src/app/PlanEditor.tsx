@@ -4,7 +4,7 @@ import { ITEM_DEFAULTS, WALL_KINDS } from '../lib/openings';
 import {
   addHole, addItem, addLevel, addMezzanine, gridOrigin, makeMezzanine, moveRoom, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
   edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
-  setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, type LoopRef,
+  setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, landsWhere, type LoopRef,
 } from '../lib/planEdit';
 import { labelPoint, levelName } from '../lib/planSvg';
 import { stairLines } from '../lib/stairs';
@@ -351,7 +351,10 @@ export function PlanEditor() {
       if (!f || !l) return;
       const a = l.pts[f.item.edge], b = l.pts[(f.item.edge + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = toWorld(p.x, p.y);
       const t = ((w[0] - a[0]) * (b[0] - a[0]) + (w[1] - a[1]) * (b[1] - a[1])) / L;
-      setDraft(updateItem(d.base, level, d.id, { d: Math.round(t * 100) / 100, auto: false }));
+      const to = Math.round(Math.max(f.item.width / 2, Math.min(L - f.item.width / 2, t)) * 100) / 100;
+      const next = updateItem(d.base, level, d.id, { d: to, auto: false });
+      // not onto a door or window it would overlap: it waits at the last free spot and hops past
+      if (landsWhere(next, level, d.id, to)) setDraft(next);
     } else if (d.kind === 'stair') {
       const st = d.base.levels[level]?.stairs?.find((x) => x.id === d.id);
       if (!st) return;
