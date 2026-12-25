@@ -5,6 +5,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Lighting tab**: the Furniture panel's catalogue has three tabs, **Furniture**, **Lighting** and **IKEA**. Every lamp and light (and any piece that gives light) is on Lighting; Furniture holds the rest.
+- **Picture light**: a black picture light for over a picture, throwing a wide beam down the wall. **Solar deck light**: a low glowing marker for a deck or path. Both switch on and off, and their own lenses glow only while they're on.
+- **Milk crate**: a 3D model of a plastic crate, in any colour (**Colour** on its card) and any size.
 - **LED matrix sign**: a 59.5 × 12 cm panel of 96 × 16 coloured lights for a wall or window. Type what it says; letters in rainbow colours or one colour of your choice, still or scrolling, and it switches on and off.
 - **Folding crate**: a 3D model of a collapsible plastic crate (27 × 17 cm, 11 cm high), in any colour (**Colour** on its card) and any size.
 - **Pick several walls in the plan**: in the plan editor, Shift-click corners or walls to pick more than one (Shift-click again to take one off). Two corners pick every wall between them, the short way round. With several walls picked, set their **Height** together, **Make one straight wall** (the corners between go, and their doors and windows move onto it), **Make them openings**, or delete the corners picked.
@@ -176,6 +179,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **LED matrix sign**: the sign's lights could stay dark though it was switched on; each text is now drawn before it's first shown, and scrolling runs with the 3D view. Its catalogue picture shows it lit.
 - **Joining a balcony's windows into the room's wall**: where a balcony meets a room and its side of the wall was opened up but kept its own windows, those windows stood a wall's thickness off the room's, so the two never lined up. **Walls** now offers to join it like any doubled wall (**Join into one wall**, or **Join them into one** at the top): the balcony's windows move into the room's wall where they are, in line with its own.
 - **Walls two rooms share**: each room now sees its own paint or tile on a wall it shares with the room next door. Before, the other room's side of the wall could show in front of yours, so tile or paint you'd put on it could look white (or another room's colour).
 - **String lights**: every bulb on a string now glows, each with its own soft halo, and the lights that light the room sit on bulbs instead of between them.

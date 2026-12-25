@@ -112,3 +112,26 @@ describe('LED matrix sign', () => {
     expect(ledColor('#ff0000', 3)).toBe('#ff0000');
   });
 });
+
+describe('picture light, deck light, milk crate', () => {
+  it('come with the app; the lights give light and start on, the crate takes any colour', async () => {
+    const { CATALOG, placeFurniture } = await import('../src/lib/furniture');
+    const { pieceLight, lightRig } = await import('../src/lib/pieceLight');
+    const { existsSync } = await import('fs');
+    for (const [id, file] of [['picturelight', 'picture-light'], ['decklight', 'solar-deck-light'], ['milkcrate', 'milk-crate']]) {
+      const t = CATALOG.find((x) => x.id === id)!;
+      expect(t.ikea).toBe(`own:${file}`);
+      expect(existsSync(`public/models/${file}.glb`) && existsSync(`public/models/${file}.png`)).toBe(true);
+    }
+    for (const id of ['picturelight', 'decklight']) {
+      const f = placeFurniture(CATALOG.find((x) => x.id === id)!, 0, [0, 0], 0);
+      expect(f.screenOn).toBe(true);
+      expect(lightRig(pieceLight(f)!, f.size, 1).length).toBeGreaterThan(0);
+    }
+    // the picture light's beam falls down and back onto the wall it hangs on
+    const beam = lightRig('picture', [0.18, 0.04, 0.16], 1)[0];
+    expect(beam.dir![1]).toBeLessThan(0);
+    expect(beam.dir![2]).toBeLessThan(0);
+    expect(CATALOG.find((x) => x.id === 'milkcrate')!.tinted).toBe(true);
+  });
+});

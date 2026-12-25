@@ -23,6 +23,7 @@ import { NumberField } from '../NumberField';
 import { addLampKind, FIXTURE_KINDS, LightsList, SelectedLamp } from '../LightingPanel';
 import { LampThumb } from '../LampThumb';
 import { FIXTURES } from '../../lib/lamps';
+import { pieceLight } from '../../lib/pieceLight';
 import type { Plan } from '../../db/schema';
 import type { Stair } from '../../lib/openings';
 
@@ -82,13 +83,15 @@ export function FurniturePanel() {
   const piece = plan?.furniture?.find((f) => f.id === selected);
   const [saved, setSaved] = useState('');
   const [query, setQuery] = useState('');
-  const [source, setSource] = useState<'ours' | 'ikea'>('ours');
-  const shown = searchCatalog(catalog, query);
-  const stairs = STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
+  const [source, setSource] = useState<'ours' | 'lights' | 'ikea'>('ours');
+  // lamps and anything else that gives light are on the Lighting tab; the rest on Furniture
+  const lighting = source === 'lights';
+  const shown = searchCatalog(catalog, query).filter((t) => !!pieceLight(t) === lighting);
+  const stairs = lighting ? [] : STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
   // lights are placed from the same list, in among the furniture by name
   const v = useView(), placing = useTool((s) => s.lampPlacing);
   const lamp = v.lamps.find((l) => l.id === v.selectedLamp);
-  const lights = FIXTURE_KINDS.filter((k) => matches(FIXTURES[k].label + ' light lamp', query));
+  const lights = lighting ? FIXTURE_KINDS.filter((k) => matches(FIXTURES[k].label + ' light lamp', query)) : [];
   const tiles: ({ type: FurnitureType } | { light: (typeof FIXTURE_KINDS)[number] })[] = [...shown.map((type) => ({ type })), ...lights.map((light) => ({ light }))]
     .sort((a, b) => byName('type' in a ? a.type.name : FIXTURES[a.light].label, 'type' in b ? b.type.name : FIXTURES[b.light].label));
 
@@ -105,17 +108,17 @@ export function FurniturePanel() {
       ) : (
         <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : placing && lamp ? `${FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.` : 'Pick a piece or a light, then tap where it goes. Hold a placed one a moment, then drag to move it.'}</p>
       )}
-      <div className="seg" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
+      <div className="seg seg3" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
         <button className={source === 'ours' ? 'active' : ''} aria-pressed={source === 'ours'} onClick={() => setSource('ours')}>Furniture</button>
+        <button className={lighting ? 'active' : ''} aria-pressed={lighting} onClick={() => setSource('lights')}>Lighting</button>
         <button className={source === 'ikea' ? 'active' : ''} aria-pressed={source === 'ikea'} onClick={() => setSource('ikea')}>IKEA</button>
       </div>
       {source === 'ikea' ? <IkeaCatalog disabled={!plan} /> : (<>
-      <ProductImport />
-      <OwnModelUpload />
-      <input className="search" type="search" placeholder="Search furniture and lights…" aria-label="Search furniture and lights" value={query}
+      {!lighting && <><ProductImport /><OwnModelUpload /></>}
+      <input className="search" type="search" placeholder={lighting ? 'Search lights…' : 'Search furniture…'} aria-label={lighting ? 'Search lights' : 'Search furniture'} value={query}
         onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); e.stopPropagation(); }} />
       {query && !tiles.length && !stairs.length && <p className="note">Nothing called “{query}”.</p>}
-      <div className="catalog" role="listbox" aria-label="Furniture to place">
+      <div className="catalog" role="listbox" aria-label={lighting ? 'Lights to place' : 'Furniture to place'}>
         {stairs.map((c) => (
           <button key={c.id} role="option" aria-selected={armed === c.id} className={'tile' + (armed === c.id ? ' active' : '')} disabled={!plan} onClick={() => set({ armed: armed === c.id ? undefined : c.id, selected: undefined, stair: undefined })}>
             <StairIcon turn={c.turn} />

@@ -58,6 +58,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
       if (y.isMeshStandardMaterial) {
         y.envMap = env;
         y.userData.metal = metalShare(y);
+        // a model that glows by itself (its diffuser, its lens) keeps that glow for when it's switched on
+        if (y.emissive.getHex() !== 0) y.userData.glow = { color: y.emissive.clone(), map: y.emissiveMap, intensity: y.emissiveIntensity };
         // its own ambient occlusion (from the model), at full strength
         if (y.aoMap) y.aoMapIntensity = 1;
       }
@@ -74,6 +76,11 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
     return c;
   }, [m, gl, f.ikea]);
   useEffect(() => {
+    let selfLit = false;
+    root?.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (x.userData.glow) selfLit = true;
+    });
     root?.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -82,10 +89,12 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         if (!y.isMeshStandardMaterial) continue;
         // a plain-coloured model takes the piece's colour
         if (f.tinted && !y.map) y.color.set(f.color);
-        const map = glow ? y.map : null;
+        const own = y.userData.glow as { color: THREE.Color; map: THREE.Texture | null; intensity: number } | undefined;
+        // its own glowing parts light up while it's on; a model with none (IKEA's) glows a little all over instead
+        const map = glow ? (selfLit ? own?.map ?? null : y.map) : null;
         if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
-        y.emissive.set(glow ? '#ffe2b8' : '#000000');
-        y.emissiveIntensity = glow ? 0.35 : 1;
+        if (glow && selfLit) { y.emissive.copy(own ? own.color : new THREE.Color(0)); y.emissiveIntensity = own ? own.intensity : 1; }
+        else { y.emissive.set(glow ? '#ffe2b8' : '#000000'); y.emissiveIntensity = glow ? 0.35 : 1; }
         // metal reflects the room (dimmer at night); wood, cloth and plastic only a little, so lamps and the sun shape them
         const metal = (y.userData.metal as number | undefined) ?? 1;
         y.envMapIntensity = (0.12 + 0.6 * day) * (0.15 + 0.85 * metal);

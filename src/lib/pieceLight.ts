@@ -4,7 +4,7 @@
  */
 export type PieceLight =
   | 'pendant' | 'chandelier' | 'ceiling' | 'track' | 'spots' | 'table' | 'floor' | 'uplight' | 'work' | 'wall' | 'updown'
-  | 'spot' | 'strip' | 'bulb' | 'builtin' | 'night';
+  | 'spot' | 'strip' | 'bulb' | 'builtin' | 'night' | 'picture' | 'deck';
 
 export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' | 'wall' }> = {
   pendant: { label: 'Pendant: a wide pool of light below, a soft glow round it', hang: 'ceiling' },
@@ -23,6 +23,8 @@ export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' 
   bulb: { label: 'Bare bulb: light all round' },
   builtin: { label: 'Built-in light: a soft glow from its front' },
   night: { label: 'Night light: a faint glow low on the wall', hang: 'wall' },
+  picture: { label: 'Picture light: a wide beam down onto the wall below it, over a picture', hang: 'wall' },
+  deck: { label: 'Deck light: a soft glow all round, low down' },
 };
 
 /** How many spot heads a product says it has ("Ceiling spotlight with 3 spots", "Floor lamp with 2-spot"). */
@@ -160,6 +162,10 @@ export function lightRig(kind: PieceLight, size: [number, number, number], heads
     case 'builtin': return [{ at: [0, h * 0.6, d / 2 + 0.12], share: 0.45 }];
     // a night light: a little light just in front of its lens, enough to find your way by
     case 'night': return [{ at: [0, h * 0.54, d / 2 + 0.03], share: 0.035 }];
+    // from the bar out at its front, down and back onto the wall (and the picture on it)
+    case 'picture': return [{ at: [0, h * 0.2, d * 0.42], dir: [0, -1, -0.5], angle: 0.75, share: 0.7 }];
+    // a little light round a marker on the deck or path
+    case 'deck': return [{ at: [0, h + 0.03, 0], share: 0.04 }];
   }
 }
 
@@ -184,7 +190,7 @@ function band(kind: PieceLight, h: number): [number, number] {
  * Strips and built-in lights stay where they are (under or in front of the piece).
  */
 export function snapRig(kind: PieceLight, rig: Emitter[], size: [number, number, number], s: Surface): Emitter[] {
-  if (kind === 'strip' || kind === 'builtin' || !rig.length || !s.a.length) return rig;
+  if (kind === 'strip' || kind === 'builtin' || kind === 'picture' || kind === 'deck' || !rig.length || !s.a.length) return rig;
   const [w, h, d] = size, [y0, y1] = band(kind, h), cs = Math.max(0.03, Math.max(w, d) / 8);
   const n = s.a.length, many = rig.length > 1 && (kind === 'track' || kind === 'spots');
   const inBand = (i: number) => s.c[i * 3 + 1] >= y0 && s.c[i * 3 + 1] <= y1;

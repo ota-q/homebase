@@ -110,7 +110,7 @@ export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolea
         <group key={i}>
           {e.dir
             ? <Beam e={e} shadow={i === 0} shown={!!selected} />
-            : <pointLight position={e.at} intensity={POWER * e.share} color={WARM} decay={2} castShadow={false} userData={{ wantsShadow: i === 0 && kind !== 'night' }} shadow-mapSize={[512, 512]} shadow-bias={-0.003} shadow-normalBias={0.03} />}
+            : <pointLight position={e.at} intensity={POWER * e.share} color={WARM} decay={2} castShadow={false} userData={{ wantsShadow: i === 0 && kind !== 'night' && kind !== 'deck' }} shadow-mapSize={[512, 512]} shadow-bias={-0.003} shadow-normalBias={0.03} />}
           {/* a small bright bulb at each source: IKEA's models have their own bulbs and shades, glowing */}
           {kind !== 'strip' && kind !== 'builtin' && kind !== 'night' && !f.ikea && (
             <mesh position={e.at} raycast={noHit}>
