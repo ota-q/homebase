@@ -82,3 +82,15 @@ describe('dishwasher model', () => {
     expect(fs.readFileSync('public/models/dishwasher.glb').toString('latin1')).not.toMatch(/thinq/i);
   });
 });
+
+describe('folding crate', () => {
+  it('comes with the app, unbranded, and takes any colour', async () => {
+    const { CATALOG } = await import('../src/lib/furniture');
+    const { existsSync } = await import('fs');
+    const t = CATALOG.find((x) => x.id === 'crate')!;
+    expect(t.ikea).toBe('own:folding-crate');
+    expect(t.tinted).toBe(true);
+    expect(existsSync('public/models/folding-crate.glb')).toBe(true);
+    expect(existsSync('public/models/folding-crate.png')).toBe(true);
+  });
+});

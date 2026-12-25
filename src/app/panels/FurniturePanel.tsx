@@ -173,7 +173,7 @@ export function FurniturePanel() {
                 ...(piece.frame !== undefined ? { frame: piece.frame } : {}), ...(piece.art ? { art: piece.art } : {}),
                 ...(piece.screenOn ? { screenOn: true } : {}), ...(piece.media ? { media: piece.media } : {}),
                 ...(piece.faucet ? { faucet: piece.faucet } : {}), ...(piece.handle ? { handle: piece.handle } : {}), ...(piece.hang ? { hang: piece.hang } : {}), ...(piece.fabrics ? { fabrics: piece.fabrics } : {}), ...(piece.pile ? { pile: piece.pile } : {}), ...(piece.mask ? { mask: piece.mask } : {}), ...(piece.doors ? { doors: piece.doors } : {}), ...(piece.rows ? { rows: piece.rows } : {}),
-                ...(piece.lie ? { lie: piece.lie } : {}), ...(piece.roll ? { roll: piece.roll } : {}), ...(piece.hinge ? { hinge: piece.hinge } : {}), ...(piece.light ? { light: piece.light } : {}), ...(piece.ikea ? { ikea: piece.ikea, ...(useIkea.getState().picked[`ikea:${piece.ikea}`]?.image ? { image: useIkea.getState().picked[`ikea:${piece.ikea}`]!.image } : {}) } : {}),
+                ...(piece.lie ? { lie: piece.lie } : {}), ...(piece.roll ? { roll: piece.roll } : {}), ...(piece.hinge ? { hinge: piece.hinge } : {}), ...(piece.light ? { light: piece.light } : {}), ...(piece.tinted ? { tinted: true } : {}), ...(piece.ikea ? { ikea: piece.ikea, ...(useIkea.getState().picked[`ikea:${piece.ikea}`]?.image ? { image: useIkea.getState().picked[`ikea:${piece.ikea}`]!.image } : {}) } : {}),
               });
               setSaved(`${piece.name} saved to the catalogue.`);
             }}>Save to catalogue</button>

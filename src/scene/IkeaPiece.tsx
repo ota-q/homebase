@@ -80,6 +80,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
       for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const y = x as THREE.MeshStandardMaterial;
         if (!y.isMeshStandardMaterial) continue;
+        // a plain-coloured model takes the piece's colour
+        if (f.tinted && !y.map) y.color.set(f.color);
         const map = glow ? y.map : null;
         if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
         y.emissive.set(glow ? '#ffe2b8' : '#000000');
@@ -89,7 +91,7 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         y.envMapIntensity = (0.12 + 0.6 * day) * (0.15 + 0.85 * metal);
       }
     });
-  }, [root, glow, day]);
+  }, [root, glow, day, f.tinted, f.color]);
   useEffect(() => () => root?.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((x) => x.dispose());

@@ -5,6 +5,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Folding crate**: a 3D model of a collapsible plastic crate (27 × 17 cm, 11 cm high), in any colour (**Colour** on its card) and any size.
+- **Pick several walls in the plan**: in the plan editor, Shift-click corners or walls to pick more than one (Shift-click again to take one off). Two corners pick every wall between them, the short way round. With several walls picked, set their **Height** together, **Make one straight wall** (the corners between go, and their doors and windows move onto it), **Make them openings**, or delete the corners picked.
+
 - **Door handles**: a door's card has **Handle**: the plain **Bar**, a **Lever** on a round rose, a round **Knob**, or a **Front door** set (a lever with a deadbolt above it, a keyhole on the outside and a thumb turn on the inside), in **Steel**, **Black** or **Brass**.
 - **Stake spotlights and flood lights**: two new outdoor lights in **Furniture**, in any colour. A **Stake spotlight** is a black spot on a spike: tap the ground or a planter, and it's aimed up at the nearest wall. A **Flood light** is a flat panel in a U bracket: tap the ground to stand it, aimed at the nearest wall, or tap a wall to fix it there, shining out and down. **Aim** on its card tips the head.
 - **AV receiver**: a black receiver on four feet, with a glowing display, a big volume knob and an input knob, a row of buttons and vents on top.
@@ -134,6 +137,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Put a piece on top of another**: with a piece picked from the list, tap a desk, table or cabinet to set it on top (a monitor on a desk, a lamp on a sideboard).
 
 ### Changed
+- **The plan editor is for walls and rooms**: furniture no longer shows in the plan or gets in the way of its walls; it's placed and moved in 3D. Picking a room (tap its middle) now lights up the whole room: its floor, every wall and corner.
 - **Only what's against the wall you look through fades**: with Walls on **See-through**, a piece or light fades only when it's against a wall that faces you, between you and the room. A kitchen counter against the far wall, seen from the front, stays solid. And in a corner, a piece goes with the wall it touches, not the one beside it: before, anything within about 8 cm of a see-through wall faded with it, even standing against a different one.
 - **Scrolling a piece's card scrolls the card**: with the mouse over a furniture, lamp, door or stairs card, the wheel scrolls its settings and no longer zooms the view.
 - **Opening a big house holds up the page less**: while the opening screen is up, the browser builds the house's shaders all at once, side by side, instead of one at a time as it first draws (each one froze the page). Browsers that can't do this (few now) are no slower than before.

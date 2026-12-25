@@ -447,6 +447,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <NumberField key={l} label={l} value={piece.size[i]} min={0.01} onCommit={(v) => edit({ size: piece.size.map((x, k) => (k === i ? v : x)) as Furniture['size'], ...(piece.shape !== 'tv' ? { inches: undefined } : {}) })} />
         ))}
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
+        {piece.tinted && <label className="num">Colour<input type="color" aria-label="Colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>}
       </div>
       <LightOptions piece={piece} edit={edit} compact={compact} />
       {!isOwn(piece.ikea) && ikeaDoored(piece) && (
@@ -466,7 +467,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <Roll piece={piece} edit={edit} compact={compact} />
         </>
       )}
-      <p className="note">{isOwn(piece.ikea) ? 'Your own model, in its own colours and materials. A different size stretches it; if it lies the wrong way, use Stands.' : "IKEA's own model, in its own colours and materials. A different size stretches it."}{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
+      <p className="note">{piece.tinted ? 'A model in one colour: pick any. A different size stretches it.' : isOwn(piece.ikea) ? 'Your own model, in its own colours and materials. A different size stretches it; if it lies the wrong way, use Stands.' : "IKEA's own model, in its own colours and materials. A different size stretches it."}{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
     </div>
   );
   return (

@@ -31,7 +31,7 @@ export function ViewPanel() {
       {mode === 'plan' && plan && (
         <>
           <p className="note">
-            The plan from above. Drag a room's middle to move the room, a piece of furniture to move it, corners and walls to reshape.
+            The plan from above: walls and rooms only (furniture is placed in 3D). Drag a room's middle to move the room, corners and walls to reshape; Shift-click corners or walls to pick several.
             Double-tap a wall to add a corner. "Add tag" puts in doors, windows, mirrors, railings and stairs; a window put on a door
             goes above it.
           </p>

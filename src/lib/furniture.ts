@@ -155,6 +155,8 @@ export interface Furniture {
   rows?: number;
   /** An IKEA product (its article number): drawn with IKEA's own model, scaled to its size. */
   ikea?: string;
+  /** A model in one plain colour (no pictures on it): drawn in the piece's own colour, which can be changed. */
+  tinted?: boolean;
   /** Tipped forward (its top towards its front, +) or back (−), degrees. A wall speaker tips on its bracket's hinge. */
   pitch?: number;
   /** A wall or rear speaker turned on its bracket's swivel, degrees (+ turns its front to its left, as you face it). */
@@ -429,6 +431,7 @@ export interface FurnitureType {
   doors?: number;
   rows?: number;
   ikea?: string;
+  tinted?: boolean;
   lie?: Lie;
   roll?: number;
   hinge?: Hinge;
@@ -467,6 +470,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
+  { id: 'crate', name: 'Folding crate', shape: 'box', size: [0.27, 0.11, 0.17], color: '#ed9e0b', ikea: 'own:folding-crate', image: 'models/folding-crate.png', tinted: true },
   { id: 'receiver', name: 'AV receiver', shape: 'receiver', size: [0.434, 0.167, 0.389], color: '#1b1c1e', lift: 0.5 },
   { id: 'framebench', name: 'Outdoor bench with frame, grey steel', shape: 'framebench', size: [1.22, 1.55, 0.46], color: '#8a8f94' },
   { id: 'tpholder', name: 'Toilet paper holder', shape: 'tpholder', size: [0.17, 0.17, 0.14], color: '#c9cbce', lift: 0.58 },
@@ -586,7 +590,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
   return {
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
-    ...(type.finish ? { finish: type.finish } : {}), ...(type.top ? { top: { ...type.top } } : {}), ...(type.frontRows ? { frontRows: type.frontRows.map((r) => ({ ...r })) } : {}), ...(type.hinges ? { hinges: [...type.hinges] } : {}), ...(type.shelves ? { shelves: { ...type.shelves } } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
+    ...(type.finish ? { finish: type.finish } : {}), ...(type.top ? { top: { ...type.top } } : {}), ...(type.frontRows ? { frontRows: type.frontRows.map((r) => ({ ...r })) } : {}), ...(type.hinges ? { hinges: [...type.hinges] } : {}), ...(type.shelves ? { shelves: { ...type.shelves } } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.tinted ? { tinted: true } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.glow ? { glow: type.glow } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
