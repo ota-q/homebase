@@ -170,6 +170,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **Dev mode only with `?dev`** in the address. It no longer stays on after a visit with `?dev`; notes are kept either way.
 
 ### Fixed
+- **Joining a balcony's windows into the room's wall**: where a balcony meets a room and its side of the wall was opened up but kept its own windows, those windows stood a wall's thickness off the room's, so the two never lined up. **Walls** now offers to join it like any doubled wall (**Join into one wall**, or **Join them into one** at the top): the balcony's windows move into the room's wall where they are, in line with its own.
 - **Walls two rooms share**: each room now sees its own paint or tile on a wall it shares with the room next door. Before, the other room's side of the wall could show in front of yours, so tile or paint you'd put on it could look white (or another room's colour).
 - **String lights**: every bulb on a string now glows, each with its own soft halo, and the lights that light the room sit on bulbs instead of between them.
 - **Candles**: a candle's selection box now covers the whole candle, from its base to its flame, not just the flame.

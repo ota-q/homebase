@@ -86,3 +86,29 @@ describe('joining walls', () => {
     expect(same[0][0]).toBeCloseTo(-0.1); expect(same[0][1]).toBeCloseTo(-0.1);
   });
 });
+
+describe('joining a wall that only holds windows', () => {
+  // the balcony's side already opened up (height 0) but its windows left in it, a wall's thickness off the room's
+  const opened = (): Floorplan => {
+    const p = plan(), b = p.levels[0].rooms[1];
+    b.heights = b.heights.map((h, i) => (i === 2 ? 0 : h));
+    return p;
+  };
+  it('is still found, and the standing wall is the one kept', () => {
+    const s = sharedWalls(opened(), 0);
+    expect(s).toHaveLength(1);
+    expect(s[0].keep).toEqual({ room: 0, edge: 0 });
+  });
+  it('joined, its windows move into the standing wall', () => {
+    const { plan: p, joined } = joinWalls(opened(), 0);
+    expect(joined).toBe(1);
+    expect(p.levels[0].rooms[1].items ?? []).toHaveLength(0);
+    expect(p.levels[0].rooms[0].items!.map((it) => it.id).sort()).toEqual(['b1', 'dr', 'l1']);
+    expect(sharedWalls(p, 0)).toHaveLength(0);
+  });
+  it('a bare opening with nothing in it is left alone', () => {
+    const p = opened();
+    p.levels[0].rooms[1].items = [];
+    expect(sharedWalls(p, 0)).toHaveLength(0);
+  });
+});

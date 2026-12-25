@@ -633,7 +633,11 @@ export const SHARED_GAP = 0.25;
  *  then the taller wall, then the bigger room. */
 export function sharedWalls(plan: Floorplan, level: number): SharedWall[] {
   const rooms = plan.levels[level]?.rooms ?? [], out: SharedWall[] = [];
-  const rank = (r: number, e: number) => [rooms[r].kind === 'balcony' ? 0 : 1, rooms[r].heights[e] ?? 0, rooms[r].area];
+  // a wall stands there, or at least doors or windows do (a balcony's side opened up, its windows left in it)
+  const walled = (r: number, e: number) => (rooms[r].heights[e] ?? 0) >= 0.05;
+  const used = (r: number, e: number) => walled(r, e) || (rooms[r].items ?? []).some((it) => it.loop === -1 && it.edge === e && it.kind !== 'mirror' && it.kind !== 'railing');
+  // the wall that stays: one that stands, then a room's over a balcony's, then the taller, then the bigger room's
+  const rank = (r: number, e: number) => [walled(r, e) ? 1 : 0, rooms[r].kind === 'balcony' ? 0 : 1, rooms[r].heights[e] ?? 0, rooms[r].area];
   const wins = (a: number[], b: number[]) => { for (let k = 0; k < a.length; k++) if (Math.abs(a[k] - b[k]) > 1e-6) return a[k] > b[k]; return true; };
   for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
     const A = rooms[i].outline, B = rooms[j].outline;
@@ -641,7 +645,7 @@ export function sharedWalls(plan: Floorplan, level: number): SharedWall[] {
       const a1 = A[(ea + 1) % A.length];
       B.forEach((b0, eb) => {
         const b1 = B[(eb + 1) % B.length];
-        if ((rooms[i].heights[ea] ?? 0) < 0.05 || (rooms[j].heights[eb] ?? 0) < 0.05) return;
+        if (!used(i, ea) || !used(j, eb) || (!walled(i, ea) && !walled(j, eb))) return;
         const LA = len(sub(a1, a0)), LB = len(sub(b1, b0));
         if (LA < 0.1 || LB < 0.1) return;
         const u: Pt = [(a1[0] - a0[0]) / LA, (a1[1] - a0[1]) / LA], v: Pt = [(b1[0] - b0[0]) / LB, (b1[1] - b0[1]) / LB];
