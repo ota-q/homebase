@@ -1,5 +1,5 @@
 import { isOwn } from '../lib/ownModels';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
   LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, shelfGrid, shelved, MAX_SHELF_ROWS, MAX_SHELF_COLS, type ShelfLayout, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
@@ -12,7 +12,7 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
-import { CATALOG, WORKTOPS, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
+import { CATALOG, WORKTOPS, frontRowsOf, frontList, frontKinds, setHinge, rowSize, MAX_FRONT_ROWS, MAX_ROW_SIZE, type FrontRow, type Hinge, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
 type Edit = (patch: Partial<Furniture>) => void;
@@ -385,7 +385,7 @@ function GlassOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
 
 /** Buttons for one choice among a few, with the chosen one lit. */
 /** A count to step up or down, with Auto (unset) to go back to what the piece's size gives. */
-function Stepper({ label, value, min, max, auto, onSet }: { label: string; value: number; min: number; max: number; auto: boolean; onSet: (n: number | undefined) => void }) {
+function Stepper({ label, value, min, max, auto, onSet }: { label: string; value: number; min: number; max: number; auto?: boolean; onSet: (n: number | undefined) => void }) {
   return (
     <>
       <div className="seglabel">{label}</div>
@@ -393,7 +393,7 @@ function Stepper({ label, value, min, max, auto, onSet }: { label: string; value
         <button className="pill" aria-label={`Fewer: ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onSet(value - 1)}>−</button>
         <output aria-live="polite" style={{ minWidth: '2.2em', textAlign: 'center' }}>{value}</output>
         <button className="pill" aria-label={`More: ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onSet(value + 1)}>+</button>
-        <button className={'pill' + (auto ? ' active' : '')} aria-pressed={auto} onClick={() => onSet(undefined)} title="As many as its width gives">Auto</button>
+        {auto !== undefined && <button className={'pill' + (auto ? ' active' : '')} aria-pressed={auto} onClick={() => onSet(undefined)} title="As many as its width gives">Auto</button>}
       </div>
     </>
   );
@@ -611,7 +611,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {fabricPartsOf(piece).map((k) => <FabricOptions key={k} part={k} piece={piece} edit={edit} compact={compact} />)}
       <ClothOptions piece={piece} edit={edit} compact={compact} />
       {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
-      {DOORED[piece.shape] && (
+      {DOORED[piece.shape] && !TOP_HUNG.includes(piece.shape) && (
         <>
           <Stepper label={piece.shape === 'drawers' ? 'Drawers across' : 'Doors'} value={doorsOf(piece)} min={1} max={maxDoors(piece.size[0])} auto={piece.doors === undefined}
             onSet={(n) => edit({ doors: n })} />
@@ -620,24 +620,63 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       )}
       {TOP_HUNG.includes(piece.shape) && <Fronts piece={piece} edit={edit} compact={compact} />}
       {TOP_HUNG.includes(piece.shape) && (
-        <Seg label="Hinges" value={piece.hinge === 'top' ? 'top' : 'side'} options={{ side: 'Side', top: 'Top' }} onPick={(k) => edit({ hinge: k === 'top' ? 'top' : undefined })} />
+        <Seg label={compact ? 'All hinges' : 'All doors hang from'} value={piece.hinge === 'top' ? 'top' : 'side'} options={{ side: 'Side', top: 'Top' }} onPick={(k) => edit({ hinge: k === 'top' ? 'top' : undefined, hinges: undefined })} />
       )}
       {handles && <Seg<HandleStyle> label="Handles" value={piece.handle ?? handles} options={HANDLES} onPick={(k) => edit({ handle: k })} />}
     </div>
   );
 }
 
-/** A cabinet's doors, each shut, open or taken off to show the shelves inside. */
+const ROW_KINDS: Record<FrontRow['kind'], string> = { doors: 'Doors', drawers: 'Drawers' };
+const HINGES: Record<Hinge, string> = { left: 'Left', right: 'Right', top: 'Top' };
+const DRAWER_STATES: Record<Front, string> = { shut: 'Shut', open: 'Pulled out', off: 'Off' };
+const rowName = (i: number, n: number) => (i === 0 ? 'Top row' : i === n - 1 ? 'Bottom row' : `Row ${i + 1}`);
+
+/** A cabinet's fronts: rows of doors or drawers, then each one shut, open (or pulled out) or off, and how each door hangs. */
 function Fronts({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
-  const n = doorsOf(piece);
+  const rows = frontRowsOf(piece), list = frontList(piece), kinds = frontKinds(piece), n = list.length, most = maxDoors(piece.size[0]);
+  // a new layout starts with every front shut and hung as usual; one plain row of doors is just `doors` across
+  const setRows = (next: FrontRow[]) => edit(next.length === 1 && next[0].kind === 'doors' && next[0].size === undefined
+    ? { frontRows: undefined, doors: next[0].n, fronts: undefined, hinges: undefined }
+    : { frontRows: next, fronts: undefined, hinges: undefined });
+  const change = (i: number, patch: Partial<FrontRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <>
       {piece.ikeaWas && <Seg<"model" | "drawn"> label="Drawn as" value="drawn" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'model' && edit(ikeaDrawn(piece, false))} />}
-      {Array.from({ length: n }, (_, k) => (
-        <Seg<Front> key={k} label={n === 1 ? 'Door' : `Door ${k + 1}${k === 0 ? ' (left)' : k === n - 1 ? ' (right)' : ''}`} value={piece.fronts?.[k] ?? 'shut'} options={FRONTS}
-          onPick={(v) => edit({ fronts: setFront(piece.fronts, n, k, v) })} />
+      {rows.map((r, i) => (
+        <div key={i} className="frontrow">
+          <Seg<FrontRow['kind']> label={rows.length > 1 ? rowName(i, rows.length) : 'Fronts'} value={r.kind} options={ROW_KINDS} onPick={(k) => change(i, { kind: k, size: undefined })} />
+          {rows.length === 1 && r.kind === 'doors' && r.size === undefined
+            ? <Stepper label="Doors across" value={r.n} min={1} max={most} auto={piece.doors === undefined} onSet={(v) => edit({ doors: v, frontRows: undefined, fronts: undefined, hinges: undefined })} />
+            : <Stepper label={r.kind === 'drawers' ? 'Drawers across' : 'Doors across'} value={r.n} min={1} max={most} onSet={(v) => v && change(i, { n: v })} />}
+          {rows.length > 1 && (
+            <>
+              <Stepper label="Height (its share)" value={rowSize(r)} min={1} max={MAX_ROW_SIZE} auto={r.size === undefined} onSet={(v) => change(i, { size: v })} />
+              <button className="pill" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove this row</button>
+            </>
+          )}
+        </div>
       ))}
-      {!compact && <p className="note">Off takes a door away (as when you've left some off), to show the shelves inside.</p>}
+      {rows.length < MAX_FRONT_ROWS && (
+        <div className="row">
+          <button className="pill" onClick={() => setRows([{ kind: 'drawers', n: rows[0].n }, ...rows])}>+ Row above</button>
+          <button className="pill" onClick={() => setRows([...rows, { kind: 'doors', n: rows[rows.length - 1].n }])}>+ Row below</button>
+        </div>
+      )}
+      {!compact && <p className="note">Rows share the height by their Height: drawers start at 1, doors at 2. Change a row to Drawers for pull-out drawers.</p>}
+      {list.map((x, k) => {
+        const what = x.kind === 'drawer' ? 'Drawer' : 'Door', single = rows.length === 1;
+        const label = single ? (x.n === 1 ? what : `${what} ${x.col + 1}${x.col === 0 ? ' (left)' : x.col === x.n - 1 ? ' (right)' : ''}`) : `${rowName(x.row, rows.length)}, ${what.toLowerCase()}${x.n > 1 ? ` ${x.col + 1}` : ''}`;
+        return (
+          <Fragment key={k}>
+            <Seg<Front> label={label} value={piece.fronts?.[k] ?? 'shut'} options={x.kind === 'drawer' ? DRAWER_STATES : FRONTS} onPick={(v) => edit({ fronts: setFront(piece.fronts, n, k, v) })} />
+            {x.kind === 'door' && kinds[k] && kinds[k] !== 'drawer' && (
+              <Seg<Hinge> label={compact ? 'Hinge' : `Hinge (${label.toLowerCase()})`} value={kinds[k] as Hinge} options={HINGES} onPick={(h) => edit({ hinges: setHinge(piece.hinges, n, k, h) })} />
+            )}
+          </Fragment>
+        );
+      })}
+      {!compact && <p className="note">Off takes a door or drawer away (as when you've left some off), to show the shelves inside. A door's handle sits by its free edge, away from its hinge.</p>}
       <Inside piece={piece} edit={edit} compact={compact} />
     </>
   );
@@ -655,8 +694,8 @@ function Inside({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
   return (
     <>
       <div className="seglabel">Inside{compact ? '' : ' (seen with a door open or off)'}</div>
-      {rows && <Stepper label="Rows (a shelf between each)" value={g.rows} min={1} max={MAX_SHELF_ROWS} auto={lay.rows === undefined} onSet={(n) => set({ rows: n })} />}
-      <Stepper label="Columns (a divider between each)" value={g.cols} min={1} max={MAX_SHELF_COLS} auto={lay.cols === undefined} onSet={(n) => set({ cols: n })} />
+      {rows && <Stepper label={frontRowsOf(piece).length > 1 ? 'Rows behind each door (a shelf between each)' : 'Rows (a shelf between each)'} value={g.rows} min={1} max={MAX_SHELF_ROWS} auto={lay.rows === undefined} onSet={(n) => set({ rows: n })} />}
+      {frontRowsOf(piece).length === 1 && <Stepper label="Columns (a divider between each)" value={g.cols} min={1} max={MAX_SHELF_COLS} auto={lay.cols === undefined} onSet={(n) => set({ cols: n })} />}
       {lay.cols === undefined && g.pairs > 0 && (
         <Seg<'open' | 'split'> label={g.pairs > 1 ? 'Between doors that meet in the middle' : 'Between the two doors that meet'} value={lay.split ? 'split' : 'open'}
           options={{ open: 'One space', split: 'A divider' }} onPick={(k) => set({ split: k === 'split' || undefined })} />
