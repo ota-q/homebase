@@ -534,6 +534,7 @@ export const CATALOG: FurnitureType[] = [
   // a filter coffee maker: water tank on a column, the filter cone on its arm, a glass jug on the hotplate
   { id: 'coffeemaker', name: 'Filter coffee maker', shape: 'coffeemaker', size: [0.32, 0.36, 0.17], color: '#a9d3b0', lift: 0.92 },
   { id: 'dishwasher', name: 'Dishwasher', shape: 'dishwasher', size: [0.6, 0.85, 0.58], color: '#cfd1d4' },
+  { id: 'dishwasher24', name: 'Dishwasher, 24″ stainless', shape: 'dishwasher', size: [0.603, 0.854, 0.625], color: '#c9c9c6', ikea: 'own:dishwasher', image: 'models/dishwasher.png' },
   { id: 'monitor', name: 'Computer monitor', shape: 'monitor', size: [0.62, 0.46, 0.2], color: '#26282c', lift: 0.75 },
   // Apple Studio Display (27-inch) on its tilt-adjustable stand: 62.3 × 47.8 cm, stand 16.8 cm deep
   { id: 'studiodisplay', name: 'Studio Display (27-inch)', shape: 'monitor', variant: 'studio', size: [0.623, 0.478, 0.168], color: '#c9cbce', lift: 0.75 },

@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Dishwasher, 24″ stainless**: a detailed 3D model of a built-in dishwasher in brushed stainless, with its control strip along the top of the door and its handle pocket, in the Furniture catalogue (it comes with the app, so it shows in a shared house too). Slide it in under a counter.
 - **Cabinet rows, drawers and hinges**: a cabinet's fronts (kitchen counters, sinks, vanities, wall units, cabinets, consoles, TV units) can be laid out in rows, top to bottom, each a row of doors or of pull-out drawers with its own count across and share of the height (**+ Row above**, **+ Row below**). Drawers pull out with their box, and a shelf divides the rows inside. Each door can hang **Left**, **Right** or from the **Top** on its own, its handle moving to its free edge.
 - **Countertops of their own**: kitchen counters, sinks and vanities have a **Countertop** setting on their card: the same as the rest, or its own colour or finish, so a stone top can sit on painted or wood doors. New stone finishes for it (and any piece): **Granite**, **Quartz** and **Concrete**, speckled rather than veined.
 - **Wall oven, 30″ stainless**: a detailed 3D model of a built-in wall oven in brushed stainless, with its dials, clock, handle, window and racks, in the Furniture catalogue (it comes with the app, so it shows in a shared house too). Set **Off floor** to raise it into your cabinets.

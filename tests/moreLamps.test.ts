@@ -70,3 +70,15 @@ describe('wall oven model', () => {
     expect(fs.readFileSync('public/models/wall-oven.glb').toString('latin1').toLowerCase()).not.toContain('fulgor');
   });
 });
+
+describe('dishwasher model', () => {
+  it('comes with the app, with no maker\'s name in it', async () => {
+    const fs = await import('fs');
+    const { CATALOG } = await import('../src/lib/furniture');
+    const t = CATALOG.find((c) => c.id === 'dishwasher24')!;
+    expect(t.ikea).toBe('own:dishwasher');
+    expect(fs.existsSync('public/models/dishwasher.glb')).toBe(true);
+    expect(fs.existsSync(`public/${t.image}`)).toBe(true);
+    expect(fs.readFileSync('public/models/dishwasher.glb').toString('latin1')).not.toMatch(/thinq/i);
+  });
+});
