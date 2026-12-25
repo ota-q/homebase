@@ -35,6 +35,13 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         {[-14, -7, 0, 7, 14].map((d) => <ellipse key={d} cx={50} cy={54 + d} rx={Math.sqrt(22 * 22 - d * d)} ry={1.6} fill="none" stroke="#d4c4a6" strokeWidth={0.8} />)}
         <line x1={50} y1={32} x2={50} y2={76} stroke="#e2d6bd" strokeWidth={0.8} /></>;
       break;
+    case 'lantern':
+      // the same paper globe, sitting on the floor with no cord
+      body = <>{glow(50, 58, 36)}<rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" />
+        <circle cx={50} cy={60} r={24} fill="#fbf4e4" stroke="#d8cbb0" strokeWidth={1} />
+        {[-16, -8, 0, 8, 16].map((d) => <ellipse key={d} cx={50} cy={60 + d} rx={Math.sqrt(24 * 24 - d * d)} ry={1.6} fill="none" stroke="#d4c4a6" strokeWidth={0.8} />)}
+        <line x1={50} y1={36} x2={50} y2={84} stroke="#e2d6bd" strokeWidth={0.8} /></>;
+      break;
     case 'strip':
       body = <><rect x={14} y={30} width={72} height={16} fill="#7a6650" /><rect x={14} y={46} width={72} height={3} fill="#fff1c9" /><rect x={14} y={49} width={72} height={30} fill="url(#lgDown)" /></>;
       break;

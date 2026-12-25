@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lamp } from '../src/db/schema';
-import { BLOB_LIGHT, FIXTURES, GLOW_START, MUSHROOM_LIGHT, placeLamp, UPDOWN_SIZE } from '../src/lib/lamps';
+import { BLOB_LIGHT, LANTERN_LIGHT, FIXTURES, GLOW_START, MUSHROOM_LIGHT, placeLamp, UPDOWN_SIZE } from '../src/lib/lamps';
 import { lampAgainstWall, lampBounds } from '../src/scene/LampFixture';
 import type { Floorplan } from '../src/lib/floorplan';
 
@@ -16,7 +16,7 @@ describe('glass table lamp, up & down wall light, silicone night light', () => {
   });
 
   it('stand on what is tapped, their box from it up', () => {
-    for (const [f, k, h] of [['mushroom', MUSHROOM_LIGHT, 0.275], ['blob', BLOB_LIGHT, 0.14]] as const) {
+    for (const [f, k, h] of [['mushroom', MUSHROOM_LIGHT, 0.275], ['blob', BLOB_LIGHT, 0.14], ['lantern', LANTERN_LIGHT, 0.42]] as const) {
       const at = placeLamp(f, flat, [2, 0.75, 2], [0, 1, 0]);
       expect(at.mount).toBe(0.75);
       expect(at.position[1]).toBeCloseTo(0.75 + k);

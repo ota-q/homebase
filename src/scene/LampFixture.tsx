@@ -140,6 +140,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'updown': return [[0, 0, 0], UPDOWN_SIZE];
     case 'mushroom': { const h = y - mount; return [[0, 0.275 / 2 - h, 0], [0.21, 0.275, 0.21]]; }
     case 'blob': { const h = y - mount; return [[0, 0.07 - h, -0.01], [0.19, 0.14, 0.17]]; }
+    case 'lantern': { const h = y - mount; return [[0, 0.21 - h, 0], [0.45, 0.42, 0.45]]; }
     case 'sunset': { if (l.sideways) return [[0, 0, -0.04], [0.14, 0.14, 0.14]]; const h = y - mount; return [[0, (0.07 - h) / 2, 0], [0.16, h + 0.07, 0.16]]; }
     case 'galaxy': { const h = y - mount; return [[0, (0.06 - h) / 2, 0.01], [0.18, h + 0.08, 0.2]]; }
     // from the ground (not the spike's buried point) to over the tipped head
@@ -315,6 +316,23 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       return <UpDownWallLight key={key} l={l} color={c} />;
     case 'blob':
       return <SiliconeBlob key={key} l={l} color={c} />;
+    case 'lantern': {
+      // the paper globe with no cord, resting on what it was put on (its bottom ring on it), lit from inside
+      const h = y - mount;
+      return (
+        <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+          {point(l, c)}
+          <group position={[0, 0.21 - h, 0]}>
+            <mesh geometry={lanternGeometry()} scale={[0.22, 0.42, 0.22]}>
+              <meshStandardMaterial color="#fbf8f2" map={paperTexture()} emissive={c} emissiveMap={paperTexture()} emissiveIntensity={0.9} roughness={1} transparent opacity={0.97} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh position={[0, 0.205, 0]}><cylinderGeometry args={[0.035, 0.035, 0.012, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+            <mesh position={[0, -0.205, 0]}><cylinderGeometry args={[0.05, 0.05, 0.01, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+          </group>
+          {selected && <Halo />}
+        </group>
+      );
+    }
     case 'luna':
       return <LunaLamp key={key} l={l} white={lampColor({ ...l, color: undefined }).getStyle()} selected={selected} />;
     case 'sconce':

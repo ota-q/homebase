@@ -11,6 +11,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   floor: { label: 'Floor lamp', hint: 'Tap the floor' },
   pendant: { label: 'Hanging', hint: 'Hangs from the ceiling over where you tap' },
   paper: { label: 'Paper lantern', hint: 'Hangs from the ceiling over where you tap' },
+  lantern: { label: 'Paper lantern, no cord', hint: 'Tap the floor, a table or a shelf: a paper globe resting on it, lit from inside, with no cord' },
   concrete: { label: 'Concrete pendant', hint: 'Hangs from the ceiling over where you tap, on a black cord' },
   strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf (shines down), a floor or shelf top (shines up), or a wall (shines out of it)' },
@@ -61,6 +62,7 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
     case 'salt': return { position: [x, y + SALT_LIGHT, z], mount: y };
     case 'mushroom': return { position: [x, y + MUSHROOM_LIGHT, z], mount: y };
     case 'blob': return { position: [x, y + BLOB_LIGHT, z], mount: y };
+    case 'lantern': return { position: [x, y + LANTERN_LIGHT, z], mount: y };
     case 'updown': {
       // flat on the wall tapped (or the nearest), its middle at the height tapped, else 1.6 m up
       const floorY = plan?.levels[level]?.y ?? 0, half = UPDOWN_SIZE[1] / 2;
@@ -417,6 +419,8 @@ export const GLOW_START: Partial<Record<LampFixture, Partial<Lamp>>> = {
 export const MUSHROOM_LIGHT = 0.19;
 /** How high a silicone night light's light (its middle) is above what it stands on, m. */
 export const BLOB_LIGHT = 0.065;
+/** A cordless paper lantern's light: the middle of its globe, half its height over what it rests on. */
+export const LANTERN_LIGHT = 0.21;
 /** An up & down wall light's block: width, height, depth out from the wall, m (7.87 × 4.3 × 1.3 in). */
 export const UPDOWN_SIZE: [number, number, number] = [0.2, 0.109, 0.033];
 export const candleStyle = (l: Pick<Lamp, 'candle'>): CandleStyle => l.candle ?? 'pillar';
