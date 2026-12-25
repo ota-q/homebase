@@ -437,8 +437,27 @@ function LightOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; 
   );
 }
 
+/** An LED matrix sign: on or off, what it says, in what colours, and whether it scrolls. */
+function LedSignOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const rainbow = !piece.ledColor || piece.ledColor === 'rainbow';
+  return (
+    <>
+      <Seg label="Sign" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
+      <div className="seglabel">Says</div>
+      <input type="text" aria-label="What the sign says" maxLength={80} defaultValue={piece.ledText ?? 'HELLO'} key={piece.id}
+        onChange={(e) => edit({ ledText: e.target.value })} />
+      <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+        <Seg label="Colours" value={rainbow ? 'rainbow' : 'one'} options={{ rainbow: 'Rainbow', one: 'One colour' }} onPick={(k) => edit({ ledColor: k === 'rainbow' ? undefined : piece.ledColor && piece.ledColor !== 'rainbow' ? piece.ledColor : '#ff3b30' })} />
+        {!rainbow && <input type="color" aria-label="Sign colour" value={piece.ledColor} onChange={(e) => edit({ ledColor: e.target.value })} />}
+      </div>
+      <Seg label="Text" value={piece.ledScroll ? 'scroll' : 'still'} options={{ still: 'Still', scroll: 'Scrolls' }} onPick={(k) => edit({ ledScroll: k === 'scroll' })} />
+      {!compact && <p className="note">96 × 16 lights. Words too long to fit scroll by themselves.</p>}
+    </>
+  );
+}
+
 export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
-  const screen = furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
+  const screen = piece.shape !== 'ledsign' && furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
   // an IKEA product is IKEA's own model in its own colours and materials: only its size and place change
   if (piece.ikea) return (
     <div className="pieceopts">
@@ -556,6 +575,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'hvac' && <Seg label="Grille" value={piece.variant === 'plain' ? 'plain' : 'grille'} options={{ grille: 'With grille', plain: 'Door only' }} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
+      {piece.shape === 'ledsign' && <LedSignOptions piece={piece} edit={edit} compact={compact} />}
       {piece.shape === 'projector' && (
         <>
           <div className="seglabel">Projector</div>

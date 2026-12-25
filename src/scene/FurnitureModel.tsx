@@ -6,6 +6,7 @@ import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
+import { useLedSign } from './ledSign';
 import { drapeGeometry, latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 import { Mist } from './Mist';
 import { useThree } from '@react-three/fiber';
@@ -106,7 +107,8 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const mist = f.screenOn ? parts.filter((p) => p.fog) : [];
   // a drinks fridge's LED strip: lit while the piece is on
   const leds = parts.filter((p) => p.led), ledOn = !!f.screenOn && leds.length > 0;
-  const shown = useScreen(f.media, on);
+  const led = useLedSign(f.ledText ?? 'HELLO', f.ledColor, !!f.ledScroll, on && f.shape === 'ledsign');
+  const media = useScreen(f.media, on && f.shape !== 'ledsign'), shown = f.shape === 'ledsign' ? led : media;
   // pillows take the sculpted pillow once it has loaded (and drop their lathe's piped seam, which it has its own of)
   const pillow = usePillow(parts.some((p) => p.model === 'pillow'));
   const projecting = f.shape === 'projector' && !!f.screenOn;

@@ -16,7 +16,7 @@ export type Shape =
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
   | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d'
-  | 'receiver' | 'framebench' | 'tpholder';
+  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -41,6 +41,7 @@ export const SHAPES: Record<Shape, string> = {
   robovac: 'Robot vacuum parked in its self-emptying dock',
   receiver: 'AV receiver or stereo amplifier (a display and two big knobs on the front)', framebench: 'Outdoor metal bench in a tall frame (perforated back and sides, ladder rails up the sides)',
   tpholder: 'Toilet paper holder (a bar on the wall with the roll on it)',
+  ledsign: 'LED matrix sign (a thin panel of coloured lights showing words, on a wall or window)',
   deskchair: 'Office or desk chair on casters',
   plush: 'Plush toy (a stuffed animal or character)',
   surround: 'Rear or surround speaker, flat on the wall on a small bracket', centerspeaker: 'Centre-channel speaker (long and low, sits under or over a TV)',
@@ -50,7 +51,7 @@ export const SHAPES: Record<Shape, string> = {
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -129,6 +130,10 @@ export interface Furniture {
   /** A lamp's kind of light (IKEA's lamps): how it throws its light. */
   light?: PieceLight;
   media?: string;
+  /** An LED matrix sign: the words it shows, their colour ('rainbow' or unset: a colour per letter), and whether they scroll. */
+  ledText?: string;
+  ledColor?: string;
+  ledScroll?: boolean;
   /** Sofas: how many seat cushions across, whatever the length (unset: by length). */
   seats?: number;
   /** Sinks, basins and baths: the tap. */
@@ -473,6 +478,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'crate', name: 'Folding crate', shape: 'box', size: [0.27, 0.11, 0.17], color: '#ed9e0b', ikea: 'own:folding-crate', image: 'models/folding-crate.png', tinted: true },
   { id: 'receiver', name: 'AV receiver', shape: 'receiver', size: [0.434, 0.167, 0.389], color: '#1b1c1e', lift: 0.5 },
   { id: 'framebench', name: 'Outdoor bench with frame, grey steel', shape: 'framebench', size: [1.22, 1.55, 0.46], color: '#8a8f94' },
+  { id: 'ledsign', name: 'LED matrix sign', shape: 'ledsign', size: [0.595, 0.12, 0.006], color: '#111214', screenOn: true },
   { id: 'tpholder', name: 'Toilet paper holder', shape: 'tpholder', size: [0.17, 0.17, 0.14], color: '#c9cbce', lift: 0.58 },
   { id: 'router', name: 'Wi-Fi router', shape: 'router', variant: 'antennas', size: [0.26, 0.2, 0.17], color: '#1d1f22', lift: 0.75 },
   { id: 'mesh', name: 'Mesh Wi-Fi point', shape: 'router', variant: 'mesh', size: [0.11, 0.17, 0.11], color: '#f2f2f0', lift: 0.75 },
@@ -1241,6 +1247,16 @@ function shapeParts(f: PartsOf): Part[] {
     case 'receiver': return receiverParts(w, h, d);
     case 'framebench': return frameBenchParts(w, h, d);
     case 'tpholder': return tpHolderParts(w, h, d);
+    case 'ledsign': {
+      // a thin black panel; the grid of lights takes the middle, with the driver boards at each end
+      const gw = w * 0.82, gh = h * 0.8, t = Math.min(d, 0.004);
+      return [
+        box(0, h / 2, -d / 2 + t / 2, w, h, t, 0.35),
+        { kind: 'plate', c: [0, h / 2, -d / 2 + t + 0.0006], s: [gw, gh, 0.001], tone: 1, screen: true },
+        box(-w / 2 + (w - gw) / 4, h / 2, -d / 2 + t + 0.0008, (w - gw) / 2 - 0.006, h * 0.86, 0.0016, 0.55),
+        box(w / 2 - (w - gw) / 4, h / 2, -d / 2 + t + 0.0008, (w - gw) / 2 - 0.006, h * 0.86, 0.0016, 0.55),
+      ];
+    }
     case 'router': return routerParts((f.variant as RouterKind | undefined) ?? 'antennas', w, h, d);
     case 'nightlight': {
       // a small body plugged into the wall, a round lens on its front that glows when it's on, and its light sensor

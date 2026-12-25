@@ -94,3 +94,21 @@ describe('folding crate', () => {
     expect(existsSync('public/models/folding-crate.png')).toBe(true);
   });
 });
+
+describe('LED matrix sign', () => {
+  it('is a thin wall panel with a grid of lights, on to start', async () => {
+    const { CATALOG, MOUNTED, furnitureParts } = await import('../src/lib/furniture');
+    const t = CATALOG.find((x) => x.id === 'ledsign')!;
+    expect(MOUNTED).toContain('ledsign');
+    expect(t.screenOn).toBe(true);
+    const parts = furnitureParts({ shape: 'ledsign', size: t.size });
+    const grid = parts.filter((p) => p.screen);
+    expect(grid).toHaveLength(1);
+    expect(grid[0].s[0] / grid[0].s[1]).toBeCloseTo(t.size[0] * 0.82 / (t.size[1] * 0.8), 3);
+  });
+  it('colours letters round the wheel, or all in one colour', async () => {
+    const { ledColor } = await import('../src/scene/ledSign');
+    expect(ledColor(undefined, 0)).not.toBe(ledColor(undefined, 1));
+    expect(ledColor('#ff0000', 3)).toBe('#ff0000');
+  });
+});

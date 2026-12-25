@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **LED matrix sign**: a 59.5 × 12 cm panel of 96 × 16 coloured lights for a wall or window. Type what it says; letters in rainbow colours or one colour of your choice, still or scrolling, and it switches on and off.
 - **Folding crate**: a 3D model of a collapsible plastic crate (27 × 17 cm, 11 cm high), in any colour (**Colour** on its card) and any size.
 - **Pick several walls in the plan**: in the plan editor, Shift-click corners or walls to pick more than one (Shift-click again to take one off). Two corners pick every wall between them, the short way round. With several walls picked, set their **Height** together, **Make one straight wall** (the corners between go, and their doors and windows move onto it), **Make them openings**, or delete the corners picked.
 
