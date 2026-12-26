@@ -1,5 +1,5 @@
 import type { FloorFinish } from './floors';
-import { signedArea, type Floorplan, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
+import { signedArea, type Floorplan, type HomeStyle, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
 import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
 
@@ -81,16 +81,12 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
     const yL = lvl.y, nextY = plan.levels[li + 1]?.y;
     const mine: Edge[] = [];
     // every room's walls on this floor, with their finish, so a shared wall can show each room its own
-    const facing: (Facing & { ri: number })[] = [];
-    lvl.rooms.forEach((room, ri) => [room.outline, ...room.holes].forEach((loop, k) => {
-      const hs = k === 0 ? room.heights : room.holeHeights[k - 1] ?? [], ccw = signedArea(loop) > 0;
-      loop.forEach((a, i) => {
-        const b = loop[(i + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (L < 0.05 || (hs[i] ?? 0) < 0.05) return;
-        const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], look = room.wallLook?.[`${k - 1}:${i}`] ?? room.look;
-        facing.push({ ri, key: `${li}:${ri}:${k}:${i}`, a, u, L, out: ccw ? [u[1], -u[0]] : [-u[1], u[0]], H: hs[i] ?? 0, color: room.wallPaint?.[`${k - 1}:${i}`] ?? room.paint ?? style.wall, ...(look && look.kind !== 'paint' ? { look } : {}) });
-      });
-    }));
+    const facing: (Facing & { ri: number })[] = wallsOf(lvl, li, style);
+    // and the floor above's: a tall wall here (a double-height room) that runs up past that floor shows a room up
+    // there, on its far side, that room's own finish (that room's wall, hidden inside this one, isn't drawn); and a
+    // wall here under a room up there, on the same side, stops at that floor (the room above has its own wall there)
+    const above = nextY === undefined ? [] : wallsOf(plan.levels[li + 1], li + 1, style).map((f) => ({ ...f, ri: -1, y0: nextY - yL }));
+    facing.push(...above);
     lvl.rooms.forEach((room, ri) => {
       // each room's walls and floor sit a hair apart from the next room's, so where two rooms' walls or
       // floors overlap (a shared wall, a doorway) no two faces share a plane and flicker as the view moves
@@ -105,7 +101,7 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
       const ceil = roomCeiling(room, lvl);
       if (!outdoor && (nextY === undefined || yL + ceil < nextY - 0.05)) surfaces.push({ outline: under, holes: room.holes, y: yL + ceil - hair / 4, kind: 'ceiling' });
       [room.outline, ...room.holes].forEach((loop, k) => {
-        const hs = k === 0 ? room.heights : room.holeHeights[k - 1];
+        const hs = underAbove(loop, k > 0, k === 0 ? room.heights : room.holeHeights[k - 1] ?? [], above, nextY === undefined ? undefined : nextY - yL);
         // older plans (and scans) can have a window over a door: it goes above the door
         const items = stackItems((room.items ?? []).filter((it) => it.loop === k - 1), (it) => hs[it.edge] ?? lvl.height);
         walls(loop, hs, items, yL, li > 0 ? below : [], solids, through, { paint: room.paint ?? style.wall, edge: (i) => room.wallPaint?.[`${k - 1}:${i}`], look: (i) => room.wallLook?.[`${k - 1}:${i}`] ?? room.look, facing: facing.filter((f) => f.ri !== ri), trim: style.trim, frame: style.frame, door: style.door, rail: style.rail, indoor: !outdoor, hair, key: `${li}:${ri}:${k}`, edges });
@@ -121,7 +117,49 @@ export function houseModel(plan: Floorplan): { solids: Solid[]; surfaces: Surfac
 }
 
 /** A wall another room on the same floor has along the same line, its room on the far side: its finish for that wall. */
-interface Facing { /** its key (see WallEdge) */ key: string; a: Pt; u: Pt; L: number; out: Pt; H: number; color?: string; look?: WallLook }
+interface Facing { /** its key (see WallEdge) */ key: string; a: Pt; u: Pt; L: number; out: Pt; H: number; color?: string; look?: WallLook; /** a wall on the floor above: where its floor is, over this wall's */ y0?: number; /** the side its room is on (`out` points away from it round a room, into it round a hole) */ room?: Pt }
+
+/** Every room's walls on a floor, each with its finish. */
+function wallsOf(lvl: PlanLevel, li: number, style: HomeStyle): (Facing & { ri: number })[] {
+  const res: (Facing & { ri: number })[] = [];
+  lvl.rooms.forEach((room, ri) => [room.outline, ...room.holes].forEach((loop, k) => {
+    const hs = k === 0 ? room.heights : room.holeHeights[k - 1] ?? [], ccw = signedArea(loop) > 0;
+    loop.forEach((a, i) => {
+      const b = loop[(i + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 0.05 || (hs[i] ?? 0) < 0.05) return;
+      const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], look = room.wallLook?.[`${k - 1}:${i}`] ?? room.look;
+      const out: Pt = ccw ? [u[1], -u[0]] : [-u[1], u[0]];
+      res.push({ ri, key: `${li}:${ri}:${k}:${i}`, a, u, L, out, room: k === 0 ? [-out[0], -out[1]] : out, H: hs[i] ?? 0, color: room.wallPaint?.[`${k - 1}:${i}`] ?? room.paint ?? style.wall, ...(look && look.kind !== 'paint' ? { look } : {}) });
+    });
+  }));
+  return res;
+}
+
+/**
+ * A loop's wall heights, each wall that runs up past the floor above (`ceil` over this floor) cut down to it where a
+ * room up there has a wall along the same line on the same side: that room is over this one, and its own wall
+ * stands there, so this one would poke up into it in front of that wall's finish.
+ */
+function underAbove(loop: Pt[], hole: boolean, hs: number[], above: Facing[], ceil: number | undefined): number[] {
+  if (ceil === undefined || !above.length) return hs;
+  const ccw = signedArea(loop) > 0;
+  return hs.map((H, i) => {
+    if (H <= ceil + 0.05) return H;
+    const a = loop[i], b = loop[(i + 1) % loop.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 0.05) return H;
+    const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], out: Pt = ccw ? [u[1], -u[0]] : [-u[1], u[0]], side: Pt = hole ? out : [-out[0], -out[1]];
+    let covered = 0;
+    for (const f of above) {
+      if (!f.room || f.room[0] * side[0] + f.room[1] * side[1] < 0.98) continue;
+      const off = (p: Pt) => (p[0] - a[0]) * out[0] + (p[1] - a[1]) * out[1];
+      const fb: Pt = [f.a[0] + f.u[0] * f.L, f.a[1] + f.u[1] * f.L];
+      if (Math.abs(off(f.a)) > 0.12 || Math.abs(off(fb)) > 0.12) continue;
+      const along = (p: Pt) => (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+      covered += Math.max(0, Math.min(L, Math.max(along(f.a), along(fb))) - Math.max(0, Math.min(along(f.a), along(fb))));
+    }
+    return covered >= L * 0.9 ? ceil : H;
+  });
+}
 interface Paints { /** neighbours' walls on this floor (see sharedSkin) */ facing?: Facing[]; paint?: string; edge?: (i: number) => string | undefined; look?: (i: number) => WallLook | undefined; trim?: string; frame?: string; door?: string; rail?: string; indoor: boolean; hair?: number; /** this loop's walls: their keys start with this, and each is listed in `edges` */ key?: string; edges?: WallEdge[] }
 /** Step between neighbouring rooms' wall faces, m (see `hair`). */
 const JITTER = 0.0008;
@@ -274,8 +312,8 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
         box(p, q, y0, y1 >= H - 1e-6 ? H - hair : y1, 'wall', 0, WALL - hair);
         // a wall shared with the room beyond: its far face (which stands in that room) in that room's own finish
         for (const sk of sharedSkin(paints.facing, a, [ux, uz], [ox, oz], p, q)) {
-          const top = Math.min(y1 >= H - 1e-6 ? H - hair : y1, sk.H);
-          if (top - y0 > 0.01) box(sk.t0, sk.t1, y0, top, 'wall', WALL - hair, SKIN, undefined, sk);
+          const lo = Math.max(y0, sk.y0 ?? 0), top = Math.min(y1 >= H - 1e-6 ? H - hair : y1, (sk.y0 ?? 0) + sk.H);
+          if (top - lo > 0.01) box(sk.t0, sk.t1, lo, top, 'wall', WALL - hair, SKIN, undefined, sk);
         }
         // skirting along the room side where the wall meets the floor
         if (paints.indoor && y0 < 0.01 && H >= 1.3 && q - p > 0.05) box(Math.max(p, 0), Math.min(q, L), 0, Math.min(SKIRT, y1), 'trim', -SKIRT_D, SKIRT_D);
@@ -294,9 +332,9 @@ const SKIN = 0.002;
  * Where this stretch (t0..t1 along a wall from `a`, direction `u`, outward `out`) is shared with a neighbour's wall:
  * one along the same line whose room lies on the far side. Each overlap, with that wall's height and finish.
  */
-function sharedSkin(facing: Facing[] | undefined, a: Pt, u: Pt, out: Pt, t0: number, t1: number): { key: string; t0: number; t1: number; H: number; color?: string; look?: WallLook }[] {
+function sharedSkin(facing: Facing[] | undefined, a: Pt, u: Pt, out: Pt, t0: number, t1: number): { key: string; t0: number; t1: number; H: number; y0?: number; color?: string; look?: WallLook }[] {
   if (!facing?.length) return [];
-  const res: { key: string; t0: number; t1: number; H: number; color?: string; look?: WallLook }[] = [];
+  const res: { key: string; t0: number; t1: number; H: number; y0?: number; color?: string; look?: WallLook }[] = [];
   for (const f of facing) {
     // facing the other way, on (near enough) the same line
     if (f.out[0] * out[0] + f.out[1] * out[1] > -0.98) continue;
@@ -305,7 +343,7 @@ function sharedSkin(facing: Facing[] | undefined, a: Pt, u: Pt, out: Pt, t0: num
     if (Math.abs(off(f.a)) > 0.06 || Math.abs(off(fb)) > 0.06) continue;
     const along = (p: Pt) => (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
     const s0 = Math.max(t0, Math.min(along(f.a), along(fb))), s1 = Math.min(t1, Math.max(along(f.a), along(fb)));
-    if (s1 - s0 > 0.02) res.push({ key: f.key, t0: s0, t1: s1, H: f.H, color: f.color, ...(f.look ? { look: f.look } : {}) });
+    if (s1 - s0 > 0.02) res.push({ key: f.key, t0: s0, t1: s1, H: f.H, ...(f.y0 !== undefined ? { y0: f.y0 } : {}), color: f.color, ...(f.look ? { look: f.look } : {}) });
   }
   return res;
 }
