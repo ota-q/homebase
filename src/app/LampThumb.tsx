@@ -103,6 +103,12 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         <path d="M28 52 L28 66 L72 66 L72 52" fill="none" stroke="#1d1e21" strokeWidth={3} />
         <g transform="rotate(-20 50 52)"><rect x={30} y={40} width={40} height={20} rx={2} fill="#1d1e21" /><rect x={32} y={41} width={36} height={4} fill="#ff8cc0" /></g></>;
       break;
+    case 'dome':
+      // a frosted dome on a dark base on a desk, glowing pink to violet
+      body = <><circle cx={50} cy={58} r={40} fill="url(#lgDome)" /><rect x={10} y={80} width={80} height={4} rx={1} fill="#4a3f52" />
+        <rect x={22} y={72} width={56} height={8} rx={2} fill="#34363a" /><path d="M24 72 L24 62 Q24 46 50 46 Q76 46 76 62 L76 72 Z" fill="url(#lgDomeFace)" />
+        <ellipse cx={50} cy={50} rx={9} ry={2.4} fill="#ffe3fb" opacity={0.8} /></>;
+      break;
     case 'blob':
       // a round red glowing blob with two little ears and a face
       body = <><circle cx={50} cy={56} r={36} fill="url(#lgRed)" /><rect x={14} y={84} width={72} height={4} rx={1} fill="#8a6a4f" />
@@ -131,6 +137,8 @@ export function LampThumb({ kind }: { kind: LampFixture }) {
         <radialGradient id="lgGalaxy"><stop offset="0" stopColor="#d8fff2" stopOpacity="0.9" /><stop offset="0.45" stopColor="#19d6a8" stopOpacity="0.75" /><stop offset="0.8" stopColor="#1d4fff" stopOpacity="0.45" /><stop offset="1" stopColor="#1d4fff" stopOpacity="0" /></radialGradient>
         <radialGradient id="lgLuna"><stop offset="0" stopColor="#d58cff" /><stop offset="1" stopColor="#d58cff" stopOpacity="0" /></radialGradient>
         <linearGradient id="lgLunaFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe1f1" /><stop offset="0.5" stopColor="#d77cf0" /><stop offset="1" stopColor="#efe9ff" /></linearGradient>
+        <radialGradient id="lgDome"><stop offset="0" stopColor="#ff4fd8" stopOpacity="0.7" /><stop offset="1" stopColor="#7a4dff" stopOpacity="0" /></radialGradient>
+        <linearGradient id="lgDomeFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd0f6" /><stop offset="0.55" stopColor="#ff5ad8" /><stop offset="1" stopColor="#8f5cff" /></linearGradient>
         <radialGradient id="lgRed"><stop offset="0" stopColor="#ff6a55" stopOpacity="0.8" /><stop offset="1" stopColor="#ff6a55" stopOpacity="0" /></radialGradient>
         <linearGradient id="lgUp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>
         <linearGradient id="lgDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0.7" /><stop offset="1" stopColor="#ffe2a0" stopOpacity="0" /></linearGradient>

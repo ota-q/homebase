@@ -6,12 +6,12 @@ import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
-import { CANDLE_FLAME, candleStyle, LUNA_SIZE, puckFacing, UPDOWN_SIZE, type PuckFacing } from '../lib/lamps';
+import { CANDLE_FLAME, candleStyle, DOME_SIZE, LUNA_SIZE, puckFacing, UPDOWN_SIZE, type PuckFacing } from '../lib/lamps';
 import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
 import { useGhost } from './ghost';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
-import { CandleLamp, SaltLamp } from './GlowLamps';
+import { CandleLamp, SaltLamp, DomeLight } from './GlowLamps';
 import { GalaxyLamp } from './GalaxyLamp';
 import { GlassTableLamp, SiliconeBlob, UpDownWallLight } from './MoreLamps';
 import { StringLights } from './StringLights';
@@ -136,6 +136,7 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'pendant': case 'paper': case 'concrete': { const cord = Math.max(0.05, mount - y); return [[0, (cord - 0.25) / 2, 0], [0.48, cord + 0.27, 0.48]]; }
     case 'pot': return [[0, 0.01, 0], [0.18, 0.05, 0.18]];
     case 'puck': return l.sideways ? [[0, 0, 0], [0.1, 0.1, 0.03]] : [[0, 0, 0], [0.1, 0.03, 0.1]];
+    case 'dome': { const f = puckFacing(l), h = DOME_SIZE.h, w = DOME_SIZE.w; return f === 'wall' ? [[0, 0, h / 2], [w, w, h]] : [[0, f === 'up' ? h / 2 : -h / 2, 0], [w, h, w]]; }
     case 'sconce': return [[0, 0, -0.06], [0.18, 0.22, 0.14]];
     case 'updown': return [[0, 0, 0], UPDOWN_SIZE];
     case 'mushroom': { const h = y - mount; return [[0, 0.275 / 2 - h, 0], [0.21, 0.275, 0.21]]; }
@@ -314,6 +315,8 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
       return <GlassTableLamp key={key} l={l} color={c} />;
     case 'updown':
       return <UpDownWallLight key={key} l={l} color={c} />;
+    case 'dome':
+      return <DomeLight key={key} l={l} color={c} facing={puckFacing(l)} />;
     case 'blob':
       return <SiliconeBlob key={key} l={l} color={c} />;
     case 'lantern': {

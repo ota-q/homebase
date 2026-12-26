@@ -15,6 +15,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   concrete: { label: 'Concrete pendant', hint: 'Hangs from the ceiling over where you tap, on a black cord' },
   strip: { label: 'Light strip', hint: 'Tap a wall, under a cabinet or a shelf edge' },
   puck: { label: 'LED puck', hint: 'Tap the underside of a cabinet or shelf (shines down), a floor or shelf top (shines up), or a wall (shines out of it)' },
+  dome: { label: 'Colour puck light', hint: 'Tap a wall, the ceiling, under a shelf, or a desk or shelf top: a frosted dome on a dark base, 10 cm across, in any colour or fading round them all' },
   sconce: { label: 'Wall sconce', hint: 'Tap a wall' },
   updown: { label: 'Up & down wall light', hint: 'Tap a wall: a wooden block flat on it, shining up and down the wall (tapped elsewhere, it goes on the nearest wall)' },
   pot: { label: 'Pot light', hint: 'Recessed in the ceiling over where you tap' },
@@ -118,10 +119,12 @@ export function placeLamp(fixture: LampFixture, plan: Floorplan | undefined, hit
       const { at, yaw } = onNearWall(plan, level, p, n, onWall, k);
       return { position: [at[0], wy, at[1]], mount: undefined, yaw, sideways: true };
     }
-    case 'puck':
+    case 'puck': case 'dome': {
       // on a wall it lies flat against it, shining straight out
-      if (onWall) return { position: [x + n[0] * 0.008, y, z + n[2] * 0.008], yaw: facing, sideways: true, mount: undefined };
-      return n[1] < -0.6 ? { position: [x, y - 0.015, z], mount: y, sideways: false } : { position: [x, y + 0.02, z], mount: y, sideways: false };
+      const [dn, upk, wk] = PUCK_GAP[fixture];
+      if (onWall) return { position: [x + n[0] * wk, y, z + n[2] * wk], yaw: facing, sideways: true, mount: undefined };
+      return n[1] < -0.6 ? { position: [x, y - dn, z], mount: y, sideways: false } : { position: [x, y + upk, z], mount: y, sideways: false };
+    }
     case 'sconce': {
       if (onWall) return { position: [x + n[0] * 0.12, Math.min(Math.max(y, (plan?.levels[level]?.y ?? 0) + 1.6), ceil - 0.3), z + n[2] * 0.12], yaw: facing };
       const w = plan ? nearestWall(plan, level, p, 3) : undefined;
@@ -258,6 +261,13 @@ export const galaxyColors = (l: Pick<Lamp, 'gradient'>): [string, string, string
 // ---- LED pucks
 
 export type PuckFacing = 'down' | 'up' | 'wall';
+/**
+ * How far a puck's light sits from what it's fixed to: below a shelf or ceiling, above a top, off a wall. An LED
+ * puck's light is its middle; a colour puck's is the face of its base, the dome standing out from there.
+ */
+export const PUCK_GAP: Record<'puck' | 'dome', [number, number, number]> = { puck: [0.015, 0.02, 0.008], dome: [0.002, 0.002, 0.002] };
+/** A colour puck light: across, and from its base to the top of its dome, m. */
+export const DOME_SIZE = { w: 0.1, h: 0.035 };
 /** Which way a puck shines: down from under a cabinet, up from a floor or shelf, or out of a wall it's fixed to. */
 export function puckFacing(l: Pick<Lamp, 'sideways' | 'mount' | 'position'>): PuckFacing {
   if (l.sideways) return 'wall';
@@ -269,8 +279,9 @@ export function puckFacing(l: Pick<Lamp, 'sideways' | 'mount' | 'position'>): Pu
  */
 export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing): Partial<Lamp> | undefined {
   const [x, y, z] = l.position;
-  if (way === 'down') return { sideways: false, mount: Math.round((y + 0.015) * 1000) / 1000 };
-  if (way === 'up') return { sideways: false, mount: Math.round((y - 0.02) * 1000) / 1000 };
+  const [dn, upk, wk] = PUCK_GAP[l.fixture === 'dome' ? 'dome' : 'puck'];
+  if (way === 'down') return { sideways: false, mount: Math.round((y + dn) * 1000) / 1000 };
+  if (way === 'up') return { sideways: false, mount: Math.round((y - upk) * 1000) / 1000 };
   if (!plan) return undefined;
   const level = levelAt(plan, y), w = nearestWall(plan, level, [x, z], 1.5);
   if (!w) return undefined;
@@ -281,7 +292,7 @@ export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing):
   // that face, one outside it on the wall's outer face, a wall's thickness further out
   let n: Pt = [-u[1], u[0]];
   if (!inRoom(room, [q[0] + n[0] * 0.05, q[1] + n[1] * 0.05])) n = [-n[0], -n[1]];
-  const out = !inRoom(room, [x, z]) && w.ref.loop < 0, k = out ? WALL + 0.008 : 0.008;
+  const out = !inRoom(room, [x, z]) && w.ref.loop < 0, k = out ? WALL + wk : wk;
   if (out) n = [-n[0], -n[1]];
   const r = (v: number) => Math.round(v * 1000) / 1000;
   // flat on the wall, 8 mm off its face, shining out of it
@@ -293,7 +304,7 @@ export function facePuck(plan: Floorplan | undefined, l: Lamp, way: PuckFacing):
 /** Fixed to a wall: sconces, LIFX Lunas, sunset lamps and pucks fixed sideways, and light strips run along a wall's face. */
 export function onWallLamp(plan: Floorplan, l: Pick<Lamp, 'fixture' | 'sideways' | 'position' | 'mount'>): boolean {
   const f = l.fixture ?? 'bulb';
-  if (f === 'sconce' || f === 'luna' || ((f === 'sunset' || f === 'puck' || f === 'flood') && l.sideways)) return true;
+  if (f === 'sconce' || f === 'luna' || ((f === 'sunset' || f === 'puck' || f === 'dome' || f === 'flood') && l.sideways)) return true;
   if (f !== 'strip') return false;
   const [x, y, z] = l.position;
   return !!nearestWall(plan, levelAt(plan, Math.min(y, l.mount ?? y) + 0.01), [x, z], 0.06);
@@ -413,6 +424,7 @@ export const GLOW_START: Partial<Record<LampFixture, Partial<Lamp>>> = {
   mushroom: { intensity: 0.6, kelvin: 2700 },
   updown: { intensity: 1.2, kelvin: 3000 },
   blob: { intensity: 0.25, color: '#ff3b30', castShadow: false },
+  dome: { intensity: 0.5, color: '#ff3fd0', fade: true, castShadow: false },
 };
 
 /** How high a glass table lamp's light (in its shade) is above what it stands on, m. */

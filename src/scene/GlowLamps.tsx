@@ -150,3 +150,50 @@ export function SaltLamp({ l, color }: { l: Lamp; color: THREE.Color }) {
     </group>
   );
 }
+
+/** How a puck (drawn facing down) is tipped about x to face down, up, or out of a wall (its front, +z). */
+const FACE_TURN = { down: 0, up: Math.PI, wall: -Math.PI / 2 } as const;
+/** How long a colour puck takes to fade round every colour, s. */
+export const FADE_CYCLE = 24;
+
+/**
+ * A colour puck light: a dark base ring fixed to what it's on and a frosted dome standing 3.5 cm out from it, lit
+ * from inside, glowing in its colour and lighting what's round it. Fading, it drifts slowly round the whole rainbow,
+ * each light from its own place in it.
+ */
+export function DomeLight({ l, color, facing }: { l: Lamp; color: THREE.Color; facing: 'down' | 'up' | 'wall' }) {
+  const seed = useMemo(() => seedOf(l.id), [l.id]);
+  const light = useRef<THREE.PointLight>(null), glass = useRef<THREE.MeshStandardMaterial>(null), core = useRef<THREE.MeshBasicMaterial>(null);
+  const tmp = useMemo(() => new THREE.Color(), []);
+  const paint = (c: THREE.Color) => {
+    light.current?.color.copy(c);
+    if (glass.current) { glass.current.emissive.copy(c); glass.current.color.set('#ffffff').lerp(c, 0.8); }
+    core.current?.color.copy(c);
+  };
+  useFrame(({ clock }) => {
+    if (!l.fade) return;
+    paint(tmp.setHSL((clock.elapsedTime / FADE_CYCLE + seed) % 1, 1, 0.55, THREE.SRGBColorSpace));
+  });
+  const base = '#222326', dome = useMemo(() => {
+    // the dome's outline, from its rim at the base out to the middle of its face: a short straight side, then a gentle curve
+    const pts: [number, number][] = [[1, 0], [1, 0.45]];
+    for (let i = 1; i <= 12; i++) { const a = (i / 12) * (Math.PI / 2); pts.push([Math.cos(a) ** 0.7, 0.45 + 0.55 * Math.sin(a)]); }
+    return latheGeometry(pts.map(([r, y]) => [r, y]), 2, 40);
+  }, []);
+  const c0 = l.fade ? tmp.setHSL(seed, 1, 0.55, THREE.SRGBColorSpace).clone() : color;
+  return (
+    <group position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
+      {/* drawn facing down from what it's fixed to (y 0), then turned to face the way it does */}
+      <group rotation={[FACE_TURN[facing], 0, 0]}>
+        <mesh position={[0, -0.004, 0]} castShadow><cylinderGeometry args={[0.05, 0.05, 0.008, 40]} /><meshStandardMaterial color={base} roughness={0.5} metalness={0.2} /></mesh>
+        {/* (a lathe is centred on its middle, so half its height further out) */}
+        <mesh geometry={dome} position={[0, -0.008 - 0.0135, 0]} rotation={[Math.PI, 0, 0]} scale={[0.047, 0.027, 0.047]}>
+          <meshStandardMaterial ref={glass} color={new THREE.Color('#ffffff').lerp(c0, 0.8)} emissive={c0} emissiveIntensity={0.8} roughness={0.5} side={THREE.DoubleSide} />
+        </mesh>
+        {/* the LEDs' bright spot through the frosting, in the middle of its face */}
+        <mesh position={[0, -0.0352, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.012, 24]} /><meshBasicMaterial ref={core} color={c0} toneMapped={false} transparent opacity={0.5} /></mesh>
+        <pointLight ref={light} position={[0, -0.06, 0]} intensity={l.intensity} color={c0} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} />
+      </group>
+    </group>
+  );
+}

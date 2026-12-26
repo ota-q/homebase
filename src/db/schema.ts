@@ -70,6 +70,8 @@ export interface Lamp {
   flow?: number;
   /** Candles and salt lamps: put out / switched off (unset: lit). */
   off?: boolean;
+  /** Colour-changing lights: fading slowly round every colour, rather than one. */
+  fade?: boolean;
   /** Candles: a pillar, a taper in a holder, or a tea light. */
   candle?: CandleStyle;
   /** String lights: where the cable is fixed, from `position` (the first anchor, [0, 0, 0]), m. */
@@ -88,7 +90,7 @@ export type CandleStyle = 'pillar' | 'taper' | 'tea';
 
 export type LunaMode = 'colour' | 'gradient' | 'cloud' | 'fire';
 
-export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt' | 'string' | 'mushroom' | 'updown' | 'blob' | 'stake' | 'flood' | 'lantern';
+export type LampFixture = 'bulb' | 'table' | 'floor' | 'pendant' | 'paper' | 'strip' | 'puck' | 'sconce' | 'pot' | 'track' | 'desk' | 'sunset' | 'luna' | 'concrete' | 'galaxy' | 'candle' | 'salt' | 'string' | 'mushroom' | 'updown' | 'blob' | 'stake' | 'flood' | 'lantern' | 'dome';
 
 export interface LightingLook {
   id: Id;

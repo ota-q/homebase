@@ -79,7 +79,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
         ))}
       </div>
       <p className="note">{FIXTURES[fixture].hint}.</p>
-      {fixture === 'puck' && (
+      {(fixture === 'puck' || fixture === 'dome') && (
         <>
           <div className="seglabel">Shines</div>
           <div className="seg seg3" role="group" aria-label="Puck shines">
@@ -157,7 +157,14 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           : <SunsetControls lamp={lamp} up={up} luna />
       ) : (
         <>
-      {fixture === 'puck' ? (
+      {fixture === 'dome' ? (
+        // a colour puck fades slowly round every colour, or holds one
+        <div className="seg seg3" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
+          <button className={!lamp.color && !lamp.fade ? 'active' : ''} onClick={() => up({ color: undefined, fade: undefined })}>White</button>
+          <button className={lamp.color && !lamp.fade ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1], fade: undefined })}>Colour</button>
+          <button className={lamp.fade ? 'active' : ''} onClick={() => up({ fade: true })}>Fade</button>
+        </div>
+      ) : fixture === 'puck' ? (
         // a puck can also throw a sunset lamp's gradient
         <div className="seg seg3" role="group" aria-label="Light colour" style={{ marginTop: 6 }}>
           <button className={!lamp.color && !lamp.gradient ? 'active' : ''} onClick={() => up({ color: undefined, gradient: undefined })}>White</button>
@@ -170,7 +177,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
         </div>
       )}
-      {fixture === 'puck' && lamp.gradient ? <SunsetControls lamp={lamp} up={up} gradientOnly /> : lamp.color ? (
+      {fixture === 'dome' && lamp.fade ? <p className="note">It fades slowly round every colour, about once every half a minute.</p> : fixture === 'puck' && lamp.gradient ? <SunsetControls lamp={lamp} up={up} gradientOnly /> : lamp.color ? (
         <div className="swatches" style={{ marginTop: 8 }}>
           {LIGHT_COLORS.map(([name, c]) => (
             <button key={c} className={'sw' + (lamp.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => up({ color: c })} />
