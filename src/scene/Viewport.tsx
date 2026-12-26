@@ -456,7 +456,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
 /** The stairs at a point in the scene: on its footprint, between the floor it starts on and a little above its top. */
 
 /** A pendant, chandelier or ceiling lamp: it hangs from the ceiling. */
-const hangsFromCeiling = (f: Furniture) => { const k = pieceLight(f); return !!k && PIECE_LIGHTS[k].hang === 'ceiling'; };
+const hangsFromCeiling = (f: Furniture) => { if (f.shape === 'ceilingvent') return true; const k = pieceLight(f); return !!k && PIECE_LIGHTS[k].hang === 'ceiling'; };
 
 export function stairAt(plan: Plan, p: THREE.Vector3): { level: number; st: Stair } | undefined {
   for (let li = plan.levels.length - 1; li >= 0; li--) {

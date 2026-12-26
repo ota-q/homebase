@@ -1,3 +1,4 @@
+import { VENT_DEFAULT, VENTS, type VentKind } from '../lib/vents';
 import { isOwn } from '../lib/ownModels';
 import { Fragment, useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
@@ -602,7 +603,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
-      {piece.shape === 'humidifier' && piece.variant === 'glow' && <NightLight piece={piece} edit={edit} />}
+      {piece.shape === 'humidifier' && (piece.variant === 'glow' || piece.variant === 'diffuser') && <NightLight piece={piece} edit={edit} />}
+      {(piece.shape === 'vent' || piece.shape === 'floorvent' || piece.shape === 'ceilingvent') && (
+        <Seg<string> label="Style" value={piece.variant ?? VENT_DEFAULT[piece.shape]} options={VENTS[piece.shape]} onPick={(k) => {
+          const like = CATALOG.find((c) => c.shape === piece.shape && c.variant === k);
+          edit({ variant: k as VentKind, ...(like ? { size: [...like.size] as [number, number, number], ...(like.lift !== undefined ? { lift: like.lift } : {}) } : {}) });
+        }} />
+      )}
       {piece.shape === 'sofa' && (
         <>
           <Seg label="Seats" value={String(sofaSeats(piece)) as '1'} options={{ 1: '1', 2: '2', 3: '3', 4: '4' } as Record<'1', string>} onPick={(k) => edit({ seats: +k })} />

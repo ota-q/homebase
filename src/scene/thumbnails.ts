@@ -87,7 +87,8 @@ function draw(type: FurnitureType): string {
   const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
   const flat = sz.y < 0.05; // a rug: look down on it more
   const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
-  const dir = new THREE.Vector3(0.75, flat ? 1.4 : 0.55, 1.15).normalize();
+  // a ceiling vent faces down: look up at it
+  const dir = new THREE.Vector3(0.75, type.shape === 'ceilingvent' ? -1.3 : flat ? 1.4 : 0.55, 1.15).normalize();
   const r = Math.max(0.05, sz.length() / 2);
   cam.position.copy(c).addScaledVector(dir, r / Math.sin((14 * Math.PI) / 180) * 1.02);
   cam.lookAt(c);

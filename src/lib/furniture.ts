@@ -1,3 +1,4 @@
+import { ventParts, type VentKind } from './vents';
 import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
@@ -16,7 +17,7 @@ export type Shape =
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
   | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d'
-  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign';
+  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign' | 'vent' | 'floorvent' | 'ceilingvent';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -30,7 +31,7 @@ export const SHAPES: Record<Shape, string> = {
   mirror: 'Mirror (wall or floor)', picture: 'Picture frame, painting or poster', stove: 'Stove, range or cooker with oven', oven: 'Built-in wall oven',
   bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
   monitor: 'Computer monitor or all-in-one computer', laptop: 'Laptop (open)', walltv: 'Wall-mounted TV', dishwasher: 'Dishwasher',
-  wallrail: 'Wall-mounted rail or towel bar', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
+  wallrail: 'Wall-mounted rail or towel bar', vent: 'Wall vent or air conditioner (register, return grille, slot, mini-split)', floorvent: 'Floor vent or heater (floor register, baseboard heater, radiator)', ceilingvent: 'Ceiling vent (square, round or slot diffuser)', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
   basin: 'Countertop sink or vessel basin (stands on a counter)', projector: 'Projector (throws a picture on the wall it faces)',
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
   printer: 'Printer or all-in-one printer and scanner', espresso: 'Espresso machine', coffeemaker: 'Filter (drip) coffee maker',
@@ -51,7 +52,7 @@ export const SHAPES: Record<Shape, string> = {
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign'];
+export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign', 'vent'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -79,7 +80,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | PlushKind;
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | 'diffuser' | PlushKind | VentKind;
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -504,6 +505,16 @@ export const CATALOG: FurnitureType[] = [
   { id: 'subwoofer', name: 'Subwoofer (down-firing)', shape: 'subwoofer', size: [0.36, 0.38, 0.36], color: '#2f3034' },
   { id: 'cooktop', name: 'Glass cooktop (on a counter)', shape: 'cooktop', size: [0.6, 0.012, 0.52], color: '#1b1d21', lift: 0.9 },
   { id: 'hvac', name: 'HVAC unit (with grille)', shape: 'hvac', variant: 'grille', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
+  { id: 'ventlouvre', name: 'Wall vent, supply register with louvres', shape: 'vent', variant: 'louvre', size: [0.3, 0.15, 0.02], color: '#f2f1ed' },
+  { id: 'ventreturn', name: 'Return air grille', shape: 'vent', variant: 'return', size: [0.5, 0.5, 0.02], color: '#f2f1ed' },
+  { id: 'ventslot', name: 'Wall vent, linear slot', shape: 'vent', variant: 'slot', size: [1, 0.08, 0.02], color: '#f2f1ed' },
+  { id: 'minisplit', name: 'Air conditioner, wall-mounted mini-split', shape: 'vent', variant: 'minisplit', size: [0.8, 0.28, 0.2], color: '#f4f4f1', lift: 2 },
+  { id: 'floorregister', name: 'Floor register vent', shape: 'floorvent', variant: 'register', size: [0.3, 0.015, 0.12], color: '#d9d7d2' },
+  { id: 'baseboardheater', name: 'Baseboard heater', shape: 'floorvent', variant: 'baseboard', size: [1.2, 0.2, 0.08], color: '#f2f1ed' },
+  { id: 'radiator', name: 'Column radiator', shape: 'floorvent', variant: 'radiator', size: [0.8, 0.6, 0.1], color: '#f4f3ef' },
+  { id: 'ceilsquare', name: 'Ceiling vent, square four-way diffuser', shape: 'ceilingvent', variant: 'square', size: [0.6, 0.04, 0.6], color: '#f2f1ed' },
+  { id: 'ceilround', name: 'Ceiling vent, round diffuser', shape: 'ceilingvent', variant: 'round', size: [0.4, 0.05, 0.4], color: '#f2f1ed' },
+  { id: 'ceillinear', name: 'Ceiling vent, linear slot', shape: 'ceilingvent', variant: 'linear', size: [1.2, 0.03, 0.1], color: '#f2f1ed' },
   { id: 'hvacplain', name: 'HVAC unit (door only)', shape: 'hvac', variant: 'plain', size: [0.46, 1.4, 0.03], color: '#eceae4', lift: 0.03 },
   { id: 'deskchair', name: 'Desk chair', shape: 'deskchair', size: [0.66, 1.08, 0.64], color: '#2c2e33' },
   { id: 'crosschair', name: 'Wide armless desk chair (criss-cross)', shape: 'deskchair', variant: 'crossleg', size: [0.66, 0.86, 0.6], color: '#bd7843' },
@@ -567,6 +578,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'bin', name: 'Trash bin', shape: 'bin', size: [0.3, 0.65, 0.3], color: '#b9bcc0' },
   { id: 'binopen', name: 'Open bin', shape: 'bin', variant: 'open', size: [0.28, 0.36, 0.28], color: '#2f3237' },
   { id: 'humidifier', name: 'Humidifier', shape: 'humidifier', size: [0.22, 0.32, 0.22], color: '#f1f1ef', screenOn: true },
+  { id: 'aromadiffuser', name: 'Aroma diffuser, frosted cylinder with a warm light', shape: 'humidifier', variant: 'diffuser', size: [0.08, 0.135, 0.08], color: '#f3f2ee', screenOn: true, glow: '#ffcf8a' },
   { id: 'humidglow', name: 'Humidifier with night light (cylinder)', shape: 'humidifier', variant: 'glow', size: [0.2, 0.3, 0.2], color: '#f1f0ec', screenOn: true, glow: '#4fe0bc' },
   { id: 'wallrail', name: 'Wall rail', shape: 'wallrail', size: [0.9, 1.0, 0.3], color: '#2f3237', lift: 0.95, hang: 'clothes' },
   { id: 'towelrail', name: 'Towel rail', shape: 'wallrail', size: [0.6, 0.55, 0.14], color: '#c9cbce', lift: 0.75, hang: 'towels' },
@@ -1246,6 +1258,7 @@ function shapeParts(f: PartsOf): Part[] {
     case 'subwoofer': return subwooferParts(w, h, d);
     case 'cooktop': return cooktopParts(w, h, d);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
+    case 'vent': case 'floorvent': case 'ceilingvent': return ventParts(f.shape, f.variant as VentKind | undefined, w, h, d);
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
     case 'robovac': return robovacParts(w, h, d);
@@ -1709,6 +1722,20 @@ function shapeParts(f: PartsOf): Part[] {
       ];
     }
     case 'humidifier':
+      if (f.variant === 'diffuser') {
+        // a small aroma diffuser: a white base band with its LIGHT and MIST buttons and a status light, on four little
+        // feet; above it a frosted shade rounded over the top, lit from inside; the mist hole near the back of the top
+        const r = Math.min(w, d) / 2, base = h * 0.17, can: [number, number][] = [[0, 0], [1, 0], [1, 0.9], [0.975, 0.965], [0.92, 0.995], [0.85, 1], [0, 1]];
+        return [
+          { kind: 'lathe', c: [0, base / 2 + 0.003, 0], s: [r * 0.99, base - 0.006, r * 0.99], tone: 1, sq: 2, profile: [[0, 0], [0.96, 0], [1, 0.08], [1, 1], [0, 1]] },
+          ...[0.785, 2.356, 3.927, 5.498].map((a): Part => box(Math.cos(a) * r * 0.75, 0.0015, Math.sin(a) * r * 0.75, 0.008, 0.003, 0.006, 0.9)),
+          { kind: 'lathe', c: [0, (base + h) / 2, 0], s: [r, h - base, r], tone: 1, sq: 2, profile: can, shine: true },
+          { ...box(-r * 0.62, base * 0.55, r * 0.8, r * 0.28, base * 0.4, 0.004, 0.97), round: 0.001, rot: [0, -0.68, 0] },
+          { ...box(r * 0.05, base * 0.55, r * 0.99, r * 0.5, base * 0.4, 0.004, 0.97), round: 0.001 },
+          { kind: 'cyl', c: [-r * 0.12, base + h * 0.06, r * 0.995], s: [0.0012, 0.001, 0.0012], tone: 1, rx: Math.PI / 2, lit: '#3ddc6a' },
+          { kind: 'cyl', c: [-r * 0.35, h + 0.0005, -r * 0.35], s: [r * 0.07, 0.002, r * 0.07], tone: 0.3, fog: true },
+        ];
+      }
       if (f.variant === 'glow') {
         // a tall cylinder: a white base with its buttons, a frosted tank above it that a light inside colours, a white
         // collar on top round the raised cap, and the mist hole in the middle of the cap
