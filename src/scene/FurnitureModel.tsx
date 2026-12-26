@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { extent, fabricColor, furnitureParts, layBox, lieRotation, rollBox, tiltPivot, uprightExtent, type FabricPart, type Furniture, type Part, weaveOf } from '../lib/furniture';
 import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
+import { ThrowModel, throwBox, useThrowDrape } from './ThrowModel';
 import { FINISHES } from '../lib/finishes';
 import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
@@ -82,10 +83,12 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   useGhost(root, ghost && !selected);
   // where it stands doesn't change its shape: moving or turning it (a drag, every frame) keeps the parts it had
   const shape = useSameShape(f);
-  const parts = useMemo(() => furnitureParts(shape), [shape]);
+  // a throw blanket is drawn draped over the piece it lies on (see ThrowModel), not from parts
+  const thrown = useThrowDrape(shape);
+  const parts = useMemo(() => (shape.shape === 'throw' ? [] : furnitureParts(shape)), [shape]);
   const takes = useMemo(() => finishedParts(parts), [parts]);
   // the selection box hugs what's really there (a plant's leaves, not its nominal size)
-  const box = useMemo(() => (shape.shape === 'rug' ? { min: [-shape.size[0] / 2, 0, -shape.size[2] / 2], max: [shape.size[0] / 2, shape.size[1], shape.size[2] / 2] } : extent(shape)), [shape]);
+  const box = useMemo(() => (thrown ? throwBox(thrown) : shape.shape === 'rug' ? { min: [-shape.size[0] / 2, 0, -shape.size[2] / 2], max: [shape.size[0] / 2, shape.size[1], shape.size[2] / 2] } : extent(shape)), [shape, thrown]);
   const lay = useMemo(() => {
     const lie = shape.shape === 'rug' ? undefined : shape.lie, laid = layBox(lie, uprightExtent(shape));
     // rolled about its front-to-back axis, after it's laid, and set back on the floor
@@ -114,7 +117,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const projecting = f.shape === 'projector' && !!f.screenOn;
   // pictures printed on textiles (a duvet's top, a pillow's face)
   const prints: Record<FabricPart, THREE.Texture | null> = {
-    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined),
+    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined), throw: null,
   };
   // the plain parts, drawn together: one mesh for each look, each part in its own colour (see batchParts)
   const batch = useMemo(() => {
@@ -208,6 +211,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       <PieceLightRig f={f} selected={selected} />
       {f.ikea && <IkeaPiece f={f} glow={!!f.screenOn && !!f.light} />}
       {f.shape === 'rug' && !f.ikea && <RugModel f={f} selected={selected} />}
+      {thrown && <ThrowModel f={f} drape={thrown} selected={selected} />}
       {projecting && <ProjectedPicture f={f} />}
       {batch.meshes.map((m) => <mesh key={m.key} geometry={m.geometry} material={m.material} castShadow={m.cast} receiveShadow dispose={null} />)}
       {f.shape !== 'rug' && parts.map((p, i) => {

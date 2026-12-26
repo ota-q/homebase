@@ -1,3 +1,5 @@
+import { usePlan } from '../store/usePlan';
+import { THROW_STYLES, type ThrowStyle } from '../lib/drape';
 import { VENT_DEFAULT, VENTS, type VentKind } from '../lib/vents';
 import { isOwn } from '../lib/ownModels';
 import { Fragment, useMemo, useState } from 'react';
@@ -458,6 +460,8 @@ function LedSignOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit
 }
 
 export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  // a throw blanket on a bed lies across its foot (there's no back or arm to put it over)
+  const onBed = usePlan((st) => !!piece.on && st.plan?.furniture?.find((x) => x.id === piece.on)?.shape === 'bed');
   const screen = piece.shape !== 'ledsign' && furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
   // an IKEA product is IKEA's own model in its own colours and materials: only its size and place change
   if (piece.ikea) return (
@@ -573,6 +577,14 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       )}
       {piece.shape === 'nightlight' && <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
       {piece.shape === 'cooktop' && <Seg label="Burners" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
+      {piece.shape === 'throw' && (
+        <>
+          <Seg label="Lies" value={(piece.variant ?? 'back') as ThrowStyle} options={onBed ? { back: 'Across the foot', corner: THROW_STYLES.corner, seat: 'Folded on top' } as Record<ThrowStyle, string> : THROW_STYLES} onPick={(k) => edit({ variant: k })} />
+          <Seg label="Side" value={piece.left ? 'left' : 'right'} options={{ left: 'Left', right: 'Right' }} onPick={(k) => edit({ left: k === 'left' || undefined })} />
+          <Seg label="Ends" value={piece.fringe ? 'fringe' : 'plain'} options={{ plain: 'Plain', fringe: 'Fringe' }} onPick={(k) => edit({ fringe: k === 'fringe' || undefined })} />
+          {!piece.on && <p className="note">Not on anything: put it on a sofa, chair or bed by picking it in Furniture and tapping one.</p>}
+        </>
+      )}
       {piece.shape === 'hvac' && <Seg label="Grille" value={piece.variant === 'plain' ? 'plain' : 'grille'} options={{ grille: 'With grille', plain: 'Door only' }} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}

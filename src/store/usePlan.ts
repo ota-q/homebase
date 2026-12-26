@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { db } from '../db/db';
 import { newId, type Lamp, type Plan } from '../db/schema';
 import type { Floorplan, PlanRoom } from '../lib/floorplan';
-import type { Furniture } from '../lib/furniture';
+import { followHosts, type Furniture } from '../lib/furniture';
 import { floorplanInWorker } from '../scene/geometryClient';
 import { sampleScan } from '../scene/scanSampling';
 import { useScans } from './useScans';
@@ -160,14 +160,16 @@ export const usePlan = create<PlanState>((set, get) => ({
   change(next) {
     const cur = get().plan;
     if (!cur || next === cur) return;
-    const plan: Plan = { ...cur, ...next, editedAt: Date.now() };
+    // a throw blanket stays on the piece it lies on, wherever that goes
+    const plan: Plan = followHosts({ ...cur, ...next, editedAt: Date.now() });
     set({ plan, past: [...get().past, cur].slice(-HISTORY), future: [], level: Math.min(get().level, Math.max(0, plan.levels.length - 1)) });
     saveSoon(plan);
   },
   amend(next) {
     const cur = get().plan;
     if (!cur || next === cur) return;
-    const plan: Plan = { ...cur, ...next, editedAt: Date.now() };
+    // a throw blanket stays on the piece it lies on, wherever that goes
+    const plan: Plan = followHosts({ ...cur, ...next, editedAt: Date.now() });
     set({ plan });
     saveSoon(plan);
   },

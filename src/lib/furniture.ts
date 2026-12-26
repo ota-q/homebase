@@ -1,4 +1,5 @@
 import { ventParts, type VentKind } from './vents';
+import type { ThrowStyle } from './drape';
 import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
@@ -17,7 +18,7 @@ export type Shape =
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
   | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d'
-  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign' | 'vent' | 'floorvent' | 'ceilingvent';
+  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign' | 'vent' | 'floorvent' | 'ceilingvent' | 'throw';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -31,7 +32,7 @@ export const SHAPES: Record<Shape, string> = {
   mirror: 'Mirror (wall or floor)', picture: 'Picture frame, painting or poster', stove: 'Stove, range or cooker with oven', oven: 'Built-in wall oven',
   bin: 'Trash bin or recycling bin', microwave: 'Microwave', ricecooker: 'Rice cooker, slow cooker or kettle-sized appliance', drawers: 'Dresser or chest of drawers',
   monitor: 'Computer monitor or all-in-one computer', laptop: 'Laptop (open)', walltv: 'Wall-mounted TV', dishwasher: 'Dishwasher',
-  wallrail: 'Wall-mounted rail or towel bar', vent: 'Wall vent or air conditioner (register, return grille, slot, mini-split)', floorvent: 'Floor vent or heater (floor register, baseboard heater, radiator)', ceilingvent: 'Ceiling vent (square, round or slot diffuser)', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion',
+  wallrail: 'Wall-mounted rail or towel bar', vent: 'Wall vent or air conditioner (register, return grille, slot, mini-split)', floorvent: 'Floor vent or heater (floor register, baseboard heater, radiator)', ceilingvent: 'Ceiling vent (square, round or slot diffuser)', humidifier: 'Humidifier or diffuser', cushion: 'Throw pillow or cushion', throw: 'Throw blanket, draped over a sofa, chair or bed',
   basin: 'Countertop sink or vessel basin (stands on a counter)', projector: 'Projector (throws a picture on the wall it faces)',
   bathmat: 'Slatted bath mat (teak or other wood)', breaker: 'Breaker box, fuse box or electrical panel', glasspanel: 'Glass panel, shower screen or glass partition',
   printer: 'Printer or all-in-one printer and scanner', espresso: 'Espresso machine', coffeemaker: 'Filter (drip) coffee maker',
@@ -80,7 +81,7 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | 'diffuser' | PlushKind | VentKind;
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | 'diffuser' | PlushKind | VentKind | ThrowStyle;
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -106,6 +107,12 @@ export interface Furniture {
   level: number;
   /** Centre on the floor, world x/z. */
   at: Pt;
+  /** A throw blanket: the piece it lies on (it stands where that piece does, and moves with it). */
+  on?: string;
+  /** A throw blanket: put over the left arm or toward the left end, rather than the right. */
+  left?: boolean;
+  /** A throw blanket: a fringe of tassels along its two ends. */
+  fringe?: boolean;
   /** Facing, radians around the vertical (0 = front faces +z). */
   angle: number;
   size: [number, number, number];
@@ -363,7 +370,7 @@ export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): 
 }
 
 /** The textiles of a piece: a bed's duvet and its pillows, or a throw pillow's cover. */
-export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard';
+export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard' | 'throw';
 export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
 export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
 /** What a cloth is woven or knitted like. */
@@ -375,12 +382,12 @@ export type Fabrics = Partial<Record<FabricPart, Textile>>;
 /** What each textile is called, and its colour before it's changed. */
 export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
   duvet: { label: 'Duvet', color: '#ddd6c9' }, pillows: { label: 'Pillows', color: '#f3f1ec' }, cushion: { label: 'Cover', color: '#c9a27a' },
-  headboard: { label: 'Headboard', color: '#d9cfbe' },
+  headboard: { label: 'Headboard', color: '#d9cfbe' }, throw: { label: 'Blanket', color: '#d9cbb8' },
 };
 /** A textile part's colour: what was picked for it, else its usual colour (a cushion's is the piece's colour). */
-export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' ? f.color : FABRICS[k].color);
+export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' || k === 'throw' ? f.color : FABRICS[k].color);
 /** The textiles each kind of piece has. */
-export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'] };
+export const FABRIC_PARTS: Partial<Record<Shape, FabricPart[]>> = { bed: ['duvet', 'pillows'], cushion: ['cushion'], throw: ['throw'] };
 /** The cloth a part is made of, if it's cloth that can be woven differently: a textile's own, else the piece's (towels stay terry). */
 export const weaveOf = (f: { fabrics?: Fabrics; textile?: Weave }, p: Pick<Part, 'fabric' | 'cloth'>): Weave | undefined =>
   p.fabric ? f.fabrics?.[p.fabric]?.weave : p.cloth === 'plush' ? f.textile ?? 'minky' : p.cloth === 'weave' || p.cloth === 'garment' ? f.textile : undefined;
@@ -424,6 +431,7 @@ export interface FurnitureType {
   frame?: number;
   art?: string;
   screenOn?: boolean;
+  fringe?: boolean;
   glow?: string;
   light?: PieceLight;
   media?: string;
@@ -450,6 +458,10 @@ export const CATALOG: FurnitureType[] = [
   { id: 'bedq', name: 'Queen bed', shape: 'bed', size: [1.6, 0.55, 2.1], color: '#d9d6cf' },
   { id: 'bedplatform', name: 'Platform bed, upholstered headboard', shape: 'bed', variant: 'platform', size: [1.72, 0.52, 2.2], color: '#7b4a2d', finish: 'acacia' },
   { id: 'bedd', name: 'Double bed', shape: 'bed', size: [1.4, 0.55, 2.0], color: '#d9d6cf' },
+  { id: 'throwknit', name: 'Throw blanket, chunky knit (over the back)', shape: 'throw', variant: 'back', size: [1.3, 0.012, 1.6], color: '#d9cbb8', fabrics: { throw: { weave: 'knit' } } },
+  { id: 'throwfringe', name: 'Throw blanket with fringe (over an arm)', shape: 'throw', variant: 'arm', size: [1.3, 0.006, 1.7], color: '#8a5a44', fabrics: { throw: { weave: 'cotton', motif: 'stripes', ink: '#e9dcc6' } }, fringe: true },
+  { id: 'throwminky', name: 'Throw blanket, soft plush (tossed)', shape: 'throw', variant: 'corner', size: [1.3, 0.008, 1.5], color: '#b9c4cf', fabrics: { throw: { weave: 'minky' } } },
+  { id: 'throwfolded', name: 'Throw blanket, folded', shape: 'throw', variant: 'seat', size: [1.3, 0.008, 1.6], color: '#c7b299', fabrics: { throw: { weave: 'cotton' } } },
   { id: 'cushion', name: 'Throw pillow', shape: 'cushion', size: [0.45, 0.45, 0.16], color: '#c9a27a' },
   { id: 'lumbar', name: 'Lumbar pillow', shape: 'cushion', size: [0.55, 0.32, 0.14], color: '#8e9a84', fabrics: { cushion: { color: '#8e9a84', motif: 'stripes', ink: '#f1efe9' } } },
   { id: 'standdeskoak', name: 'Standing desk, oak top', shape: 'standdesk', size: [1.4, 0.75, 0.7], color: '#2b2d31', finish: 'oak' },
@@ -614,7 +626,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     id: newFurnitureId(), name: type.name, shape: type.shape, level, at, angle, size: [...type.size], color: type.color,
     ...(type.url ? { url: type.url } : {}), ...(lift ? { lift } : {}),
     ...(type.finish ? { finish: type.finish } : {}), ...(type.top ? { top: { ...type.top } } : {}), ...(type.frontRows ? { frontRows: type.frontRows.map((r) => ({ ...r })) } : {}), ...(type.hinges ? { hinges: [...type.hinges] } : {}), ...(type.shelves ? { shelves: { ...type.shelves } } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.tinted ? { tinted: true } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
-    ...(type.glow ? { glow: type.glow } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
+    ...(type.glow ? { glow: type.glow } : {}), ...(type.fringe ? { fringe: true } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
@@ -1258,6 +1270,8 @@ function shapeParts(f: PartsOf): Part[] {
     case 'subwoofer': return subwooferParts(w, h, d);
     case 'cooktop': return cooktopParts(w, h, d);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
+    // a throw blanket as it's shown on its own (in the catalogue, or with nothing under it): folded in a neat stack
+    case 'throw': return [{ kind: 'box', c: [0, h * 3, 0], s: [w / 3, h * 6, d / 4], tone: 1, round: Math.min(0.012, h * 2.5), fabric: 'throw', face: 'top' }];
     case 'vent': case 'floorvent': case 'ceilingvent': return ventParts(f.shape, f.variant as VentKind | undefined, w, h, d);
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
     case 'plush': return plushParts((f.variant as PlushKind | undefined) ?? 'tako', w, h, d);
@@ -3321,3 +3335,20 @@ function bushier(out: Part[], kind: PlantKind, pots: number, o: { w: number; h: 
   return [...res, ...added];
 }
 
+/**
+ * The plan with every throw blanket standing where the piece it lies on stands (that piece moved, turned, lifted or
+ * taken to another floor since); unchanged, the same object.
+ */
+export function followHosts<T extends { furniture?: Furniture[] }>(h: T): T {
+  const list = h.furniture;
+  if (!list?.some((f) => f.on)) return h;
+  let changed = false;
+  const byId = new Map(list.map((f) => [f.id, f]));
+  const next = list.map((f) => {
+    const host = f.on ? byId.get(f.on) : undefined;
+    if (!host || (host.at[0] === f.at[0] && host.at[1] === f.at[1] && host.angle === f.angle && host.level === f.level && host.lift === f.lift)) return f;
+    changed = true;
+    return { ...f, at: [host.at[0], host.at[1]] as Pt, angle: host.angle, level: host.level, lift: host.lift };
+  });
+  return changed ? { ...h, furniture: next } : h;
+}

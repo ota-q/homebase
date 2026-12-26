@@ -106,7 +106,7 @@ export function FurniturePanel() {
       {!plan ? (
         <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one, in Settings.</p>
       ) : (
-        <p className="note">{armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : placing && lamp ? `${FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.` : 'Pick a piece or a light, then tap where it goes. Hold a placed one a moment, then drag to move it.'}</p>
+        <p className="note">{armed && catalog.find((c) => c.id === armed)?.shape === 'throw' ? 'Now tap a sofa, armchair, bench or bed to put the blanket on it.' : armed ? 'Now tap the floor (or a wall, to back it onto the wall) where it goes.' : placing && lamp ? `${FIXTURES[lamp.fixture ?? 'bulb'].hint} to put it there.` : 'Pick a piece or a light, then tap where it goes. Hold a placed one a moment, then drag to move it.'}</p>
       )}
       <div className="seg seg3" role="group" aria-label="Catalogue" style={{ marginTop: 8 }}>
         <button className={source === 'ours' ? 'active' : ''} aria-pressed={source === 'ours'} onClick={() => setSource('ours')}>Furniture</button>

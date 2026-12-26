@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Added
+- **Throw blankets** (in Furniture; search "throw"): pick one, then tap a sofa, armchair, bench or bed, and the blanket falls onto it and settles into soft folds over its shape. Its card picks how it **Lies**: over the back, over an arm, folded on the seat, or tossed loosely in a corner (on a bed: across the foot, tossed, or folded on top), and on which **Side**. It has the same fabric choices as pillows (colour, weave such as chunky knit or minky plush, a pattern in a second colour, or your own picture), plain or **Fringe** ends, and any size. It stays on the piece it was put on: move or turn the sofa and the blanket goes with it.
 - **Vents, heaters and air conditioners** (in Furniture; search "vent"), each with a Style picker on its card:
   - on the wall: a supply register with louvres, a return air grille, a linear slot, and a wall-mounted mini-split air conditioner (it goes up high);
   - on the floor: a floor register, a baseboard heater and a column radiator (tap a wall to stand it against it);
