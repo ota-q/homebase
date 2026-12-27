@@ -104,7 +104,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
     const under = (ev: PointerEvent) => {
       ray.setFromCamera(toNdc(ev), camera);
       const cut = useView.getState().cutaway;
-      return ray.intersectObject(scene, true).find((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit) && !throughGhost(h.object, live.current.tool));
+      const hits = ray.intersectObject(scene, true).filter((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit) && !throughGhost(h.object, live.current.tool));
+      return useTool.getState().armed ? hits[0] : inBox(hits);
     };
     type Orbit = { enabled: boolean; mouseButtons: { LEFT: THREE.MOUSE | -1 }; touches: { ONE: THREE.TOUCH | -1 } } | null;
     let panning = false;
@@ -839,7 +840,10 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 6) return;
-    const hit = e.intersections.find((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
+    const hits = e.intersections.filter((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
+    // something on or in a 3D model (pillows on a bed, a blanket on a sofa) is picked through the model's tap box;
+    // a piece being placed still lands on what's hit first
+    const hit = useTool.getState().armed ? hits[0] : inBox(hits);
     // In the Furniture tab a tap on a lamp picks it. Its own handler can't do this when a see-through wall is in
     // front: the wall is hit first, the tap comes here, and this handler stops it.
     const lampId = tool === 'furniture' && !useTool.getState().lampPlacing && !useTool.getState().armed && hit ? lampUnder(hit.object) : undefined;
@@ -1184,6 +1188,24 @@ const throughGhost = (o: THREE.Object3D, tool: string) => !!o.userData.ghost && 
 const ITEM_LOOKS = ['door', 'doorWood', 'doorMetal', 'frame', 'glass', 'frosted', 'mirror', 'rail'];
 
 /** Visible all the way up (three's raycaster also hits objects inside hidden groups). */
+/**
+ * The hit a tap means: the first, unless that's the invisible tap box round a 3D model and another piece is hit
+ * further along inside that box (a pillow on a bed, a blanket on a sofa): then that piece, which would otherwise
+ * be out of reach behind the box.
+ */
+export function inBox(hits: THREE.Intersection[]): THREE.Intersection | undefined {
+  const first = hits[0];
+  if (!first?.object.userData.hitBox) return first;
+  const box = new THREE.Box3().setFromObject(first.object).expandByScalar(0.02), own = pieceOf(first.object);
+  return hits.find((h) => h !== first && !h.object.userData.hitBox && box.containsPoint(h.point) && pieceOf(h.object) && pieceOf(h.object) !== own)
+    ?? hits.find((h) => h !== first && h.object.userData.hitBox && box.containsPoint(h.point) && pieceOf(h.object) !== own)
+    ?? first;
+}
+function pieceOf(o: THREE.Object3D | null): string | undefined {
+  for (; o; o = o.parent) if (o.userData.furnitureId) return o.userData.furnitureId as string;
+  return undefined;
+}
+
 function isShown(o: THREE.Object3D | null): boolean {
   for (; o; o = o.parent) if (!o.visible) return false;
   return true;

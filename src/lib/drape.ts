@@ -25,7 +25,18 @@ export interface Box {
  * highest point of the model over it, cells side by side at much the same height joined. `tris` is the model's
  * triangles (nine numbers each) in the piece's frame, `dims` the piece's size.
  */
-export function heightBoxes(tris: Float32Array, dims: [number, number, number], cells = 18): Box[] {
+/** A model's top surface: the height at the centre of each cell of a grid over its footprint. */
+export interface HeightField { w: number; d: number; cells: number; top: Float32Array }
+
+/** The surface's height at a point, smooth between the cells' centres (undefined off the footprint). */
+export function fieldAt(f: HeightField, x: number, z: number): number | undefined {
+  if (Math.abs(x) > f.w / 2 || Math.abs(z) > f.d / 2) return undefined;
+  const n = f.cells, u = Math.min(n - 1, Math.max(0, (x + f.w / 2) / (f.w / n) - 0.5)), v = Math.min(n - 1, Math.max(0, (z + f.d / 2) / (f.d / n) - 0.5));
+  const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), a = u - i, b = v - j, t = f.top;
+  return (t[j * n + i] * (1 - a) + t[j * n + i + 1] * a) * (1 - b) + (t[(j + 1) * n + i] * (1 - a) + t[(j + 1) * n + i + 1] * a) * b;
+}
+
+export function heightBoxes(tris: Float32Array, dims: [number, number, number], cells = 24): Box[] & { field?: HeightField } {
   const [w, , d] = dims, cw = w / cells, cd = d / cells, top = new Float32Array(cells * cells);
   const cell = (v: number, size: number) => Math.min(cells - 1, Math.max(0, Math.floor((v + size / 2) / (size / cells))));
   for (let t = 0; t < tris.length; t += 9) {
@@ -65,7 +76,18 @@ export function heightBoxes(tris: Float32Array, dims: [number, number, number], 
     const above = merged.find((m) => Math.abs(m.max[2] - b.min[2]) < 1e-6 && Math.abs(m.min[0] - b.min[0]) < 1e-6 && Math.abs(m.max[0] - b.max[0]) < 1e-6 && Math.abs(m.max[1] - b.max[1]) < 0.025);
     if (above) { above.max[2] = b.max[2]; above.max[1] = Math.max(above.max[1], b.max[1]); } else merged.push(b);
   }
-  return merged;
+  // the surface the cloth rests on: each cell as high as the highest next to it, so a rounded cushion's crown between
+  // two cells' centres stays under the cloth rather than poking through it
+  const up = new Float32Array(top.length);
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+    let h = top[j * cells + i];
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, c = j + dj;
+      if (a >= 0 && a < cells && c >= 0 && c < cells && top[c * cells + a] > 0.02) h = Math.max(h, Math.min(top[c * cells + a], h + 0.04));
+    }
+    up[j * cells + i] = h;
+  }
+  return Object.assign(merged, { field: { w, d, cells, top: up } });
 }
 
 /** A cloth settled over a piece: a grid of points (`nx` across its width, `nz` along its length), in the piece's frame. */
@@ -125,6 +147,7 @@ const cache = new Map<string, Drape>();
  */
 export function drape(parts: Part[] | Box[], dims: [number, number, number], size: [number, number, number], style: ThrowStyle, left = false, bed = false): Drape {
   const boxes = parts.length && 'min' in parts[0] ? (parts as Box[]) : partBoxes(parts as Part[]), side = left ? -1 : 1;
+  const field = (parts as { field?: HeightField }).field;
   const key = JSON.stringify([dims, size, style, left, bed, boxes.map((b) => [...b.min, ...b.max].map((v) => Math.round(v * 1000)))]);
   const hit = cache.get(key);
   if (hit) return hit;
@@ -202,6 +225,9 @@ export function drape(parts: Part[] | Box[], dims: [number, number, number], siz
     for (let k = 0; k < n * 3; k += 3) {
       let touched = false;
       if (pos[k + 1] < pad) { pos[k + 1] = pad; touched = true; }
+      // on a model: resting on its surface, smooth from point to point (not stepped like the columns under it)
+      const fy = field ? fieldAt(field, pos[k], pos[k + 2]) : undefined;
+      if (fy !== undefined && fy > 0.02 && pos[k + 1] < fy + pad + 0.02 && pos[k + 1] > fy - 0.1) { pos[k + 1] = fy + pad + 0.02; touched = true; }
       for (const b of boxes) {
         const x = pos[k], y = pos[k + 1], z = pos[k + 2];
         if (x <= b.min[0] - pad || x >= b.max[0] + pad || y <= b.min[1] - pad || y >= b.max[1] + pad || z <= b.min[2] - pad || z >= b.max[2] + pad) continue;
@@ -209,8 +235,8 @@ export function drape(parts: Part[] | Box[], dims: [number, number, number], siz
         const opts: [number, number][] = [[0, b.min[0] - pad - x], [0, b.max[0] + pad - x], [1, b.min[1] - pad - y], [1, b.max[1] + pad - y], [2, b.min[2] - pad - z], [2, b.max[2] + pad - z]];
         let best = opts[0];
         for (const o of opts) if (Math.abs(o[1]) < Math.abs(best[1])) best = o;
-        // over a column and not far into it: onto its top (the cloth rests on the model's surface, doesn't slip off a step)
-        if (b.col && x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && y > b.max[1] - 0.08) best = opts[3];
+        // a column of a model, near its top: the smooth surface above deals with it, not the column's square edges
+        if (b.col && field && x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && y > b.max[1] - 0.1) continue;
         pos[k + best[0]] += best[1];
         touched = true;
       }
