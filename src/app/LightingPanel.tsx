@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
-import type { Lamp, LampFixture } from '../db/schema';
+import { newId, type Lamp, type LampFixture } from '../db/schema';
+import { pasteLamp } from '../lib/clipboard';
 import { Seg } from './PieceOptions';
 import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode, FLOOD_TILT, STAKE_TILT } from '../lib/lamps';
 import { NumberField } from './NumberField';
@@ -378,7 +379,10 @@ export function SelectedLamp({ lamp }: { lamp: Lamp }) {
       {placing && <p className="note">{FIXTURES[lamp.fixture ?? 'bulb'].hint}{lamp.fixture === 'string' ? '.' : ' to put it there.'}</p>}
       <LampName key={lamp.id} lamp={lamp} />
       <LampControls lamp={lamp} />
-      <div className="btnrow"><button className="pill mini" onClick={() => v.removeLamp(lamp.id)}>Remove light</button></div>
+      <div className="btnrow">
+        <button className="pill mini" title="A copy beside it (or Cmd/Ctrl+C, then Cmd/Ctrl+V)" onClick={() => v.putLamp(pasteLamp(lamp, 1, usePlan.getState().plan?.angle ?? 0, newId()))}>Duplicate</button>
+        <button className="pill mini" onClick={() => v.removeLamp(lamp.id)}>Remove light</button>
+      </div>
     </>
   );
 }

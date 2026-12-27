@@ -19,6 +19,7 @@ import { DevMode } from './DevMode';
 import { useEditKeys } from './useEditKeys';
 import { Rendering } from './Rendering';
 import { VIEW_ONLY } from '../lib/shareHouse';
+import { ViewPad } from './ViewPad';
 
 /** Is the window wide enough for the plan and elevation to sit beside the open panel? */
 function useWide() {
@@ -99,6 +100,7 @@ export function App() {
       <main id="view">
         <Viewport onMessage={setMessage} />
         {message && mode === '3d' && <div id="status" role="status"><span>{message}</span></div>}
+        {mode === '3d' && <ViewPad />}
       </main>
       {mode === 'plan' && plan && <PlanEditor />}
       {mode === 'elevation' && plan && <ElevationView />}

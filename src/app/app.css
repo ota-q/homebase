@@ -350,6 +350,10 @@ a.pill.disabled { opacity: .4; pointer-events: none; }
 .card3d dd { margin: 0; white-space: nowrap; }
 .card3d button { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer; }
 .card3d small { display: block; margin-top: 4px; }
+.card3d button:disabled { opacity: .4; cursor: default; }
+/* the padlock before a piece's name: faint while unlocked, warm and filled while locked */
+.card3d button.lock { padding: 2px 6px; margin-right: 6px; display: inline-flex; align-items: center; color: var(--mute); }
+.card3d button.lock[aria-pressed="true"] { color: #1a1208; background: #ffc27a; border-color: #ffc27a; }
 .numfield .scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 .numfield > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
 .numfield em { font-style: normal; color: var(--mute); font-size: 12px; }
@@ -406,3 +410,15 @@ div:has(> .card3d), div:has(> .chip3d) { pointer-events: none; }
 @keyframes rp-draw { 0% { stroke-dashoffset: 400; } 45%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -400; } }
 @keyframes rp-scan { from { transform: translateY(18px); } to { transform: translateY(142px); } }
 @media (prefers-reduced-motion: reduce) { #rendering .lines path { stroke-dashoffset: 0; } }
+
+/* the view pad: bottom right over the 3D view, slide (a cross of arrows), then turn, tilt and zoom in pairs */
+.viewpad { position: fixed; right: 14px; bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); z-index: 18; display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 14px; background: rgba(16, 18, 22, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+.viewpad button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); cursor: pointer; touch-action: none; }
+.viewpad button:active { background: #ffc27a; color: #1a1208; border-color: #ffc27a; }
+.viewpad .dpad { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 2px; }
+.viewpad .dpad .up { grid-area: 1 / 2; } .viewpad .dpad .left { grid-area: 2 / 1; } .viewpad .dpad .right { grid-area: 2 / 3; } .viewpad .dpad .down { grid-area: 3 / 2; }
+.viewpad .pairs { display: grid; grid-template-columns: repeat(2, 30px); gap: 4px; }
+/* a model's parts, to pick which glow: small toggles that wrap */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.chips .chip { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--mute); border-radius: 999px; padding: 2px 8px; font: inherit; font-size: 11px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips .chip[aria-pressed="true"] { color: #1a1208; background: #ffc27a; border-color: #ffc27a; }

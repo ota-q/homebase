@@ -55,6 +55,8 @@ interface ViewState {
   looks: LightingLook[];
   set: (patch: Partial<Pick<ViewState, Settable>>) => void;
   addLamp: (position: [number, number, number]) => void;
+  /** Put in a light made elsewhere (a pasted copy) and pick it. */
+  putLamp: (l: Lamp) => void;
   updateLamp: (id: string, patch: Partial<Lamp>) => void;
   removeLamp: (id: string) => void;
   saveLook: () => void;
@@ -130,6 +132,7 @@ export const useView = create<ViewState>()(
       lamps: [makeLamp([1.5, 1.2, -1.4], 1, true)],
       looks: [],
       set: (patch) => set(patch),
+      putLamp: (l) => set((s) => ({ ...withLamps(s, [...s.lamps, l], true), selectedLamp: l.id })),
       addLamp: (position) =>
         set((s) => {
           const shadows = s.lamps.filter((x) => x.castShadow).length < MAX_SHADOW_LAMPS;

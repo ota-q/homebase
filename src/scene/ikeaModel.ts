@@ -23,6 +23,24 @@ export async function fetchIkea(path: string): Promise<Response> {
   return res;
 }
 
+/**
+ * Uploaded models are read and unpacked a few at a time: a shared house can have dozens, each with big pictures,
+ * and all at once is more than a phone's memory (or the site's host) takes, and they'd fail to boxes.
+ */
+const OWN_AT_ONCE = 3;
+let ownBusy = 0;
+const ownWaiting: (() => void)[] = [];
+async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+  if (ownBusy >= OWN_AT_ONCE) await new Promise<void>((go) => ownWaiting.push(go));
+  ownBusy++;
+  try {
+    return await job();
+  } finally {
+    ownBusy--;
+    ownWaiting.shift()?.();
+  }
+}
+
 /** An uploaded model's file: from this browser, or (on a shared house's page) from beside the site. */
 async function ownModelBytes(blobId: string): Promise<ArrayBuffer> {
   if (!VIEW_ONLY) {
@@ -68,9 +86,12 @@ function shrink(t: THREE.Texture | null | undefined) {
 export function loadIkeaModel(id: string): Promise<IkeaModel> {
   let p = models.get(id);
   if (!p) {
-    p = (async () => {
+    const parse = async () => {
       const buf = isOwn(id) ? await ownModelBytes(blobOf(id)) : await (await fetchIkea(modelPath(id))).arrayBuffer();
-      const gltf = await loader.parseAsync(buf, '');
+      return loader.parseAsync(buf, '');
+    };
+    p = (async () => {
+      const gltf = isOwn(id) ? await oneAtATime(parse) : await parse();
       const inner = gltf.scene;
       inner.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
@@ -100,10 +121,16 @@ export function useIkeaModel(id: string | undefined): IkeaModel | null | undefin
   const [m, setM] = useState<IkeaModel | null | undefined>(undefined);
   useEffect(() => {
     if (!id) return setM(undefined);
-    let live = true;
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
     setM(undefined);
-    loadIkeaModel(id).then((x) => live && setM(x), () => live && setM(null));
-    return () => { live = false; };
+    // a load that fails (the site busy, the network dropping, memory short) is tried twice more before it shows as a box
+    const tryLoad = (left: number) => loadIkeaModel(id).then((x) => live && setM(x), () => {
+      if (!live) return;
+      if (left > 0) timer = setTimeout(() => tryLoad(left - 1), (3 - left) * 3000 + 2000);
+      else setM(null);
+    });
+    tryLoad(2);
+    return () => { live = false; clearTimeout(timer); };
   }, [id]);
   return m;
 }

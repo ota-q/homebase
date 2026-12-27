@@ -73,6 +73,47 @@ function fitted(m: IkeaModel, size: [number, number, number], pose: Pose): Surfa
   return { c, a: s.a };
 }
 
+/** The middle of a model's parts with these material names, where the piece is drawn (undefined if it has none). */
+export function partsCentre(m: IkeaModel, names: string[], size: [number, number, number], pose: Pose): [number, number, number] | undefined {
+  m.root.updateMatrixWorld(true);
+  const want = new Set(names), box = new THREE.Box3(), part = new THREE.Box3();
+  m.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (!mats.some((x) => want.has(x.name))) return;
+    mesh.geometry.computeBoundingBox();
+    box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld));
+  });
+  if (box.isEmpty()) return undefined;
+  const c = box.getCenter(new THREE.Vector3());
+  return posed([c.x, c.y, c.z], m.size, size, pose);
+}
+
+/** The names of a model's materials, each once, in the order they're met: its parts, to pick which glow. */
+export function modelMaterials(m: IkeaModel): string[] {
+  const out: string[] = [];
+  m.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh) for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (x.name && !out.includes(x.name)) out.push(x.name);
+  });
+  return out;
+}
+
+/** The parts of a model that look like they give light: glowing ones, or named as a bulb, LED, lamp, light or glow. */
+export function lightParts(m: IkeaModel): string[] {
+  const out: string[] = [];
+  m.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const x of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
+      const lit = (x.emissive && x.emissive.getHex() !== 0) || /\b(bulb|led|leds|lamp|light|glow|neon|filament|diffuser)\b/i.test(x.name.replace(/[_-]/g, ' '));
+      if (x.name && lit && !out.includes(x.name)) out.push(x.name);
+    }
+  });
+  return out;
+}
+
 const backs = new WeakMap<IkeaModel, boolean>();
 /**
  * Whether a model lies on its back: flatter than it is deep, with a good share of it on its underside (the plate that
@@ -100,9 +141,16 @@ export function PieceLightRig({ f, selected }: { f: Furniture; selected?: boolea
   // an IKEA lamp's lights go where its model has its shade or head, once the model is in
   const rig = useMemo(() => {
     if (!kind || !f.screenOn) return [];
-    const r = lightRig(kind, f.size, lampHeads(kind, f));
-    return m ? snapRig(kind, r, f.size, fitted(m, f.size, ikeaPose(f, onBack(m)))) : r;
-  }, [kind, f.size, f.name, f.screenOn, m]);
+    let r = lightRig(kind, f.size, lampHeads(kind, f));
+    const pose = m ? ikeaPose(f, onBack(m)) : undefined;
+    // parts picked to glow: the light comes from them (its sources moved together so their middle is theirs)
+    const from = m && f.glowParts?.length ? partsCentre(m, f.glowParts, f.size, pose) : undefined;
+    if (from && r.length) {
+      const c = r.reduce((a, e) => [a[0] + e.at[0] / r.length, a[1] + e.at[1] / r.length, a[2] + e.at[2] / r.length], [0, 0, 0]);
+      r = r.map((e) => ({ ...e, at: [e.at[0] + from[0] - c[0], e.at[1] + from[1] - c[1], e.at[2] + from[2] - c[2]] as [number, number, number] }));
+    } else if (m) r = snapRig(kind, r, f.size, fitted(m, f.size, pose));
+    return f.lightColor ? r.map((e) => ({ ...e, color: f.lightColor })) : r;
+  }, [kind, f.size, f.name, f.screenOn, m, f.glowParts, f.lightColor]);
   if (!kind || !f.screenOn) return null;
   return (
     <group>

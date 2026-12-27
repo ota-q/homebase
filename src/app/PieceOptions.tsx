@@ -3,6 +3,9 @@ import { modelParts, WOODS, type WoodPart } from '../lib/modelParts';
 import { SEATS, THROW_STYLES, type ThrowStyle } from '../lib/drape';
 import { VENT_DEFAULT, VENTS, type VentKind } from '../lib/vents';
 import { isOwn } from '../lib/ownModels';
+import { useIkeaModel } from '../scene/ikeaModel';
+import { lightParts, modelMaterials } from '../scene/PieceLightRig';
+import { LIGHT_COLORS } from '../lib/lamps';
 import { Fragment, useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
@@ -424,19 +427,54 @@ export function Seg<K extends string>({ label, value, options, onPick }: { label
 /** A lamp's switch, and (IKEA's lamps) what kind of light it throws, in case its product name misleads. */
 function LightOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const kind = pieceLight(piece);
-  if (!kind) return null;
+  const m = useIkeaModel(piece.ikea);
+  // any 3D model can be made to give light: a lamp, a grow light, a sign, a lit-up toy
+  if (!kind && !piece.ikea) return null;
+  const parts = m ? modelMaterials(m) : [], glowing = piece.glowParts ?? [];
   return (
     <>
-      <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       {piece.ikea && (
         <>
-          <div className="seglabel">Throws light as</div>
-          <select aria-label="Throws light as" value={kind} onChange={(e) => edit({ light: e.target.value as PieceLight })}>
+          <div className="seglabel">Gives light</div>
+          <select aria-label="Gives light" value={kind ?? ''} onChange={(e) => {
+            const k = e.target.value as PieceLight | '';
+            if (!k) return edit({ light: undefined, screenOn: undefined, glowParts: undefined, lightColor: undefined });
+            // made a light: on, glowing from the parts that look like they give it (picked below to change)
+            edit({ light: k, screenOn: true, ...(!piece.glowParts && m ? { glowParts: lightParts(m).length ? lightParts(m) : undefined } : {}) });
+          }}>
+            {(piece.shape !== 'lamp' || isOwn(piece.ikea)) && <option value="">No light</option>}
             {(Object.keys(PIECE_LIGHTS) as PieceLight[]).map((k) => <option key={k} value={k}>{PIECE_LIGHTS[k].label.split(':')[0]}</option>)}
           </select>
         </>
       )}
-      {!compact && <p className="note">{PIECE_LIGHTS[kind].label}. Pick the lamp to see its beams.</p>}
+      {kind && <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />}
+      {kind && piece.ikea && parts.length > 1 && (
+        <>
+          <div className="seglabel">Glows from</div>
+          <div className="chips">
+            {parts.map((n) => {
+              const on = glowing.includes(n);
+              return <button key={n} className="chip" aria-pressed={on} title={on ? 'Glows while it\'s on: tap to stop' : 'Tap to make it glow and give the light'} onClick={() => {
+                const next = on ? glowing.filter((x) => x !== n) : [...glowing, n];
+                edit({ glowParts: next.length ? next : undefined });
+              }}>{n}</button>;
+            })}
+          </div>
+        </>
+      )}
+      {kind && piece.ikea && (
+        <>
+          <div className="seglabel">Light colour</div>
+          <div className="swatches">
+            <button className={'sw' + (!piece.lightColor ? ' active' : '')} style={{ background: '#ffe2b8' }} title="Warm white (or its own)" aria-label="Warm white light" onClick={() => edit({ lightColor: undefined })} />
+            {[['Daylight', '#f4f7ff'], ...LIGHT_COLORS].map(([name, c]) => (
+              <button key={c} className={'sw' + (piece.lightColor === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} light`} onClick={() => edit({ lightColor: c })} />
+            ))}
+            <label className="sw custom" title="Any colour"><input type="color" aria-label="Light colour" value={piece.lightColor ?? '#ffe2b8'} onChange={(e) => edit({ lightColor: e.target.value })} /></label>
+          </div>
+        </>
+      )}
+      {kind && !compact && <p className="note">{PIECE_LIGHTS[kind].label}.{piece.ikea ? ' The light comes from the parts picked under Glows from (none: from where its kind puts it).' : ''} Pick it to see its beams.</p>}
     </>
   );
 }

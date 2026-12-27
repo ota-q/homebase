@@ -82,7 +82,9 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
     return c;
   }, [m, gl, f.ikea]);
   useEffect(() => {
-    let selfLit = false;
+    // parts picked to glow (its bulb, its LEDs): those glow, in the light's colour, and nothing else
+    const picked = f.glowParts?.length ? new Set(f.glowParts) : undefined, lit = new THREE.Color(f.lightColor ?? '#ffe9c8');
+    let selfLit = !!picked;
     root?.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (x.userData.glow) selfLit = true;
@@ -95,7 +97,9 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         if (!y.isMeshStandardMaterial) continue;
         // a plain-coloured model takes the piece's colour
         if (f.tinted && !y.map) y.color.set(f.color);
-        const own = y.userData.glow as { color: THREE.Color; map: THREE.Texture | null; intensity: number } | undefined;
+        const own = picked
+          ? (picked.has(y.name) ? { color: lit, map: (y.userData.glow as { map?: THREE.Texture | null } | undefined)?.map ?? null, intensity: 1.6 } : undefined)
+          : y.userData.glow as { color: THREE.Color; map: THREE.Texture | null; intensity: number } | undefined;
         // its own glowing parts light up while it's on; a model with none (IKEA's) glows a little all over instead
         const map = glow ? (selfLit ? own?.map ?? null : y.map) : null;
         if (y.emissiveMap !== map) { y.emissiveMap = map; y.needsUpdate = true; }
@@ -107,7 +111,7 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         y.envMapIntensity = (0.12 + 0.6 * day) * (0.15 + 0.85 * metal);
       }
     });
-  }, [root, glow, day, f.tinted, f.color]);
+  }, [root, glow, day, f.tinted, f.color, f.glowParts, f.lightColor]);
   // a model's own parts given their own wood or cloth (a bed's frame, headboard, sheet, pillows and duvet)
   useEffect(() => { if (root) dressParts(root, f); }, [root, f.ikea, f.woods, f.fabrics]);
   useEffect(() => () => root?.traverse((o) => {

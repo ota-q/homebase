@@ -39,7 +39,7 @@ import { ShadowBudget } from './ShadowBudget';
 import { ScanModel } from './ScanModel';
 import { CleanModel } from './CleanModel';
 import { FurniturePiece } from './FurnitureModel';
-import { cameraRef } from './cameraRef';
+import { cameraRef, controlsRef } from './cameraRef';
 import { copyOf } from '../lib/clipboard';
 
 const TARGET: [number, number, number] = [0, 0.8, 0];
@@ -72,6 +72,7 @@ function Framer({ frameKey, content }: { frameKey: number; content: React.RefObj
 
 function ShareCamera() {
   cameraRef.current = useThree((s) => s.camera);
+  controlsRef.current = useThree((s) => s.controls) as unknown as typeof controlsRef.current;
   return null;
 }
 
@@ -168,7 +169,11 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         const lampId = lampUnder(first.object), t = useTool.getState();
         // a picked string light's anchor drags at once, at its own height
         if (lampId && typeof first.object.userData.anchor === 'number' && !t.lampPlacing) return dragAnchor(plan, lampId, first.object.userData.anchor as number, controls);
-        if (lampId && !t.lampPlacing && !t.armed) return holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
+        if (lampId && !t.lampPlacing && !t.armed) {
+          // a locked light is picked, not moved: a press on it turns the view as anywhere else
+          if (useView.getState().lamps.find((l) => l.id === lampId)?.locked) return;
+          return holdThen(ev, () => dragLamp(ev, plan, lampId, first.point.y, controls));
+        }
       }
       // a door, window or mirror: the picked one drags at once, another once it's held a moment
       if (plan && ITEM_LOOKS.includes(first.object.userData.material) && !useTool.getState().armed && !useTool.getState().lampPlacing) {
@@ -191,6 +196,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         if (hitSt) holdThen(ev, () => dragStair(ev, plan, hitSt, controls));
         return;
       }
+      // a locked piece stays put: the press turns the view as anywhere else
+      if (f.locked) return;
       // a press only grabs the piece once it's held still a moment: a quick drag moves the view instead
       holdThen(ev, () => grabPiece(ev, plan, f, controls));
     };
@@ -425,6 +432,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       if (el.closest('input, textarea, select, [contenteditable]')) return;
       const p = usePlan.getState().plan;
       if (!p) return;
+      // a locked piece: no moving, turning or deleting it from the keyboard
+      if (sel.locked && (e.key === 'Delete' || e.key === 'Backspace' || e.key.startsWith('Arrow') || e.key === 'r' || e.key === 'R')) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         usePlan.getState().change({ ...p, furniture: (p.furniture ?? []).filter((x) => x.id !== sel.id) });
@@ -528,6 +537,7 @@ function LampLayer() {
       const el = e.target as HTMLElement;
       if (el.closest('input, textarea, select, [contenteditable]')) return;
       const v = useView.getState(), p = usePlan.getState().plan;
+      if (lamp.locked && (e.key === 'Delete' || e.key === 'Backspace' || e.key.startsWith('Arrow') || ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey))) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         v.removeLamp(lamp.id);
@@ -561,7 +571,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-        <div className="row"><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
+        <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><b>{l.name}</b><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           {l.fixture === 'string' ? (
             <>
@@ -570,19 +580,31 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
             </>
           ) : (
             <>
-              <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
-              <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
-              <button aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
+              <button aria-label={`Turn left ${snap}°`} disabled={!!l.locked} onClick={() => turn(snap)}>⟲</button>
+              <button aria-label={`Turn right ${snap}°`} disabled={!!l.locked} onClick={() => turn(-snap)}>⟳</button>
+              <button aria-pressed={!!placing} disabled={!!l.locked} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Tap a spot…' : 'Move'}</button>
             </>
           )}
           <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
           <button aria-label={`Delete ${l.name}`} onClick={() => useView.getState().removeLamp(l.id)}>Delete</button>
         </div>
-        {!ceilingFixed(l) && <div className="row" style={{ marginTop: 6 }}><LampLift lamp={l} /></div>}
+        {!ceilingFixed(l) && !l.locked && <div className="row" style={{ marginTop: 6 }}><LampLift lamp={l} /></div>}
         {more && <div className="cardopts"><LampControls lamp={l} card /></div>}
-        <small className="mute">{l.fixture === 'string' ? (placing ? 'Tap each spot it\'s fixed to, then Done' : 'Drag an orange anchor to move it; hold the string a moment, then drag to move it all') : 'Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap'}</small>
+        <small className="mute">{l.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : l.fixture === 'string' ? (placing ? 'Tap each spot it\'s fixed to, then Done' : 'Drag an orange anchor to move it; hold the string a moment, then drag to move it all') : 'Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap'}</small>
       </div>
     </Html>
+  );
+}
+
+/** A padlock: locks a piece or light in place, or unlocks it. */
+function LockToggle({ locked, name, onToggle }: { locked: boolean; name: string; onToggle: () => void }) {
+  return (
+    <button className="lock" aria-pressed={locked} aria-label={locked ? `Unlock ${name}` : `Lock ${name} in place`} title={locked ? 'Locked: tap to unlock' : 'Lock it in place'} onClick={onToggle}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" />
+        <path d={locked ? 'M5 7V5a3 3 0 0 1 6 0v2' : 'M5 7V5a3 3 0 0 1 5.6-1.5'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </button>
   );
 }
 
@@ -600,15 +622,15 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-        <div className="row"><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
+        <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><b>{f.name}</b><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
           <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
           <dt>Nearest wall</dt><dd>{gap === undefined ? 'not in a room' : gap <= AGAINST ? 'against it' : L(gap)}</dd>
         </dl>
         <div className="row">
-          <button aria-label={`Turn left ${snap}°`} onClick={() => turn(snap)}>⟲</button>
-          <button aria-label={`Turn right ${snap}°`} onClick={() => turn(-snap)}>⟳</button>
+          <button aria-label={`Turn left ${snap}°`} disabled={!!f.locked} onClick={() => turn(snap)}>⟲</button>
+          <button aria-label={`Turn right ${snap}°`} disabled={!!f.locked} onClick={() => turn(-snap)}>⟳</button>
           {f.shape === 'fridge' && f.variant === 'panel' && (['fridge', 'freezer'] as const).map((d) => {
             const open = (f.opened ?? []).includes(d);
             return <button key={d} aria-pressed={open} onClick={() => set({ opened: toggleDoor(f.opened, d, !open) })}>{(open ? 'Shut ' : 'Open ') + d}</button>;
@@ -624,7 +646,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
           <button aria-label={`Delete ${f.name}`} onClick={() => { change({ ...plan, furniture: (plan.furniture ?? []).filter((x) => x.id !== f.id) }); useTool.getState().set({ selected: undefined }); }}>Delete</button>
         </div>
         {more && <div className="cardopts"><PieceOptions piece={f} edit={set} compact /></div>}
-        <small className="mute">Hold it a moment, then drag to move it, or use the arrow keys</small>
+        <small className="mute">{f.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : 'Hold it a moment, then drag to move it, or use the arrow keys'}</small>
       </div>
     </Html>
   );

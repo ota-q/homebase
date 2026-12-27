@@ -1,3 +1,4 @@
+import type { Lamp } from '../db/schema';
 import type { Floorplan } from './floorplan';
 import { newFurnitureId, type Furniture } from './furniture';
 import { moveWithin, roomAt } from './furnitureMove';
@@ -22,4 +23,20 @@ export function pasteInto(plan: House, f: Furniture, times: number): { plan: Hou
   const level = Math.min(f.level, Math.max(0, plan.levels.length - 1));
   const piece = copyOf(plan, { ...f, level }, to);
   return { plan: { ...plan, furniture: [...(plan.furniture ?? []), piece] }, id: piece.id };
+}
+
+/**
+ * A pasted light: the copied one with its own id, a step further along each time. A light facing a way (a sconce on
+ * a wall, a strip) steps along beside itself, so it stays on its wall; any other along the plan's own axes.
+ */
+export function pasteLamp(l: Lamp, times: number, planAngle: number, id: string): Lamp {
+  const step = 0.3 * times;
+  const [dx, dz] = l.yaw !== undefined ? [Math.cos(l.yaw) * step, -Math.sin(l.yaw) * step] : [step * (Math.cos(planAngle) - Math.sin(planAngle)), step * (Math.sin(planAngle) + Math.cos(planAngle))];
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  const name = /\(copy( \d+)?\)$/.test(l.name) ? l.name : `${l.name} (copy)`;
+  return {
+    ...structuredClone(l), id, name,
+    position: [r(l.position[0] + dx), l.position[1], r(l.position[2] + dz)],
+    ...(l.target ? { target: [r(l.target[0] + dx), l.target[1], r(l.target[2] + dz)] as [number, number, number] } : {}),
+  };
 }

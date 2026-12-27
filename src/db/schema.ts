@@ -70,6 +70,8 @@ export interface Lamp {
   flow?: number;
   /** Candles and salt lamps: put out / switched off (unset: lit). */
   off?: boolean;
+  /** Locked in place: it can't be dragged, nudged, turned or moved until it's unlocked. */
+  locked?: boolean;
   /** Colour-changing lights: fading slowly round every colour, rather than one. */
   fade?: boolean;
   /** Candles: a pillar, a taper in a holder, or a tea light. */

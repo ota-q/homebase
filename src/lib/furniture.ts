@@ -135,10 +135,16 @@ export interface Furniture {
   /** Pictures: the image in the frame (a small data URL), else a made-up painting. */
   art?: string;
   /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). Lamps: lit. */
+  /** Locked in place: it can't be dragged, nudged or turned until it's unlocked (its look can still change). */
+  locked?: boolean;
   screenOn?: boolean;
   /** A night light inside it (a glowing humidifier): its colour (#rrggbb); unset, it's off. */
   glow?: string;
   /** A lamp's kind of light (IKEA's lamps): how it throws its light. */
+  /** A 3D model's parts (material names) that glow while it's on: its bulb, LEDs or shade. The light comes from them. */
+  glowParts?: string[];
+  /** The colour of the light it gives (#rrggbb), instead of its own or warm white. */
+  lightColor?: string;
   light?: PieceLight;
   media?: string;
   /** An LED matrix sign: the words it shows, their colour ('rainbow' or unset: a colour per letter), and whether they scroll. */
@@ -437,6 +443,10 @@ export interface FurnitureType {
   screenOn?: boolean;
   fringe?: boolean;
   glow?: string;
+  /** A 3D model's parts (material names) that glow while it's on: its bulb, LEDs or shade. The light comes from them. */
+  glowParts?: string[];
+  /** The colour of the light it gives (#rrggbb), instead of its own or warm white. */
+  lightColor?: string;
   light?: PieceLight;
   media?: string;
   seats?: number;
@@ -634,6 +644,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     ...(type.finish ? { finish: type.finish } : {}), ...(type.top ? { top: { ...type.top } } : {}), ...(type.frontRows ? { frontRows: type.frontRows.map((r) => ({ ...r })) } : {}), ...(type.hinges ? { hinges: [...type.hinges] } : {}), ...(type.shelves ? { shelves: { ...type.shelves } } : {}), ...(type.variant ? { variant: type.variant } : {}), ...(type.seats ? { seats: type.seats } : {}), ...(type.faucet ? { faucet: type.faucet } : {}), ...(type.handle ? { handle: type.handle } : {}), ...(type.hang ? { hang: type.hang } : {}), ...(type.fabrics ? { fabrics: type.fabrics } : {}), ...(type.pot ? { pot: type.pot } : {}), ...(type.pile ? { pile: type.pile } : {}), ...(type.mask ? { mask: type.mask } : {}), ...(type.doors ? { doors: type.doors } : {}), ...(type.rows ? { rows: type.rows } : {}), ...(type.ikea ? { ikea: type.ikea } : {}), ...(type.tinted ? { tinted: true } : {}), ...(type.lie ? { lie: type.lie } : {}), ...(type.roll ? { roll: type.roll } : {}), ...(type.pitch ? { pitch: type.pitch } : {}), ...(type.hinge ? { hinge: type.hinge } : {}),
     ...(type.glow ? { glow: type.glow } : {}), ...(type.fringe ? { fringe: true } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
+    ...(type.glowParts ? { glowParts: [...type.glowParts] } : {}), ...(type.lightColor ? { lightColor: type.lightColor } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
 }
