@@ -86,7 +86,8 @@ export function FurniturePanel() {
   const [source, setSource] = useState<'ours' | 'lights' | 'ikea'>('ours');
   // lamps and anything else that gives light are on the Lighting tab; the rest on Furniture
   const lighting = source === 'lights';
-  const shown = searchCatalog(catalog, query).filter((t) => !!pieceLight(t) === lighting);
+  // a plant under its own grow light is furniture and a light: it's on both tabs
+  const shown = searchCatalog(catalog, query).filter((t) => !!pieceLight(t) === lighting || (t.shape === 'plant' && !!pieceLight(t)));
   const stairs = lighting ? [] : STAIR_ENTRIES.filter((c) => matches(c.name + ' stairs', query));
   // lights are placed from the same list, in among the furniture by name
   const v = useView(), placing = useTool((s) => s.lampPlacing);
