@@ -7,7 +7,9 @@ import type { Furniture } from '../lib/furniture';
 import { useIkeaModel } from './ikeaModel';
 import { ikeaPose } from '../lib/pieceLight';
 import { onBack } from './PieceLightRig';
-import { roomEnv } from './finishTextures';
+import { finishTexture, roomEnv } from './finishTextures';
+import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
+import { modelParts, partOf } from '../lib/modelParts';
 import { useDaylight } from './Lighting';
 
 const shares = new WeakMap<object, number>();
@@ -62,6 +64,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         if (y.emissive.getHex() !== 0) y.userData.glow = { color: y.emissive.clone(), map: y.emissiveMap, intensity: y.emissiveIntensity };
         // a see-through sheet that's only glow (a neon sign's light thrown on the wall behind it): shown only while lit
         if (y.transparent && y.emissiveMap && y.map && /spill|glow|halo/i.test(y.name)) y.userData.spill = true;
+        // how it came, for a part given its own look to go back to
+        y.userData.orig = { color: y.color.clone(), map: y.map, roughness: y.roughness, transparent: y.transparent, opacity: y.opacity };
         // its own ambient occlusion (from the model), at full strength
         if (y.aoMap) y.aoMapIntensity = 1;
       }
@@ -104,6 +108,8 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
       }
     });
   }, [root, glow, day, f.tinted, f.color]);
+  // a model's own parts given their own wood or cloth (a bed's frame, headboard, sheet, pillows and duvet)
+  useEffect(() => { if (root) dressParts(root, f); }, [root, f.ikea, f.woods, f.fabrics]);
   useEffect(() => () => root?.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((x) => x.dispose());
@@ -125,6 +131,45 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
   // a wall lamp stored lying on its back is stood up, its back to the wall
   if (pose === 'stood') return <group position={[0, H / 2, -D / 2]} rotation={[Math.PI / 2, 0, 0]}><primitive object={root} scale={[W / mw, D / mh, H / md]} /></group>;
   return <primitive object={root} scale={s} />;
+}
+
+/**
+ * Each part of a model that can be changed (see MODEL_PARTS) in its chosen look: a wood finish or paint; a cloth's
+ * colour, weave and pattern (the model's own folds and creases kept). A part left alone keeps the model's own look.
+ */
+function dressParts(root: THREE.Object3D, f: Furniture) {
+  const parts = modelParts(f.ikea);
+  if (!parts) return;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const x of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const y = x as THREE.MeshStandardMaterial, orig = y.userData.orig as { color: THREE.Color; map: THREE.Texture | null; roughness: number; transparent: boolean; opacity: number } | undefined;
+      const which = orig && partOf(parts, y.name);
+      if (!which || !orig) continue;
+      let map: THREE.Texture | null = orig.map, bump: THREE.Texture | null = null, bumpScale = 1, roughness = orig.roughness, opacity = orig.opacity, transparent = orig.transparent;
+      const color = orig.color.clone();
+      if ('wood' in which) {
+        const w = f.woods?.[which.wood];
+        if (w?.finish) { map = finishTexture(w.finish); color.set('#ffffff'); roughness = 0.55; }
+        else if (w?.color) { map = null; color.set(w.color); roughness = 0.5; }
+      } else {
+        const tx = f.fabrics?.[which.fabric];
+        if (tx && (tx.color || tx.weave || (tx.motif && tx.motif !== 'plain'))) {
+          const L = WEAVE_LOOK[tx.weave ?? 'cotton'], cloth = clothMaps(L.cloth, [L.per, L.per]);
+          const base = tx.color ?? parts.fabric.find((p) => p.part === which.fabric)!.color, motif = tx.motif && tx.motif !== 'plain' ? tx.motif : undefined;
+          // the model's UVs run in metres, like a drawn piece's boxes: the weave and pattern come out the same size
+          map = motif ? motifTexture(motif, base, tx.ink ?? '#2b2d31') : cloth.map;
+          color.set(motif ? '#ffffff' : base);
+          bump = cloth.bump; bumpScale = L.bump; roughness = L.roughness;
+          transparent = L.opacity < 1; opacity = L.opacity;
+        }
+      }
+      if (y.map !== map || y.bumpMap !== bump || y.transparent !== transparent) y.needsUpdate = true;
+      Object.assign(y, { map, bumpMap: bump, bumpScale, roughness, transparent, opacity, depthWrite: !transparent });
+      y.color.copy(color);
+    }
+  });
 }
 
 /** The box round a piece, not drawn, for taps and presses to land on. */

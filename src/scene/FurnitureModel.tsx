@@ -117,7 +117,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const projecting = f.shape === 'projector' && !!f.screenOn;
   // pictures printed on textiles (a duvet's top, a pillow's face)
   const prints: Record<FabricPart, THREE.Texture | null> = {
-    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined), throw: null,
+    duvet: useArt(f.fabrics?.duvet?.image || undefined), pillows: useArt(f.fabrics?.pillows?.image || undefined), cushion: useArt(f.fabrics?.cushion?.image || undefined), headboard: useArt(f.fabrics?.headboard?.image || undefined), throw: null, sheet: null,
   };
   // the plain parts, drawn together: one mesh for each look, each part in its own colour (see batchParts)
   const batch = useMemo(() => {

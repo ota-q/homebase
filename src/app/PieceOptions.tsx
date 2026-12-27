@@ -1,4 +1,5 @@
 import { usePlan } from '../store/usePlan';
+import { modelParts, WOODS, type WoodPart } from '../lib/modelParts';
 import { THROW_STYLES, type ThrowStyle } from '../lib/drape';
 import { VENT_DEFAULT, VENTS, type VentKind } from '../lib/vents';
 import { isOwn } from '../lib/ownModels';
@@ -474,6 +475,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         {piece.tinted && <label className="num">Colour<input type="color" aria-label="Colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>}
       </div>
       <LightOptions piece={piece} edit={edit} compact={compact} />
+      {modelParts(piece.ikea) && <ModelPartOptions piece={piece} edit={edit} compact={compact} />}
       {!isOwn(piece.ikea) && ikeaDoored(piece) && (
         <>
           <Seg<"model" | "drawn"> label="Doors" value="model" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'drawn' && edit(ikeaDrawn(piece, true))} />
@@ -803,15 +805,48 @@ function ClothOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; 
 }
 
 /** One textile (a duvet, the pillows, a cushion cover): its colour, a pattern in a second colour, or a picture on its face. */
-function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean }) {
+/**
+ * A model whose parts each take their own look (a made bed): each wooden part's finish or paint, and each cloth
+ * part's colour, weave and pattern.
+ */
+function ModelPartOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+  const parts = modelParts(piece.ikea)!;
+  return (
+    <>
+      {(Object.keys(parts.wood) as WoodPart[]).map((k) => {
+        const w = piece.woods?.[k] ?? {}, own = parts.wood[k]!.color, name = WOODS[k];
+        const set = (v: { finish?: Finish; color?: string } | undefined) => edit({ woods: { ...(piece.woods ?? {}), [k]: v } });
+        return (
+          <div key={k}>
+            <div className="seglabel">{name}</div>
+            <div className="swatches">
+              <button className={'sw' + (!w.finish && !w.color ? ' active' : '')} style={{ background: own }} title="As it comes" aria-label={`${name}: as it comes`} onClick={() => set(undefined)}>∅</button>
+              {(Object.keys(FINISHES) as Finish[]).filter((f) => FINISHES[f].kind === 'wood').map((f) => (
+                <button key={f} className={'sw fin fin-' + f + (w.finish === f ? ' active' : '')} style={{ background: FINISHES[f].base }} title={FINISHES[f].label} aria-label={`${name}: ${FINISHES[f].label}`} onClick={() => set({ finish: f })} />
+              ))}
+              {PAINTS.slice(0, 6).map(([n, c]) => <button key={c} className={'sw' + (!w.finish && w.color === c ? ' active' : '')} style={{ background: c }} title={`Painted ${n.toLowerCase()}`} aria-label={`${name}: painted ${n}`} onClick={() => set({ color: c })} />)}
+              <label className="sw custom" title="Painted any colour"><input type="color" aria-label={`${name} paint colour`} value={w.color ?? own} onChange={(e) => set({ color: e.target.value })} /></label>
+            </div>
+            {!compact && <p className="note">{w.finish ? `${FINISHES[w.finish].label}.` : w.color ? 'Painted.' : 'Its own wood, as it comes.'}</p>}
+          </div>
+        );
+      })}
+      {parts.fabric.map((p) => <FabricOptions key={p.part} part={p.part} piece={piece} edit={edit} compact={compact} label={p.label} own={p.color} />)}
+    </>
+  );
+}
+
+/** `label`: what this piece calls the textile; `own`: it's a model's, in its own colour until one is picked (no picture on it). */
+function FabricOptions({ part, piece, edit, compact, label, own }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean; label?: string; own?: string }) {
   const [busy, setBusy] = useState('');
-  const tx: Textile = piece.fabrics?.[part] ?? {}, color = fabricColor(piece, part), motif = tx.motif ?? 'plain';
+  const tx: Textile = piece.fabrics?.[part] ?? {}, color = own ? tx.color ?? own : fabricColor(piece, part), motif = tx.motif ?? 'plain';
   const set = (patch: Partial<Textile>) => edit({ fabrics: { ...(piece.fabrics ?? {}), [part]: { ...tx, ...patch } } });
-  const name = FABRICS[part].label;
+  const name = label ?? FABRICS[part].label;
   return (
     <>
       <div className="seglabel">{name}</div>
       <div className="swatches">
+        {own && <button className={'sw' + (!tx.color && !tx.weave && motif === 'plain' ? ' active' : '')} style={{ background: own }} title="As it comes" aria-label={`${name}: as it comes`} onClick={() => edit({ fabrics: { ...(piece.fabrics ?? {}), [part]: undefined } })}>∅</button>}
         {TEXTILES.map(([n, c]) => <button key={c} className={'sw' + (color === c ? ' active' : '')} style={{ background: c }} title={n} aria-label={`${n} ${name.toLowerCase()}`} onClick={() => set({ color: c })} />)}
         <label className="sw custom" title="Any colour"><input type="color" aria-label={`${name} colour`} value={color} onChange={(e) => set({ color: e.target.value })} /></label>
       </div>
@@ -824,7 +859,7 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
         </select>
         {motif !== 'plain' && <label className="sw custom" title="Pattern colour" style={{ background: tx.ink ?? '#2b2d31' }}><input type="color" aria-label={`${name} pattern colour`} value={tx.ink ?? '#2b2d31'} onChange={(e) => set({ ink: e.target.value })} /></label>}
       </div>
-      <div className="row" style={{ marginTop: 6 }}>
+      {!own && <div className="row" style={{ marginTop: 6 }}>
         <label className="pill filepick">
           {tx.image ? 'Change picture' : 'Add a picture'}
           <input type="file" accept="image/*" hidden onChange={async (e) => {
@@ -841,7 +876,7 @@ function FabricOptions({ part, piece, edit, compact }: { part: FabricPart; piece
           }} />
         </label>
         {tx.image && <button className="link" onClick={() => set({ image: undefined })}>Remove picture</button>}
-      </div>
+      </div>}
       {!busy && !compact && tx.weave === 'organza' && <p className="note">{SHEER}</p>}
       {busy ? <p className="note">{busy}</p> : !compact && tx.image && <p className="note">The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</p>}
     </>

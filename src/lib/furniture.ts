@@ -1,5 +1,6 @@
 import { ventParts, type VentKind } from './vents';
 import type { ThrowStyle } from './drape';
+import type { WoodPart } from './modelParts';
 import type { Pt } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
@@ -107,6 +108,8 @@ export interface Furniture {
   level: number;
   /** Centre on the floor, world x/z. */
   at: Pt;
+  /** A 3D model's wooden parts (a bed's frame and headboard): each its own wood finish, or painted a colour. */
+  woods?: Partial<Record<WoodPart, { finish?: Finish; color?: string }>>;
   /** A throw blanket: the piece it lies on (it stands where that piece does, and moves with it). */
   on?: string;
   /** A throw blanket: put over the left arm or toward the left end, rather than the right. */
@@ -370,7 +373,7 @@ export function sizedScreen(f: Pick<Furniture, 'shape' | 'size'>, key: string): 
 }
 
 /** The textiles of a piece: a bed's duvet and its pillows, or a throw pillow's cover. */
-export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard' | 'throw';
+export type FabricPart = 'duvet' | 'pillows' | 'cushion' | 'headboard' | 'throw' | 'sheet';
 export type Motif = 'plain' | 'stripes' | 'check' | 'dots' | 'grid' | 'waves' | 'floral';
 export const MOTIFS: Record<Motif, string> = { plain: 'Plain', stripes: 'Stripes', check: 'Check', dots: 'Dots', grid: 'Grid', waves: 'Waves', floral: 'Floral' };
 /** What a cloth is woven or knitted like. */
@@ -383,6 +386,7 @@ export type Fabrics = Partial<Record<FabricPart, Textile>>;
 export const FABRICS: Record<FabricPart, { label: string; color: string }> = {
   duvet: { label: 'Duvet', color: '#ddd6c9' }, pillows: { label: 'Pillows', color: '#f3f1ec' }, cushion: { label: 'Cover', color: '#c9a27a' },
   headboard: { label: 'Headboard', color: '#d9cfbe' }, throw: { label: 'Blanket', color: '#d9cbb8' },
+  sheet: { label: 'Fitted sheet', color: '#d9d6d0' },
 };
 /** A textile part's colour: what was picked for it, else its usual colour (a cushion's is the piece's colour). */
 export const fabricColor = (f: { fabrics?: Fabrics; color: string }, k: FabricPart) => f.fabrics?.[k]?.color ?? (k === 'cushion' || k === 'throw' ? f.color : FABRICS[k].color);
@@ -488,6 +492,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'switch', name: 'Light switch', shape: 'switch', variant: 'rocker', size: [0.07, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'switch2', name: 'Light switches (two)', shape: 'switch', variant: 'rocker', doors: 2, size: [0.116, 0.115, 0.012], color: '#f3f1ea', lift: 1.15 },
   { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
+  { id: 'queenbed', name: 'Queen bed, made, acacia frame with upholstered headboard', shape: 'bed', size: [2.099, 0.92, 2.539], color: '#6a3613', ikea: 'own:queen-bed', image: 'models/queen-bed.png' },
   { id: 'metalbench', name: 'Metal bench with frame, grey perforated steel', shape: 'bench', size: [1.191, 1.79, 0.48], color: '#5a5a58', ikea: 'own:metal-bench', image: 'models/metal-bench.png' },
   { id: 'neonsign', name: 'Neon sign, GIRLS GIRLS GIRLS', shape: 'sign', size: [0.388, 0.709, 0.037], color: '#ff6fcf', ikea: 'own:neon-sign', image: 'models/neon-sign.png', light: 'neon' as PieceLight, lift: 1.2 },
   { id: 'milkcrate', name: 'Milk crate', shape: 'box', size: [0.43, 0.28, 0.35], color: '#1a1a1a', ikea: 'own:milk-crate', image: 'models/milk-crate.png', tinted: true },
