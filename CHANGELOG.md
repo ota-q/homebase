@@ -4,6 +4,9 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 
 ## Unreleased
 
+### Changed
+- **Throw blankets go on anything you could lay one on**, not only pieces called a sofa, chair, bench or bed: your own 3D models (whatever they're filed as), tables, chests, ottomans, cushions. On a 3D model the blanket settles on the model's real shape (its seat, back and arms), not on a box round it. On a table or other piece with no back, **Over the back or top** spreads it over the top, folded to fit so it hangs a little over each edge. Not on rugs, other throws or things on a wall.
+
 ### Added
 - **Smart garden** (in Furniture and in Lighting; search "garden"): a white indoor garden with nine pods growing cherry tomatoes, basil and lettuce under an arch of grow lights. Switched on, its red and white LEDs glow along the underside of the arch and shine down onto the plants, with a soft pink glow round it; **Light** on its card switches it off. It starts out on.
 - **Queen bed, made** (in Furniture; search "queen"): a 3D model of a queen bed with an acacia frame, a wooden headboard round a linen-upholstered cushion, a mattress with its fitted sheet, two pillows and a duvet. Its card changes each part on its own: the **Frame** and the **Headboard** each in any wood finish or painted any colour, and the **Upholstery**, **Fitted sheet**, **Pillows** and **Duvet** each in any colour, fabric (cotton, canvas, corduroy, knit, minky plush, organza) and pattern, the duvet's folds and creases kept. ∅ puts a part back as it comes.

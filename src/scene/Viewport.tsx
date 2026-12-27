@@ -14,7 +14,7 @@ import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
 import { arrowStep, fmtLen } from '../lib/units';
 import { PlanGrid } from './PlanGrid';
-import { DRAPES_ON } from '../lib/drape';
+import { canDrapeOn } from '../lib/drape';
 import { doorsOf, footprint, laidSize, MOUNTED, placeFurniture, powered, TOP_HUNG, type Front, type Furniture } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight } from '../lib/pieceLight';
 import { HOLD_MS, HOLD_SLOP } from '../lib/furnitureMove';
@@ -984,7 +984,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (ready?.shape === 'throw') {
         // a throw blanket goes on the sofa, chair or bed tapped, standing where it does, and settles over it
         const host = o ? (plan.furniture ?? []).find((x) => x.id === o!.userData.furnitureId) : undefined;
-        if (!host || !DRAPES_ON.includes(host.shape)) return onMessage('Tap a sofa, armchair, bench or bed to put the blanket on it.');
+        if (!host || !canDrapeOn(host)) return onMessage('Tap a sofa, bed, chair, table or other piece to put the blanket on it.');
         const f0 = placeFurniture(ready, host.level, [host.at[0], host.at[1]], host.angle);
         const f = { ...f0, on: host.id, lift: host.lift, ...(host.shape === 'bed' && f0.variant === 'arm' ? { variant: 'back' as const } : {}) };
         usePlan.getState().change({ ...plan, furniture: [...(plan.furniture ?? []), f] });

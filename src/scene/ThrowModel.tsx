@@ -1,24 +1,56 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { drape, drapeBox, type Drape, type ThrowStyle } from '../lib/drape';
+import { drape, drapeBox, heightBoxes, type Box, type Drape, type ThrowStyle } from '../lib/drape';
+import { ikeaPose, posed } from '../lib/pieceLight';
+import { useIkeaModel, type IkeaModel } from './ikeaModel';
+import { onBack } from './PieceLightRig';
 import { fabricColor, furnitureParts, weaveOf, type Furniture } from '../lib/furniture';
 import { usePlan } from '../store/usePlan';
 import { clothMaps, motifTexture, WEAVE_LOOK } from './fabricTextures';
 import { useArt } from './finishTextures';
+
+const solids = new WeakMap<IkeaModel, Map<string, Box[]>>();
+/** A 3D model, as drawn at a piece's size, as solids a blanket settles on (its real shape, not a box round it). */
+function modelSolids(m: IkeaModel, host: Furniture): Box[] {
+  const key = JSON.stringify([host.size, host.shape, host.name]);
+  let per = solids.get(m);
+  const hit = per?.get(key);
+  if (hit) return hit;
+  m.root.updateMatrixWorld(true);
+  const pose = ikeaPose(host, onBack(m)), tris: number[] = [], v = new THREE.Vector3();
+  m.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const pos = mesh.isMesh ? mesh.geometry.getAttribute('position') : undefined;
+    if (!pos) return;
+    const idx = mesh.geometry.getIndex(), n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+      tris.push(...posed([v.x, v.y, v.z], m.size, host.size, pose));
+    }
+  });
+  const boxes = heightBoxes(new Float32Array(tris), host.size);
+  if (!per) solids.set(m, (per = new Map()));
+  per.set(key, boxes);
+  return boxes;
+}
 
 /** How a throw blanket has settled: over the piece it lies on, or, with nothing under it, folded on the floor. */
 export function useThrowDrape(f: Furniture): { d: Drape; t: number } | null {
   const host = usePlan((s) => (f.shape === 'throw' && f.on ? s.plan?.furniture?.find((x) => x.id === f.on) : undefined));
   // its shape only (not where it stands): a sofa moved across the room drapes the same
   const hostShape = host && JSON.stringify({ ...host, at: 0, angle: 0, level: 0, lift: 0, name: '' });
+  // a 3D model under it: the blanket settles on the model's own shape, once it's in
+  const m = useIkeaModel(f.shape === 'throw' ? host?.ikea : undefined);
   return useMemo(() => {
     if (f.shape !== 'throw') return null;
     const h = hostShape ? (JSON.parse(hostShape) as Furniture) : undefined;
+    if (h?.ikea && m === undefined) return null;
     const style = ((h ? f.variant : 'seat') ?? 'back') as ThrowStyle;
-    const d = drape(h ? furnitureParts(h) : [], h ? h.size : [f.size[0], 0, f.size[2]], f.size, style, !!f.left, h?.shape === 'bed');
+    const under = h ? (h.ikea && m ? modelSolids(m, h) : furnitureParts(h)) : [];
+    const d = drape(under, h ? h.size : [f.size[0], 0, f.size[2]], f.size, style, !!f.left, h?.shape === 'bed');
     return { d, t: Math.max(0.003, f.size[1]) * d.layers };
-  }, [f.shape, f.variant, f.left, f.size, hostShape]);
+  }, [f.shape, f.variant, f.left, f.size, hostShape, m]);
 }
 
 /** The box round a draped throw, in its frame. */
