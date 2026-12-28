@@ -20,6 +20,8 @@ import { PAINTS } from '../lib/paints';
 import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
+import { BOOK_STYLES, type BookStyle } from '../lib/furniture';
+import { SurfacePicker } from './WallSurfaceOptions';
 import { CATALOG, WORKTOPS, frontRowsOf, frontList, frontKinds, setHinge, rowSize, MAX_FRONT_ROWS, MAX_ROW_SIZE, type FrontRow, type Hinge, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
@@ -200,6 +202,62 @@ function StickerOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Use the sample</button>}
       </div>
       {busy ? <p className="note">{busy}</p> : <Tip>It’s cut round the shape in the picture, with a white edge: a PNG with a see-through background works best; on a plain background, the background is cut away. Its width is in Size.</Tip>}
+    </>
+  );
+}
+
+/** Books: one, a stack or a row, how many, and a print for the dust jacket. */
+function BookOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const [busy, setBusy] = useState('');
+  const style = (piece.variant as BookStyle | undefined) ?? 'single';
+  const like = (k: BookStyle) => CATALOG.find((c) => c.shape === 'book' && c.variant === k);
+  return (
+    <>
+      <Seg<BookStyle> label="Books" value={style} options={BOOK_STYLES} onPick={(k) => {
+        const c = like(k);
+        edit({ variant: k, ...(c ? { size: [...c.size] as [number, number, number], books: c.books } : {}) });
+      }} />
+      {style !== 'single' && (
+        <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+          <NumberField label="How many" value={piece.books ?? (style === 'row' ? 8 : 4)} kind="plain" unit="books" decimals={0} min={2} max={style === 'row' ? 30 : 8} step={1} onCommit={(v) => edit({ books: Math.round(Math.max(2, Math.min(style === 'row' ? 30 : 8, v))) })} />
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 8 }}>
+        <label className="pill filepick">
+          {piece.art ? 'Change dust jacket' : 'Add a dust jacket print'}
+          <input type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setBusy('Reading…');
+            try {
+              const { url: art, aspect } = await smallImage(file);
+              // one book lying flat takes the cover's shape (its width kept); stacks and rows keep their size
+              edit(style === 'single' ? { art, size: [piece.size[0], piece.size[1], Math.max(0.08, Math.round(piece.size[0] * aspect * 1000) / 1000)] } : { art });
+              setBusy('');
+            } catch {
+              setBusy('Could not read that picture. Try a JPEG or PNG.');
+            }
+          }} />
+        </label>
+        {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Plain jacket</button>}
+      </div>
+      {busy ? <p className="note">{busy}</p> : <Tip>{style === 'single' ? 'The print wraps its cover (a photo of the book\'s front works well); the colour above is its spine and edges.' : style === 'stack' ? 'The print goes on the top book; the colour above is the top book\'s. The others get colours of their own.' : 'With a print, the last book stands face out, showing it. The colour above is the first book\'s.'}</Tip>}
+    </>
+  );
+}
+
+/** A board on the wall: what it's faced with, and its frame (the colour above). */
+function BoardOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const look = piece.surface ?? { kind: 'cork' as const };
+  return (
+    <>
+      <div className="seglabel">Faced with</div>
+      <SurfacePicker look={look} onChange={(l) => edit({ surface: l.kind === 'paint' ? { kind: 'concrete', color: '#f2f1ec', pattern: 'smooth' } : l })} />
+      <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
+        <NumberField label="Frame" value={piece.frame ?? 0} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.1, v)) })} />
+      </div>
+      <Tip>A flat board for the wall: cork for a bulletin board, pegboard, brick, tile or wood for a feature panel. The colour above is its frame and edges.</Tip>
     </>
   );
 }
@@ -601,6 +659,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         </>
       )}
       {piece.shape === 'sticker' && <StickerOptions piece={piece} edit={edit} />}
+      {piece.shape === 'book' && <BookOptions piece={piece} edit={edit} />}
+      {piece.shape === 'board' && <BoardOptions piece={piece} edit={edit} />}
+      {(piece.shape === 'tablet' || piece.shape === 'handheld') && (
+        <Seg<string> label={piece.shape === 'tablet' ? 'Sits' : 'Where'} value={piece.variant === 'flat' ? 'flat' : piece.shape === 'tablet' ? 'stand' : 'dock'}
+          options={piece.shape === 'tablet' ? { stand: 'On a stand', flat: 'Lying flat' } : { dock: 'In its dock', flat: 'Lying flat' }}
+          onPick={(k) => { const c = CATALOG.find((x) => x.shape === piece.shape && x.variant === k); edit({ variant: k as 'flat', ...(c ? { size: [...c.size] as [number, number, number] } : {}) }); }} />
+      )}
       {(piece.shape === 'outlet' || piece.shape === 'switch') && (() => {
         const kinds: Record<string, string> = piece.shape === 'outlet' ? OUTLETS : SWITCHES;
         const kind = (piece.variant ?? (piece.shape === 'outlet' ? 'us' : 'rocker')) as OutletKind | SwitchKind, n = piece.doors ?? 1;

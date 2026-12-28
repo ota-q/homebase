@@ -11,8 +11,11 @@ type Solid = { transparent: boolean; opacity: number; depthWrite: boolean };
  * Fade everything under `root` to a ghost (or bring it back). Each material keeps what it was in its
  * userData, so it can be put back exactly; a mirror's live reflection is hidden while ghosted.
  */
-export function applyGhost(root: THREE.Object3D, on: boolean) {
-  root.traverse((o) => {
+export function applyGhost(root: THREE.Object3D, on: boolean, opacity = GHOST_OPACITY) {
+  const visit = (o: THREE.Object3D) => {
+    // the wishlist's sparkles and tag stay as they are
+    if (o.userData.noGhost) return;
+    o.children.forEach(visit);
     if ((o as THREE.Sprite).isSprite) return; // mist puffs fade themselves
     if ((o as { isReflector?: boolean }).isReflector) {
       if (on && o.visible) { o.visible = false; o.userData.ghostHidden = true; }
@@ -25,7 +28,7 @@ export function applyGhost(root: THREE.Object3D, on: boolean) {
       const u = mat.userData as { solid?: Solid };
       if (on) {
         if (!u.solid) u.solid = { transparent: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite };
-        const want = u.solid.opacity * GHOST_OPACITY;
+        const want = u.solid.opacity * opacity;
         if (mat.opacity !== want || !mat.transparent || mat.depthWrite) {
           mat.transparent = true; mat.opacity = want; mat.depthWrite = false; mat.needsUpdate = true;
         }
@@ -34,19 +37,20 @@ export function applyGhost(root: THREE.Object3D, on: boolean) {
         delete u.solid; mat.needsUpdate = true;
       }
     }
-  });
+  };
+  visit(root);
 }
 
 /**
  * Keeps a group ghosted while `on` (and solid again after). Parts that load later (a pillow's mesh, a picture)
  * are caught on the next pass, a few times a second.
  */
-export function useGhost(ref: RefObject<THREE.Object3D | null>, on: boolean) {
-  const n = useRef(0), was = useRef(false);
+export function useGhost(ref: RefObject<THREE.Object3D | null>, on: boolean, opacity = GHOST_OPACITY) {
+  const n = useRef(0), was = useRef(false), had = useRef(opacity);
   useFrame(() => {
     const g = ref.current;
     if (!g || (!on && !was.current)) return;
-    if (on !== was.current || n.current++ % 15 === 0) applyGhost(g, on);
-    was.current = on;
+    if (on !== was.current || had.current !== opacity || n.current++ % 15 === 0) applyGhost(g, on, opacity);
+    was.current = on; had.current = opacity;
   });
 }

@@ -7,6 +7,9 @@ export const WALL_LOOKS = {
   tile: { label: 'Tile', color: '#f1efe9', size: 0.1, patterns: { square: 'Square', subway: 'Rectangle', hex: 'Hexagon', herringbone: 'Herringbone', fish: 'Fish scale' } },
   wallpaper: { label: 'Wallpaper', color: '#ffffff', size: 0.53, patterns: {} as Record<string, string> },
   wood: { label: 'Wood', color: '#b08a62', size: 0.12, patterns: { vertical: 'Vertical', horizontal: 'Horizontal', slats: 'Slats' } },
+  brick: { label: 'Brick', color: '#9c4f3a', size: 0.215, patterns: { running: 'Running bond', stack: 'Stack bond' } },
+  pegboard: { label: 'Pegboard', color: '#c9a77c', size: 0.0254, patterns: {} as Record<string, string> },
+  cork: { label: 'Cork', color: '#b8885a', size: 0.4, patterns: {} as Record<string, string> },
 } as const;
 export type FacedKind = keyof typeof WALL_LOOKS;
 
@@ -87,6 +90,49 @@ export function wallTexture(l: WallLook): WallTex {
         }
       }
       roughness = 0.95;
+    } else if (kind === 'brick') {
+      // bricks (about 3 times as long as high) in mortar: each row half a brick over (running bond) or lined up (stack)
+      const mortar = l.grout ?? '#bfbab0', cols = 4, rows = 12, bw = P / cols, bh = P / rows, gap = 5;
+      unit = [size * cols, size * 0.33 * rows];
+      g.fillStyle = mortar; g.fillRect(0, 0, P, P);
+      for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.08})`; g.fillRect(rnd() * P, rnd() * P, 1.5, 1.5); }
+      for (let r = 0; r < rows; r++) for (let c = -1; c < cols; c++) {
+        const x = c * bw + (l.pattern !== 'stack' && r % 2 ? bw / 2 : 0), y = r * bh;
+        const base = shade(color, (rnd() - 0.5) * 0.12);
+        g.fillStyle = base; g.fillRect(x + gap / 2, y + gap / 2, bw - gap, bh - gap);
+        // a fired brick's mottling, darker ends and pits
+        for (let j = 0; j < 40; j++) {
+          g.fillStyle = `rgba(${rnd() < 0.5 ? '40,15,5' : '255,230,200'},${0.05 + rnd() * 0.08})`;
+          g.fillRect(x + gap / 2 + rnd() * (bw - gap - 4), y + gap / 2 + rnd() * (bh - gap - 3), 2 + rnd() * 6, 1 + rnd() * 3);
+        }
+        const gr = g.createLinearGradient(x, 0, x + bw, 0);
+        gr.addColorStop(0, 'rgba(30,10,0,0.18)'); gr.addColorStop(0.2, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,10,0,0.14)');
+        g.fillStyle = gr; g.fillRect(x + gap / 2, y + gap / 2, bw - gap, bh - gap);
+        g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + gap / 2, y + bh - gap / 2 - 1.5, bw - gap, 1.5);
+      }
+      roughness = 0.95;
+    } else if (kind === 'pegboard') {
+      // hardboard (or painted) with round holes on a square grid, `size` apart
+      const n = 16, step = P / n;
+      unit = [size * n, size * n];
+      g.fillStyle = color; g.fillRect(0, 0, P, P);
+      for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '60,40,20' : '255,250,240'},${rnd() * 0.06})`; g.fillRect(rnd() * P, rnd() * P, 1 + rnd() * 3, 1); }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = (i + 0.5) * step, y = (j + 0.5) * step, r = step * 0.17;
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(x + 0.6, y + 0.8, r + 1, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#17120d'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      roughness = 0.8;
+    } else if (kind === 'cork') {
+      // pressed cork: a speckle of granules, light and dark, and a few bigger flecks
+      unit = [size, size];
+      g.fillStyle = color; g.fillRect(0, 0, P, P);
+      for (let k = 0; k < 9000; k++) {
+        const r = 0.6 + rnd() * 2.2, t = rnd();
+        g.fillStyle = t < 0.45 ? `rgba(70,40,15,${0.15 + rnd() * 0.3})` : t < 0.85 ? `rgba(255,225,180,${0.1 + rnd() * 0.25})` : `rgba(35,20,8,${0.3 + rnd() * 0.3})`;
+        g.beginPath(); g.ellipse(rnd() * P, rnd() * P, r, r * (0.5 + rnd() * 0.6), rnd() * Math.PI, 0, Math.PI * 2); g.fill();
+      }
+      roughness = 0.97;
     } else if (kind === 'wood') {
       const pattern = l.pattern ?? 'vertical', n = 4;
       unit = [size * n, size * n];

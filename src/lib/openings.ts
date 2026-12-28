@@ -33,6 +33,8 @@ export interface WallItem {
   height: number;
   /** Set when found in the scans rather than placed by hand. */
   auto?: boolean;
+  /** Locked in place: it can't be dragged or nudged along its wall (its size and look can still change). */
+  locked?: boolean;
   /** Doors: hinges at the far end of the opening (a barn door slides the other way; a slider's other panel moves). */
   hingeEnd?: boolean;
   /** Doors swing (or a barn door hangs) on the far side of the wall, away from this room. */

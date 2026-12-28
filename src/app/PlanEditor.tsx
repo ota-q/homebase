@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LockToggle } from './LockToggle';
 import { Tip, TipButton, Tips } from './Tips';
 import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
 import { ITEM_DEFAULTS, WALL_KINDS } from '../lib/openings';
 import {
   addHole, addItem, addLevel, addMezzanine, gridOrigin, makeMezzanine, moveRoom, addRoom, addStair, deleteHole, deleteItem, deleteLevel, deleteRoom, deleteStair, deleteVertex,
   edgeLength, findItem, inRoom, insertVertex, itemCentre, loopOf, moveEdge, moveVertex, nearestWall, setEdgeHeight,
-  setEdgeLength, setRoom, snapCorner, stairCorners, updateItem, updateStair, landsWhere, type LoopRef,
+  setEdgeLength, setRoom, cornerLocked, itemLocked, lockWall, roomLocked, wallLocked, snapCorner, stairCorners, updateItem, updateStair, landsWhere, type LoopRef,
 } from '../lib/planEdit';
 import { labelPoint, levelName } from '../lib/planSvg';
 import { stairLines } from '../lib/stairs';
@@ -244,7 +245,10 @@ export function PlanEditor() {
       }
       if (kind === 'r') {
         // press inside a room: hold, then drag to move the whole room (a tap selects it; a quick drag pans)
-        drag.current = { kind: 'room', room: +room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
+        // a room with a locked wall, door or window stays put: the press pans instead (a tap still picks it)
+        drag.current = roomLocked(plan, level, +room)
+          ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false }
+          : { kind: 'room', room: +room, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
         holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
@@ -252,7 +256,7 @@ export function PlanEditor() {
         const id = room;
         setSel({ kind: kind === 'i' ? 'item' : 'stair', id });
         drag.current = kind === 'i'
-          ? { kind: 'item', id, base: plan, moved: false, sx: p.x, sy: p.y }
+          ? (itemLocked(plan, level, id) ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false } : { kind: 'item', id, base: plan, moved: false, sx: p.x, sy: p.y })
           : { kind: 'stair', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
         if (kind === 's') holdCue(e.currentTarget as SVGSVGElement);
         return;
@@ -277,12 +281,13 @@ export function PlanEditor() {
       }
       if (kind === 'v') {
         setSel({ kind: 'vertex', ref, i: +i });
-        drag.current = { kind: 'vertex', ref, i: +i, base: plan, moved: false, sx: p.x, sy: p.y };
+        drag.current = cornerLocked(plan, ref, +i) ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false } : { kind: 'vertex', ref, i: +i, base: plan, moved: false, sx: p.x, sy: p.y };
         return;
       }
       if (kind === 'e') {
         const now = performance.now(), key = h;
-        if (lastTap.current.key === key && now - lastTap.current.t < 400) {
+        const held = wallLocked(plan, ref, +i) || cornerLocked(plan, ref, +i) || cornerLocked(plan, ref, (+i + 1) % (loopOf(plan, ref)?.pts.length ?? 1));
+        if (!held && lastTap.current.key === key && now - lastTap.current.t < 400) {
           // double tap on a wall: add a corner right there and start dragging it
           lastTap.current = { key: '', t: 0 };
           const l = loopOf(plan, ref)!, A = l.pts[+i], B = l.pts[(+i + 1) % l.pts.length], w = toWorld(p.x, p.y);
@@ -295,7 +300,7 @@ export function PlanEditor() {
         }
         lastTap.current = { key, t: now };
         setSel({ kind: 'edge', ref, i: +i });
-        drag.current = { kind: 'edge', ref, i: +i, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
+        drag.current = held ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false } : { kind: 'edge', ref, i: +i, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y };
         return;
       }
     }
@@ -831,20 +836,22 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
       </div>
     );
   }
-  const i = sel.i, h = l.heights[i] ?? 0;
+  const i = sel.i, h = l.heights[i] ?? 0, locked = wallLocked(plan, sel.ref, i), n = l.pts.length;
+  const held = locked || cornerLocked(plan, sel.ref, i) || cornerLocked(plan, sel.ref, (i + 1) % n);
   return (
     <div className="esheet"><TipButton />
       <div className="row">
+        <LockToggle locked={locked} name="this wall" onToggle={() => onChange(lockWall(plan, level, sel.ref.room, sel.ref.loop, i, !locked))} />
         <b>{isHole ? 'Column wall' : h < 0.05 ? 'Opening' : h < 1.3 ? 'Low wall / railing' : 'Wall'}</b>
         <span style={{ flex: 1 }} />
         <button onClick={() => onSelect(null)}>Close</button>
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        <NumberField label="Length" value={edgeLength(l.pts, i)} onCommit={(v) => onChange(setEdgeLength(plan, sel.ref, i, v))} />
+        {!held && <NumberField label="Length" value={edgeLength(l.pts, i)} onCommit={(v) => onChange(setEdgeLength(plan, sel.ref, i, v))} />}
         <NumberField label="Height" value={h} onCommit={(v) => onChange(setEdgeHeight(plan, sel.ref, i, v))} />
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        <button onClick={() => onChange(insertVertex(plan, sel.ref, i))}>Add corner</button>
+        {!held && <button onClick={() => onChange(insertVertex(plan, sel.ref, i))}>Add corner</button>}
         <button onClick={() => onChange(setEdgeHeight(plan, sel.ref, i, h < 0.05 ? (lvl?.height ?? 2.5) : 0))}>{h < 0.05 ? 'Make it a wall' : 'Make it an opening'}</button>
         {(['door', 'window', 'sliding'] as const).map((k) => (
           <button key={k} onClick={() => { const r = addItem(plan, sel.ref, i, edgeLength(l.pts, i) / 2, k, itemSizes); onChange(r.plan); onSelect({ kind: 'item', id: r.id }); }}>
@@ -853,7 +860,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
         ))}
         {isHole ? <button onClick={onDelete}>Delete column</button> : <button onClick={() => onSelect({ kind: 'room', level, room: sel.ref.room })}>Whole room…</button>}
       </div>
-      <Tip>Typing a length keeps the wall's start and moves the next wall along with its end.</Tip>
+      <Tip>{locked ? 'Locked: this wall and its corners stay put, and so does its room (unlock it with the padlock). ' : held ? 'A wall next to it is locked, so it keeps its corners. ' : ''}Typing a length keeps the wall's start and moves the next wall along with its end.</Tip>
     </div>
   );
 }

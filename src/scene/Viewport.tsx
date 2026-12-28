@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { LockToggle, WishToggle } from '../app/LockToggle';
 import { Tip, TipButton, Tips } from '../app/Tips';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -183,6 +184,7 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
         // the one already picked, if the press is on it (it may share its place with another), else the nearest
         const picked = useTool.getState().item, mine = picked && picked.level === wl && onItem(plan, wl, picked.id, pt, y) ? findItem(plan, wl, picked.id) : undefined;
         const f = mine ?? itemNear(plan, wl, pt, y);
+        if (f && f.item.locked) { useTool.getState().set({ item: { level: wl, id: f.item.id }, wall: undefined }); return; }
         if (f) {
           if (picked?.id === f.item.id) return dragItem(ev, plan, wl, f.room, f.item, controls);
           return holdThen(ev, () => dragItem(ev, plan, wl, f.room, f.item, controls));
@@ -572,7 +574,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
-        <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><b>{l.name}</b><TipButton /><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
+        <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><WishToggle on={!!l.wish} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { wish: l.wish ? undefined : true })} /><b>{l.name}</b><TipButton /><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           {l.fixture === 'string' ? (
             <>
@@ -598,17 +600,6 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
 }
 
 /** A padlock: locks a piece or light in place, or unlocks it. */
-function LockToggle({ locked, name, onToggle }: { locked: boolean; name: string; onToggle: () => void }) {
-  return (
-    <button className="lock" aria-pressed={locked} aria-label={locked ? `Unlock ${name}` : `Lock ${name} in place`} title={locked ? 'Locked: tap to unlock' : 'Lock it in place'} onClick={onToggle}>
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" />
-        <path d={locked ? 'M5 7V5a3 3 0 0 1 6 0v2' : 'M5 7V5a3 3 0 0 1 5.6-1.5'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    </button>
-  );
-}
-
 /** By the selected piece: what it is, its size, how high it hangs, how far it is from the nearest wall; turn or delete it. */
 function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: boolean }) {
   const snap = useView((s) => s.snap) || 15, units = useView((s) => s.units);
@@ -623,7 +614,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
-        <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><b>{f.name}</b><TipButton /><span className="mute">{turnOf(f, plan.angle)}°</span></div>
+        <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><WishToggle on={!!f.wish} name={f.name} onToggle={() => set({ wish: f.wish ? undefined : true })} /><b>{f.name}</b><TipButton /><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
           <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
@@ -704,7 +695,7 @@ function WallPickLayer({ plan }: { plan: Plan }) {
         e.preventDefault();
         usePlan.getState().change(deleteItem(p, item.level, item.id));
         useTool.getState().set({ item: undefined });
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !f.item.locked) {
         e.preventDefault();
         const w = wallFrame(p, item.level, f.room, f.item.loop, f.item.edge), l = loopOf(p, { level: item.level, room: f.room, loop: f.item.loop });
         if (!w || !l) return;
@@ -768,7 +759,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
       <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
-        <div className="row"><b>{ITEM_DEFAULTS[it.kind].label}</b><TipButton /><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
+        <div className="row"><LockToggle locked={!!it.locked} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => change(updateItem(plan, level, id, { locked: it.locked ? undefined : true }))} /><b>{ITEM_DEFAULTS[it.kind].label}</b><TipButton /><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
         <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <NumberField label="Width" value={it.width} min={0.1} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
           <NumberField label="Height" value={it.height} min={0.1} onCommit={(v) => up({ height: Math.max(0.1, v) })} />
@@ -797,6 +788,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
         </div>
         {it.over
           ? <Tip>It's the window over the door, as wide as the door and in line with it. Change its width to move it on its own (say, to the side of the door); drag it up to lift it off.</Tip>
+          : it.locked ? <Tip>Locked: it stays where it is on its wall. Tap the padlock to move it again.</Tip>
           : <Tip>Drag it {it.kind === 'window' || it.kind === 'mirror' ? 'over the wall' : 'along the wall'}, or ← → to nudge it. It can't overlap a door or another window.</Tip>}
       </Tips></div>
     </Html>

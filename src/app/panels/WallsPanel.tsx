@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Tip, TipButton, Tips } from '../Tips';
 import { ITEM_DEFAULTS, WALL_KINDS, type WallItemKind } from '../../lib/openings';
-import { addItem, deleteItem, edgeLength, findItem, joinWalls, loopOf, paintWall, setEdgeHeight, setEdgeLength, sharedWalls } from '../../lib/planEdit';
+import { addItem, deleteItem, edgeLength, findItem, joinWalls, loopOf, paintWall, setEdgeHeight, setEdgeLength, sharedWalls, wallLocked, cornerLocked, lockWall } from '../../lib/planEdit';
 import type { Floorplan } from '../../lib/floorplan';
 import { levelName } from '../../lib/planSvg';
 import { fmtLen } from '../../lib/units';
@@ -9,6 +9,7 @@ import { usePlan } from '../../store/usePlan';
 import { useTool, type WallSel } from '../../store/useTool';
 import { useView } from '../../store/useView';
 import { ItemEditor } from '../ItemEditor';
+import { LockToggle } from '../LockToggle';
 import { NumberField } from '../NumberField';
 import { WallSurfaceOptions } from '../WallSurfaceOptions';
 
@@ -99,6 +100,7 @@ function WallEditor({ wall }: { wall: WallSel }) {
   if (!room || !l || wall.edge >= l.pts.length) return null;
   const L = edgeLength(l.pts, wall.edge), H = l.heights[wall.edge] ?? 0;
   const key = `${wall.loop}:${wall.edge}`, paint = room.wallPaint?.[key];
+  const locked = wallLocked(plan, ref, wall.edge), held = locked || cornerLocked(plan, ref, wall.edge) || cornerLocked(plan, ref, (wall.edge + 1) % l.pts.length);
   const items = (room.items ?? []).filter((it) => it.loop === wall.loop && it.edge === wall.edge).sort((a, b) => a.d - b.d);
   const shared = wall.loop < 0 ? sharedWalls(plan, wall.level).filter((s) => [s.keep, s.drop].some((w) => w.room === wall.room && w.edge === wall.edge)) : [];
   const others = [...new Set(shared.map((s) => (s.keep.room === wall.room ? s.drop.room : s.keep.room)))].map((r) => roomName(plan.levels[wall.level].rooms[r], r));
@@ -116,7 +118,8 @@ function WallEditor({ wall }: { wall: WallSel }) {
   };
   return (
     <section><Tips>
-      <h3>{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}<TipButton /></h3>
+      <h3><LockToggle locked={locked} name="this wall" onToggle={() => change(lockWall(plan, wall.level, wall.room, wall.loop, wall.edge, !locked))} />{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}<TipButton /></h3>
+      {locked && <Tip>Locked: this wall and its corners stay put, and so does its room. Its paint, height and what's in it can still change.</Tip>}
       {shared.length > 0 && (
         <div className="note">
           This wall runs along {others.join(' and ')}'s wall, back to back: two walls, each with its own doors and windows.
@@ -126,7 +129,7 @@ function WallEditor({ wall }: { wall: WallSel }) {
         </div>
       )}
       <div className="row" style={{ alignItems: 'flex-end' }}>
-        <NumberField label="Length" value={L} onCommit={(v) => v > 0.1 && change(setEdgeLength(plan, ref, wall.edge, v))} />
+        {!held && <NumberField label="Length" value={L} onCommit={(v) => v > 0.1 && change(setEdgeLength(plan, ref, wall.edge, v))} />}
         <NumberField label="Height" value={H} onCommit={(v) => change(setEdgeHeight(plan, ref, wall.edge, Math.max(0, v)))} />
       </div>
       <div className="row" style={{ marginTop: 6 }}>

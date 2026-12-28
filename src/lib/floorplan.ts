@@ -52,12 +52,14 @@ export interface PlanRoom {
   look?: WallLook;
   /** The same for single walls, keyed like wallPaint (a {kind: 'paint'} here keeps one wall painted). */
   wallLook?: Record<string, WallLook>;
+  /** Walls locked in place, keyed like wallPaint: they (and their corners) can't be dragged or resized, nor the room moved. */
+  wallLock?: Record<string, boolean>;
 }
 
 /** Rectangular tiles: each row shifted half a tile (running bond, like bricks), or lined up in a grid. */
 export type TileLayout = 'brick' | 'grid';
 
-export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood';
+export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood' | 'brick' | 'pegboard' | 'cork';
 /**
  * A wall's facing. `pattern`: concrete smooth | board (board-formed); tile square | subway | hex | herringbone |
  * fish (fish scale); wood vertical | horizontal | slats. `size`: a tile's or board's width, or how wide one

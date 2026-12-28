@@ -6,7 +6,7 @@ export const THROW_STYLES: Record<ThrowStyle, string> = { back: 'Over the back',
 /** Seats, named as such: a throw's card offers its sofa ways of lying (over the back or an arm). */
 export const SEATS = ['sofa', 'sectional', 'armchair', 'bench', 'chair', 'framebench'];
 /** Never under a throw: floor coverings, other throws, and what hangs on a wall. */
-const NOT_UNDER = ['rug', 'throw', 'wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign', 'vent', 'door', 'window'];
+const NOT_UNDER = ['rug', 'throw', 'wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign', 'vent', 'board', 'door', 'window'];
 
 /** Whether a throw can go on a piece: anything standing that's big enough to lie on (a 3D model included), whatever it's called. */
 export const canDrapeOn = (p: { shape: string; size: [number, number, number] }) =>

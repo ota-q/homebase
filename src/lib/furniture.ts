@@ -1,7 +1,7 @@
 import { ventParts, type VentKind } from './vents';
 import type { ThrowStyle } from './drape';
 import type { WoodPart } from './modelParts';
-import type { Pt } from './floorplan';
+import type { Pt, WallLook } from './floorplan';
 import type { Finish } from './finishes';
 import { pieceLight, type PieceLight } from './pieceLight';
 import { plushParts, type PlushKind } from './plushies';
@@ -19,7 +19,7 @@ export type Shape =
   | 'bathmat' | 'breaker' | 'glasspanel' | 'printer' | 'espresso' | 'coffeemaker' | 'standtv'
   | 'sign' | 'sticker' | 'outlet' | 'switch' | 'router' | 'nightlight' | 'speaker' | 'hvac' | 'robovac' | 'deskchair' | 'plush'
   | 'surround' | 'centerspeaker' | 'subwoofer' | 'cooktop' | 'guitar' | 'guitarwall' | 'keyboard' | 'trackpad' | 'printer3d'
-  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign' | 'vent' | 'floorvent' | 'ceilingvent' | 'throw';
+  | 'receiver' | 'framebench' | 'tpholder' | 'ledsign' | 'vent' | 'floorvent' | 'ceilingvent' | 'throw' | 'book' | 'board' | 'tablet' | 'pixelframe' | 'handheld';
 
 /** What each shape is, for people and for reading a product page. */
 export const SHAPES: Record<Shape, string> = {
@@ -51,10 +51,14 @@ export const SHAPES: Record<Shape, string> = {
   subwoofer: 'Subwoofer (a down-firing cube on feet)', cooktop: 'Glass cooktop or hob (sits on a counter)',
   guitar: 'Guitar on a floor stand', guitarwall: 'Guitar hung on the wall from a hanger arm',
   keyboard: 'Computer keyboard', trackpad: 'Trackpad or touchpad', printer3d: '3D printer (with a filament box on top)',
+  book: 'Books: a coffee table book lying flat, a stack of them, or a row standing upright on a shelf (a picture can be their dust jacket)',
+  board: 'Flat board on the wall faced in cork, pegboard, brick or another material (bulletin board, pegboard, feature panel)',
+  tablet: 'Tablet computer, on a stand or lying flat (its screen lights up)', pixelframe: 'Pixel art display (a square grid of LED pixels in a frame)',
+  handheld: 'Handheld game console with controllers on its sides, in its TV dock or lying flat',
 };
 
 /** Shapes that hang on a wall: they start off the floor and back onto the wall they're placed on. */
-export const MOUNTED: Shape[] = ['wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign', 'vent'];
+export const MOUNTED: Shape[] = ['board', 'wallshelf', 'wallcab', 'mirror', 'picture', 'walltv', 'wallrail', 'breaker', 'sign', 'sticker', 'outlet', 'switch', 'nightlight', 'speaker', 'hvac', 'surround', 'guitarwall', 'tpholder', 'ledsign', 'vent'];
 
 /** Traffic signs: yield, one-way arrows, and round blue arrow signs (kept as the sign's variant). */
 export type SignKind = 'yield' | 'onewayleft' | 'onewayright' | 'ahead' | 'left' | 'right' | 'keepright';
@@ -82,7 +86,10 @@ export function plateSize(kind: OutletKind | SwitchKind, n: number): [number, nu
 export type MirrorShape = 'rect' | 'rounded' | 'circle';
 export const MIRROR_SHAPES: Record<MirrorShape, string> = { rect: 'Rectangle', rounded: 'Rounded', circle: 'Round' };
 /** Which kind of a shape a piece is: a plant, a mirror's outline, or a clothes rail with nothing on it. */
-export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | 'diffuser' | PlushKind | VentKind | ThrowStyle;
+export type Variant = 'grille' | 'plain' | PlantKind | HangPlant | MirrorShape | RugShape | GlassKind | SignKind | OutletKind | SwitchKind | RouterKind | 'bare' | 'studio' | 'open' | 'platform' | 'floating' | 'channel' | 'beverage' | 'panel' | 'crossleg' | 'glow' | 'diffuser' | PlushKind | VentKind | ThrowStyle | BookStyle | 'stand' | 'flat' | 'dock';
+/** Books: one lying flat (a coffee table book), a stack of them, or a row standing upright. */
+export type BookStyle = 'single' | 'stack' | 'row';
+export const BOOK_STYLES: Record<BookStyle, string> = { single: 'One book', stack: 'Stack', row: 'Row, upright' };
 /** Rugs: rectangular (runners too), round, or cut to the outline of an uploaded picture. */
 export type RugShape = 'rect' | 'circle' | 'custom';
 export const RUG_SHAPES: Record<RugShape, string> = { rect: 'Rectangle', circle: 'Round', custom: 'From picture' };
@@ -132,11 +139,17 @@ export interface Furniture {
   pot?: string;
   /** Mirrors and pictures: how wide the frame is, m (0 = no frame). */
   frame?: number;
-  /** Pictures: the image in the frame (a small data URL), else a made-up painting. */
+  /** Pictures: the image in the frame (a small data URL), else a made-up painting. Books: their dust jacket's print. */
   art?: string;
+  /** Books: how many in a stack or a row. */
+  books?: number;
+  /** Boards: what they're faced with (cork, pegboard, brick, tile, wood…), like a wall. */
+  surface?: WallLook;
   /** Screens (TVs, monitors, laptops): lit up, and what they show (an image or GIF as a data URL). Lamps: lit. */
   /** Locked in place: it can't be dragged, nudged or turned until it's unlocked (its look can still change). */
   locked?: boolean;
+  /** On the wishlist: not bought yet. Drawn see-through with sparkles round it and a tag over it. */
+  wish?: boolean;
   screenOn?: boolean;
   /** A night light inside it (a glowing humidifier): its colour (#rrggbb); unset, it's off. */
   glow?: string;
@@ -440,6 +453,8 @@ export interface FurnitureType {
   pot?: string;
   frame?: number;
   art?: string;
+  books?: number;
+  surface?: WallLook;
   screenOn?: boolean;
   fringe?: boolean;
   glow?: string;
@@ -519,6 +534,17 @@ export const CATALOG: FurnitureType[] = [
   { id: 'mesh', name: 'Mesh Wi-Fi point', shape: 'router', variant: 'mesh', size: [0.11, 0.17, 0.11], color: '#f2f2f0', lift: 0.75 },
   { id: 'nightlight', name: 'Plug-in night light', shape: 'nightlight', size: [0.06, 0.075, 0.04], color: '#f6f5f0', lift: 0.27 },
   { id: 'poster', name: 'Poster', shape: 'picture', size: [0.6, 0.9, 0.003], color: '#f4f2ec', frame: 0, lift: 1.1 },
+  { id: 'booksingle', name: 'Coffee table book (add a print as its dust jacket)', shape: 'book', variant: 'single', size: [0.3, 0.035, 0.37], color: '#2f3a4a' },
+  { id: 'bookstack', name: 'Stack of books, lying flat (the top one takes a print)', shape: 'book', variant: 'stack', books: 4, size: [0.28, 0.14, 0.34], color: '#d9b26f' },
+  { id: 'bookrow', name: 'Row of books standing upright, for a shelf', shape: 'book', variant: 'row', books: 10, size: [0.4, 0.24, 0.17], color: '#c8553d' },
+  { id: 'corkboard', name: 'Cork bulletin board, wood frame', shape: 'board', size: [0.9, 0.6, 0.02], color: '#b08a62', frame: 0.02, surface: { kind: 'cork' as const }, lift: 1.2 },
+  { id: 'pegboard', name: 'Pegboard', shape: 'board', size: [0.6, 0.6, 0.02], color: '#c9a77c', frame: 0, surface: { kind: 'pegboard' as const }, lift: 1.1 },
+  { id: 'brickpanel', name: 'Brick panel (faux brick board for a feature wall)', shape: 'board', size: [1.2, 0.6, 0.015], color: '#9c4f3a', frame: 0, surface: { kind: 'brick' as const }, lift: 0.9 },
+  { id: 'tabletstand', name: 'Tablet, 12.9-inch, on a stand', shape: 'tablet', variant: 'stand', size: [0.281, 0.207, 0.13], color: '#8d9096', screenOn: true },
+  { id: 'tabletflat', name: 'Tablet, 12.9-inch, lying flat', shape: 'tablet', variant: 'flat', size: [0.281, 0.0064, 0.215], color: '#8d9096', screenOn: true },
+  { id: 'pixelframe', name: 'Pixel art display, 16 × 16 LED pixels', shape: 'pixelframe', size: [0.64, 0.64, 0.0251], color: '#1b1b1d', screenOn: true },
+  { id: 'handhelddock', name: 'Handheld game console in its TV dock', shape: 'handheld', variant: 'dock', size: [0.239, 0.125, 0.054], color: '#5f6368' },
+  { id: 'handheldflat', name: 'Handheld game console, lying flat', shape: 'handheld', variant: 'flat', size: [0.239, 0.014, 0.102], color: '#5f6368', screenOn: true },
   { id: 'sticker', name: 'Die-cut sticker', shape: 'sticker', size: [0.15, 0.15, 0.0015], color: '#ffffff', lift: 1.4 },
   { id: 'signyield', name: 'Yield sign', shape: 'sign', variant: 'yield', size: [0.75, 0.65, 0.004], color: '#b8bcc0', lift: 1.3 },
   { id: 'signoneway', name: 'One way sign', shape: 'sign', variant: 'onewayright', size: [0.9, 0.3, 0.004], color: '#b8bcc0', lift: 1.5 },
@@ -646,6 +672,7 @@ export function placeFurniture(type: FurnitureType, level: number, at: Pt, angle
     ...(type.glow ? { glow: type.glow } : {}), ...(type.fringe ? { fringe: true } : {}), ...(type.frame !== undefined ? { frame: type.frame } : {}), ...(type.art ? { art: type.art } : {}),
     ...(type.screenOn || pieceLight(type) ? { screenOn: true } : {}), ...(type.media ? { media: type.media } : {}), ...(type.light ? { light: type.light } : {}),
     ...(type.glowParts ? { glowParts: [...type.glowParts] } : {}), ...(type.lightColor ? { lightColor: type.lightColor } : {}),
+    ...(type.books ? { books: type.books } : {}), ...(type.surface ? { surface: { ...type.surface } } : {}),
     ...(type.shape === 'projector' ? { tilt: PROJECTOR_TILT } : {}),
   };
 }
@@ -758,6 +785,8 @@ export interface Part {
   mirror?: boolean;
   /** the picture in a frame */
   art?: boolean;
+  /** a board's face: takes the board's surface (cork, pegboard, brick…) */
+  surface?: boolean;
   /** glass, a cooktop or a display: dark and glossy whatever the piece's colour */
   dark?: boolean;
   /** a device's screen (a plate facing front): dark glass when off, lit with its picture when on */
@@ -845,7 +874,7 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-type PartsOf = Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[]; shelves?: ShelfLayout; frontRows?: FrontRow[]; hinges?: (Hinge | null)[] };
+type PartsOf = Pick<Furniture, 'shape' | 'size'> & { books?: number; variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[]; shelves?: ShelfLayout; frontRows?: FrontRow[]; hinges?: (Hinge | null)[] };
 export function furnitureParts(f: PartsOf): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
@@ -1289,6 +1318,87 @@ function shapeParts(f: PartsOf): Part[] {
     case 'cooktop': return cooktopParts(w, h, d);
     case 'hvac': return hvacParts(f.variant !== 'plain', w, h, d);
     // a throw blanket as it's shown on its own (in the catalogue, or with nothing under it): folded in a neat stack
+    case 'book': return bookParts(f);
+    case 'board': {
+      // a backing board, its face in the board's material, and a frame round it if it has one
+      const fw = Math.min(f.frame ?? 0, w / 3, h / 3), face = d * 0.4;
+      const parts: Part[] = [
+        { ...box(0, h / 2, -d / 2 + (d - face) / 2, w, h, d - face, 0.8), base: true },
+        { kind: 'plate', c: [0, h / 2, d / 2 - face], s: [w - 2 * fw, h - 2 * fw, face], tone: 1, surface: true },
+      ];
+      if (fw > 0) parts.push(
+        box(0, h - fw / 2, 0, w, fw, d), box(0, fw / 2, 0, w, fw, d),
+        box(-w / 2 + fw / 2, h / 2, 0, fw, h - 2 * fw, d), box(w / 2 - fw / 2, h / 2, 0, fw, h - 2 * fw, d),
+      );
+      return parts;
+    }
+    case 'tablet': {
+      const t = 0.0064, bz = 0.009;
+      if (f.variant === 'flat') return [
+        { ...box(0, h / 2, 0, w, h, d), round: 0.003 },
+        { kind: 'plate', c: [0, h + 0.0004, 0], s: [w - 2 * bz, d - 2 * bz, 0.0008], tone: 1, screen: true, rx: -Math.PI / 2 },
+      ];
+      // landscape, leaning back on a folding stand: its bottom edge in the stand's lip at the front
+      const a = 0.44, lip = 0.012, L = Math.max(0.05, (h - lip) / Math.cos(a)), zb = d / 2 - 0.022;
+      const cy = lip + (L / 2) * Math.cos(a), cz = zb - (L / 2) * Math.sin(a);
+      const n: [number, number] = [Math.sin(a), Math.cos(a)];
+      const sw = Math.min(w * 0.55, 0.16);
+      return [
+        { ...box(0, 0.003, 0, sw, 0.006, d), tone: 0.45, base: true },
+        { ...box(0, lip / 2, zb + 0.006, sw, lip, 0.008), tone: 0.45, base: true },
+        // the stand's back leg, from the base up to the middle of the tablet's back
+        { kind: 'box', c: [0, cy * 0.55, cz - (t / 2 + 0.004) * Math.cos(a) - 0.012], s: [sw * 0.6, cy * 1.1, 0.005], tone: 0.45, base: true, rot: [-0.18, 0, 0] },
+        { kind: 'box', c: [0, cy, cz], s: [w, L, t], tone: 1, round: 0.003, rot: [-a, 0, 0] },
+        { kind: 'plate', c: [0, cy + (t / 2 + 0.0004) * n[0], cz + (t / 2 + 0.0004) * n[1]], s: [w - 2 * bz, L - 2 * bz, 0.0008], tone: 1, screen: true, rot: [-a, 0, 0] },
+      ];
+    }
+    case 'pixelframe': {
+      // a deep square frame, its sides sloping in to a grid of pixels; three mic holes on top and a button under it
+      const fw = Math.min(w, h) * 0.1, lipw = fw * 0.35, sc = d * 0.35;
+      const back = d - sc - 0.002; // the body behind the pixels
+      const parts: Part[] = [
+        box(0, h / 2, -d / 2 + back / 2, w, h, back),
+        box(0, h - fw / 2, 0, w, fw, d), box(0, fw / 2, 0, w, fw, d),
+        box(-w / 2 + fw / 2, h / 2, 0, fw, h - 2 * fw, d), box(w / 2 - fw / 2, h / 2, 0, fw, h - 2 * fw, d),
+        // the inner lip, a shade darker: where the bevel meets the pixels
+        box(0, h - fw - lipw / 2, d / 2 - sc / 2, w - 2 * fw, lipw, sc, 0.7), box(0, fw + lipw / 2, d / 2 - sc / 2, w - 2 * fw, lipw, sc, 0.7),
+        box(-w / 2 + fw + lipw / 2, h / 2, d / 2 - sc / 2, lipw, h - 2 * fw - 2 * lipw, sc, 0.7), box(w / 2 - fw - lipw / 2, h / 2, d / 2 - sc / 2, lipw, h - 2 * fw - 2 * lipw, sc, 0.7),
+        { kind: 'plate', c: [0, h / 2, d / 2 - sc], s: [w - 2 * fw - 2 * lipw, h - 2 * fw - 2 * lipw, 0.002], tone: 1, screen: true },
+        { kind: 'cyl', c: [0, fw * 0.45, d / 2 + 0.001], s: [fw * 0.18, 0.004, fw * 0.18], tone: 0.8, rx: Math.PI / 2 },
+      ];
+      for (const k of [-1, 0, 1]) parts.push({ kind: 'cyl', c: [k * fw * 0.3, h + 0.0005, 0], s: [0.0025, 0.002, 0.0025], tone: 0.3, dark: true });
+      return parts;
+    }
+    case 'handheld': {
+      // the screen in the middle, a controller down each side (in the piece's colour) with a stick and buttons
+      const docked = f.variant !== 'flat';
+      const W = docked ? w : w, cw = W * 0.149, mw = W - 2 * cw;
+      if (!docked) {
+        const parts: Part[] = [
+          { ...box(0, h / 2, 0, mw, h, d, 0.25), base: true },
+          { kind: 'plate', c: [0, h + 0.0004, 0], s: [mw * 0.9, d * 0.86, 0.0008], tone: 1, screen: true, rx: -Math.PI / 2 },
+        ];
+        for (const sx of [-1, 1]) {
+          parts.push({ ...box(sx * (mw / 2 + cw / 2), h / 2, 0, cw, h, d), round: Math.min(cw, h) * 0.45 });
+          parts.push({ kind: 'cyl', c: [sx * (mw / 2 + cw / 2), h + 0.003, sx < 0 ? -d * 0.2 : d * 0.15], s: [cw * 0.28, 0.006, cw * 0.28], tone: 0.3, dark: true });
+          for (const [bx, bz] of [[0, -0.22], [0, 0.02], [-0.22, -0.1], [0.22, -0.1]]) parts.push({ kind: 'cyl', c: [sx * (mw / 2 + cw / 2) + bx * cw, h + 0.0015, (sx < 0 ? d * 0.25 : -d * 0.12) + bz * cw], s: [cw * 0.1, 0.003, cw * 0.1], tone: 0.3, dark: true });
+        }
+        return parts;
+      }
+      // in its dock: the console slid in between the dock's front and back, its top half showing
+      const dw = mw, dh = h * 0.82, ct = Math.min(0.016, d * 0.28), cz = d / 2 - 0.011 - ct / 2, ch = h * 0.8, cy = h - ch / 2;
+      const parts: Part[] = [
+        { ...box(0, dh / 2, -d / 2 + (d - 0.011 - ct - 0.003) / 2, dw, dh, d - 0.011 - ct - 0.003, 0.25), round: 0.006, base: true },
+        { ...box(0, dh / 2, d / 2 - 0.005, dw, dh, 0.01, 0.25), round: 0.004, base: true },
+        { ...box(0, cy, cz, mw, ch, ct, 0.25), base: true },
+        { kind: 'plate', c: [0, cy, cz + ct / 2 + 0.0004], s: [mw * 0.9, ch * 0.86, 0.0008], tone: 1, screen: true },
+      ];
+      for (const sx of [-1, 1]) {
+        parts.push({ ...box(sx * (mw / 2 + cw / 2), cy, cz, cw, ch, ct), round: Math.min(cw, ct) * 0.45 });
+        parts.push({ kind: 'cyl', c: [sx * (mw / 2 + cw / 2), cy + (sx < 0 ? ch * 0.2 : -ch * 0.15), cz + ct / 2 + 0.003], s: [cw * 0.28, 0.006, cw * 0.28], tone: 0.3, dark: true, rx: Math.PI / 2 });
+      }
+      return parts;
+    }
     case 'throw': return [{ kind: 'box', c: [0, h * 3, 0], s: [w / 3, h * 6, d / 4], tone: 1, round: Math.min(0.012, h * 2.5), fabric: 'throw', face: 'top' }];
     case 'vent': case 'floorvent': case 'ceilingvent': return ventParts(f.shape, f.variant as VentKind | undefined, w, h, d);
     case 'deskchair': return f.variant === 'crossleg' ? crossLegChairParts(w, h, d) : deskChairParts(w, h, d);
@@ -3369,4 +3479,77 @@ export function followHosts<T extends { furniture?: Furniture[] }>(h: T): T {
     return { ...f, at: [host.at[0], host.at[1]] as Pt, angle: host.angle, level: host.level, lift: host.lift };
   });
   return changed ? { ...h, furniture: next } : h;
+}
+
+/** Seeded random numbers from a piece's id, so its books keep their sizes and colours. */
+function seeded(key: string | undefined): () => number {
+  let h = 2166136261;
+  for (const c of key ?? 'books') h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  let x = (h >>> 0) || 1;
+  return () => ((x = Math.imul(x ^ (x >>> 15), 2246822507) ^ Math.imul(x ^ (x >>> 13), 3266489909)) >>> 0) / 4294967296;
+}
+/** Book jackets for a stack or a row, after the piece's own colour. */
+export const BOOK_COLOURS = ['#e9e4d8', '#2f3a4a', '#c8553d', '#d9b26f', '#5b7c6a', '#1f1f22', '#b9a48a', '#8fa3b5', '#a8443f', '#f2efe8'];
+const PAGES = '#efe7d4';
+
+/**
+ * One book lying flat (`w` wide, `d` deep, `t` thick), turned `yaw` about its middle: its boards and spine in the
+ * jacket's colour, the pages showing round three sides, and its dust jacket's print on top (or a plain cover with a
+ * title band).
+ */
+function lyingBook(x: number, y0: number, z: number, w: number, t: number, d: number, yaw: number, color: string | undefined, print: boolean): Part[] {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), b = Math.min(0.003, t * 0.2);
+  const at = (lx: number, ly: number, lz: number): [number, number, number] => [x + lx * cs + lz * sn, y0 + ly, z - lx * sn + lz * cs];
+  const part = (lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, extra: Partial<Part> = {}): Part =>
+    ({ kind: 'box', c: at(lx, ly, lz), s: [sx, sy, sz], tone: 1, rot: [0, yaw, 0], ...(color ? { color } : {}), ...extra });
+  const parts: Part[] = [
+    part(0, b / 2, 0, w, b, d), part(0, t - b / 2, 0, w, b, d), part(-w / 2 + b / 2, t / 2, 0, b, t, d),
+    { ...part(b / 2, t / 2, 0, w - b - 0.002, t - 2 * b, d - 0.004), color: PAGES },
+  ];
+  if (print) parts.push({ kind: 'plate', c: at(0, t + 0.0004, 0), s: [w, d, 0.0008], tone: 1, art: true, rot: [-Math.PI / 2, 0, yaw] });
+  else parts.push({ ...part(w * 0.04, t + 0.0003, -d * 0.18, w * 0.62, 0.0006, d * 0.1), color: '#f4f1ea' });
+  return parts;
+}
+
+/** A coffee table book, a stack of them (biggest at the bottom, a little askew) or a row standing upright. */
+function bookParts(f: PartsOf & { color?: string }): Part[] {
+  const [w, h, d] = f.size, style = (f.variant as BookStyle | undefined) ?? 'single', rnd = seeded(f.id ?? f.name);
+  const jacket = (i: number) => (i === 0 ? undefined : BOOK_COLOURS[(i * 3 + Math.floor(rnd() * 10)) % BOOK_COLOURS.length]);
+  if (style === 'single') return lyingBook(0, 0, 0, w, h, d, 0, undefined, !!f.art);
+  if (style === 'stack') {
+    const n = Math.max(2, Math.min(8, f.books ?? 4));
+    const ts = Array.from({ length: n }, () => 0.7 + rnd() * 0.6), sum = ts.reduce((a, b) => a + b, 0);
+    const sizes = Array.from({ length: n }, (_, i) => 1 - (i / n) * 0.22 - rnd() * 0.05);
+    let y = 0;
+    return ts.flatMap((t, i) => {
+      const k = sizes[i], th = (t / sum) * h, top = i === n - 1;
+      const yaw = i === 0 ? 0 : (rnd() - 0.5) * 0.12, bw = w * k * 0.96, bd = d * k * 0.96;
+      const parts = lyingBook((rnd() - 0.5) * (w - bw) * 0.5, y, (rnd() - 0.5) * (d - bd) * 0.5, bw, th, bd, yaw, jacket(top ? 0 : i + 1), top && !!f.art);
+      y += th;
+      return parts;
+    });
+  }
+  // a row standing on a shelf, spines out; with a print, the last one stands face out showing its cover
+  const n = Math.max(2, Math.min(30, f.books ?? 8)), face = !!f.art, gap = 0.001;
+  const fw = face ? Math.min(w * 0.45, h * 0.75) : 0, fh = face ? Math.min(h, fw * 1.3) : 0;
+  const run = w - fw - (face ? 0.004 : 0);
+  const ts = Array.from({ length: n }, () => 0.6 + rnd() * 0.9), sum = ts.reduce((a, b) => a + b, 0);
+  const parts: Part[] = [];
+  let x = -w / 2;
+  ts.forEach((t, i) => {
+    const bt = (t / sum) * (run - gap * (n - 1)), bh = h * (0.76 + rnd() * 0.24), bd = d * (0.82 + rnd() * 0.18), cx = x + bt / 2, cz = d / 2 - bd / 2;
+    const color = jacket(i), cover = Math.min(0.0025, bt * 0.2);
+    parts.push({ kind: 'box', c: [cx, bh / 2, cz], s: [bt, bh, bd], tone: 1, ...(color ? { color } : {}) });
+    // the pages, seen over the top between its covers, and a band on its spine for the title
+    parts.push({ kind: 'box', c: [cx, bh - 0.0012, cz - cover / 2], s: [bt - 2 * cover, 0.003, bd - cover - 0.001], tone: 1, color: PAGES });
+    if (bt > 0.012) parts.push({ kind: 'box', c: [cx, bh * (0.62 + rnd() * 0.2), d / 2 + 0.0003], s: [bt * 0.62, bh * 0.07, 0.0008], tone: 1, color: rnd() < 0.5 ? '#f4f1ea' : '#1d1d1f' });
+    x += bt + gap;
+  });
+  if (face) {
+    const ft = Math.min(0.03, d * 0.15), cx = w / 2 - fw / 2;
+    parts.push({ kind: 'box', c: [cx, fh / 2, d / 2 - ft / 2 - 0.0006], s: [fw, fh, ft], tone: 1 });
+    parts.push({ kind: 'box', c: [cx + 0.001, fh / 2, d / 2 - ft / 2 - 0.0006], s: [fw - 0.004, fh - 0.004, ft - 0.004], tone: 1, color: PAGES });
+    parts.push({ kind: 'plate', c: [cx, fh / 2, d / 2], s: [fw, fh, 0.0008], tone: 1, art: true });
+  }
+  return parts;
 }

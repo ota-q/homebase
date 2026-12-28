@@ -127,7 +127,7 @@ export function insertVertex(plan: Floorplan, r: LoopRef, i: number, p?: Pt): Fl
 /** Re-key one loop's single-wall paints after its corners change (edges mapped to undefined lose theirs). */
 function remapPaint(plan: Floorplan, r: LoopRef, f: (edge: number) => number[]): Floorplan {
   const room = plan.levels[r.level]?.rooms[r.room];
-  if (!room?.wallPaint && !room?.wallLook) return plan;
+  if (!room?.wallPaint && !room?.wallLook && !room?.wallLock) return plan;
   const remap = <T,>(src: Record<string, T> | undefined) => {
     if (!src) return undefined;
     const out: Record<string, T> = {};
@@ -138,8 +138,36 @@ function remapPaint(plan: Floorplan, r: LoopRef, f: (edge: number) => number[]):
     }
     return out;
   };
-  const wallPaint = remap(room.wallPaint), wallLook = remap(room.wallLook);
-  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, i) => (i === r.room ? { ...x, ...(wallPaint ? { wallPaint } : {}), ...(wallLook ? { wallLook } : {}) } : x)));
+  const wallPaint = remap(room.wallPaint), wallLook = remap(room.wallLook), wallLock = remap(room.wallLock);
+  return withRooms(plan, r.level, plan.levels[r.level].rooms.map((x, i) => (i === r.room ? { ...x, ...(wallPaint ? { wallPaint } : {}), ...(wallLook ? { wallLook } : {}), ...(wallLock ? { wallLock } : {}) } : x)));
+}
+
+/** Lock one wall of a room in place (edge `edge` of loop `loop`, -1 the outline), or unlock it. */
+export function lockWall(plan: Floorplan, level: number, room: number, loop: number, edge: number, on: boolean): Floorplan {
+  return withRooms(plan, level, plan.levels[level].rooms.map((x, i) => {
+    if (i !== room) return x;
+    const wallLock = { ...(x.wallLock ?? {}) };
+    if (on) wallLock[`${loop}:${edge}`] = true;
+    else delete wallLock[`${loop}:${edge}`];
+    return { ...x, wallLock: Object.keys(wallLock).length ? wallLock : undefined };
+  }));
+}
+
+/** Whether a wall is locked in place. */
+export function wallLocked(plan: Floorplan, r: LoopRef, edge: number): boolean {
+  return !!plan.levels[r.level]?.rooms[r.room]?.wallLock?.[`${r.loop}:${edge}`];
+}
+
+/** Whether a corner is held by a locked wall on either side of it. */
+export function cornerLocked(plan: Floorplan, r: LoopRef, i: number): boolean {
+  const n = loopOf(plan, r)?.pts.length ?? 0;
+  return n > 0 && (wallLocked(plan, r, i) || wallLocked(plan, r, (i - 1 + n) % n));
+}
+
+/** Whether a room is held in place: one of its walls, or a door or window in it, is locked. */
+export function roomLocked(plan: Floorplan, level: number, room: number): boolean {
+  const r = plan.levels[level]?.rooms[room];
+  return !!r && (Object.keys(r.wallLock ?? {}).length > 0 || !!r.items?.some((it) => it.locked));
 }
 
 /**
@@ -737,4 +765,9 @@ export function joinWalls(plan: Floorplan, level: number, only?: { room: number;
     if (wall && wall.room === s.drop.room) wall = { ...s.keep };
   }
   return { plan: next, joined };
+}
+
+/** Whether a door, window, mirror or railing is locked in place. */
+export function itemLocked(plan: Floorplan, level: number, id: string): boolean {
+  return !!findItem(plan, level, id)?.item.locked;
 }

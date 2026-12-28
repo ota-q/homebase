@@ -72,6 +72,8 @@ export interface Lamp {
   off?: boolean;
   /** Locked in place: it can't be dragged, nudged, turned or moved until it's unlocked. */
   locked?: boolean;
+  /** On the wishlist: not bought yet. Drawn see-through with sparkles round it and a tag over it. */
+  wish?: boolean;
   /** Colour-changing lights: fading slowly round every colour, rather than one. */
   fade?: boolean;
   /** Candles: a pillar, a taper in a holder, or a tea light. */

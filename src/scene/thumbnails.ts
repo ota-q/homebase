@@ -8,6 +8,17 @@ import { finishTexture, roomEnv } from './finishTextures';
 import { finishedParts, tint } from './FurnitureModel';
 import { blobGeometry } from './batchParts';
 import { drawLeds, LED_COLS, LED_ROWS, ledColumns } from './ledSign';
+import { samplePixels } from './pixelFrame';
+import { wallTexture } from './wallTextures';
+import type { WallLook } from '../lib/floorplan';
+
+/** A board's face in its material, the texture laid on at the face's real size (`s`, m). */
+function surfaceMaterial(look: WallLook, s: [number, number, number]): THREE.MeshStandardMaterial {
+  const base = wallTexture(look), map = base.map.clone();
+  map.repeat.set(s[0] * base.map.repeat.x, s[1] * base.map.repeat.y);
+  map.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map, roughness: base.roughness });
+}
 import { latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 
 /**
@@ -19,7 +30,7 @@ const cache = new Map<string, string>();
 const waiting = new Map<string, { type: FurnitureType; done: Set<(url: string) => void> }>();
 let renderer: THREE.WebGLRenderer | null = null, busy = false;
 
-const keyOf = (t: FurnitureType) => JSON.stringify([t.shape, t.size, t.color, t.finish, t.top?.color, t.top?.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang, t.fabrics ? JSON.stringify(t.fabrics).length : 0, t.fabrics?.duvet?.color, t.fabrics?.pillows?.color, t.fabrics?.cushion?.color]);
+const keyOf = (t: FurnitureType) => JSON.stringify([t.surface?.kind, t.books, t.shape, t.size, t.color, t.finish, t.top?.color, t.top?.finish, t.variant, t.seats, t.pot, t.frame, t.art?.length, t.faucet, t.handle, t.hang, t.fabrics ? JSON.stringify(t.fabrics).length : 0, t.fabrics?.duvet?.color, t.fabrics?.pillows?.color, t.fabrics?.cushion?.color]);
 
 function draw(type: FurnitureType): string {
   if (!renderer) {
@@ -46,6 +57,8 @@ function draw(type: FurnitureType): string {
     const mat = p.metal ? new THREE.MeshStandardMaterial({ color: '#d4d8dd', metalness: 1, roughness: 0.18, envMap: env, side })
       : p.mirror ? new THREE.MeshStandardMaterial({ color: '#f4f6f8', metalness: 1, roughness: 0.04, envMap: env })
       : p.screen && type.shape === 'ledsign' ? new THREE.MeshBasicMaterial({ map: ledPicture() })
+      : p.screen && type.shape === 'pixelframe' ? new THREE.MeshBasicMaterial({ map: samplePixels() })
+      : p.surface && type.surface ? surfaceMaterial(type.surface, p.s)
       : p.dark || p.screen ? new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 0.6, side })
         : p.art ? new THREE.MeshStandardMaterial({ color: '#d9cdb8', roughness: 0.8 })
         : p.lit ? new THREE.MeshStandardMaterial({ color: p.lit, emissive: p.lit, emissiveIntensity: 1.2 })

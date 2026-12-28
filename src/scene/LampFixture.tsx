@@ -9,7 +9,8 @@ import { kelvinToRGB } from '../lib/kelvin';
 import { CANDLE_FLAME, candleStyle, DOME_SIZE, LUNA_SIZE, puckFacing, UPDOWN_SIZE, type PuckFacing } from '../lib/lamps';
 import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
-import { useGhost } from './ghost';
+import { GHOST_OPACITY, useGhost } from './ghost';
+import { WishMark, WISH_OPACITY } from './WishMark';
 import { SunsetLamp, sunsetTexture, ThrownGlow } from './SunsetLamp';
 import { CandleLamp, SaltLamp, DomeLight } from './GlowLamps';
 import { GalaxyLamp } from './GalaxyLamp';
@@ -175,13 +176,18 @@ export function LampFixture({ l, selected, ghost = false }: { l: Lamp; selected:
   const [c, size] = lampBounds(l);
   // on or against a see-through wall it fades with the wall (unless it's the picked one)
   const root = useRef<THREE.Group>(null);
-  useGhost(root, ghost && !selected);
+  useGhost(root, (ghost && !selected) || !!l.wish, ghost && !selected ? GHOST_OPACITY : WISH_OPACITY);
   // a resized lamp grows from where it's fixed (the floor, table, wall or ceiling), not from its bulb
   const k = l.scale ?? 1, A: [number, number, number] = [l.position[0], l.fixture === 'candle' ? l.position[1] - CANDLE_FLAME[candleStyle(l)] : l.mount ?? l.position[1], l.position[2]];
   return (
     <group ref={root} userData={{ lampId: l.id }} position={A} scale={k}>
       <group position={[-A[0], -A[1], -A[2]]}>
         <Fixture l={l} selected={l.fixture === 'string' && selected} />
+        {l.wish && (
+          <group position={l.position} rotation={[0, l.fixture === 'string' ? 0 : l.yaw ?? 0, 0]}>
+            <WishMark min={[c[0] - size[0] / 2, c[1] - size[1] / 2, c[2] - size[2] / 2]} max={[c[0] + size[0] / 2, c[1] + size[1] / 2, c[2] + size[2] / 2]} />
+          </group>
+        )}
         {selected && (
           <group position={l.position} rotation={[0, l.fixture === 'string' ? 0 : l.yaw ?? 0, 0]}>
             <mesh position={c} raycast={noHit}>

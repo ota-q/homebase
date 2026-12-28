@@ -1,5 +1,6 @@
 import type { Floorplan, WallItem, WallItemKind } from '../lib/floorplan';
 import { Tip } from './Tips';
+import { LockToggle } from './LockToggle';
 import { BAR_GAP, DOOR_HARDWARE, HARDWARE_FINISHES, type DoorHardware, type HardwareFinish, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
 import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
@@ -32,6 +33,7 @@ export function ItemEditor<P extends Floorplan>({ plan, level, id, onChange, onC
   return (
     <div className="esheet">
       <div className="row">
+        <LockToggle locked={!!it.locked} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => onChange(updateItem(plan, level, it.id, { locked: it.locked ? undefined : true }) as P)} />
         <select value={it.kind} onChange={(e) => {
           const kind = e.target.value as WallItemKind, def = itemSizes[kind] ?? ITEM_DEFAULTS[kind];
           up(kind === 'railing' ? { kind, d: L / 2, width: L, height: def.height, sill: 0 } : { kind, width: def.width, height: def.height, sill: def.sill });
@@ -46,7 +48,7 @@ export function ItemEditor<P extends Floorplan>({ plan, level, id, onChange, onC
         <NumberField label="Width" value={it.width} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
         <NumberField label="Height" value={it.height} onCommit={(v) => up({ height: Math.max(0.1, v) })} />
         {it.kind !== 'railing' && <NumberField label={it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor'} value={it.sill} onCommit={(v) => up({ sill: Math.max(0, v) })} />}
-        <NumberField label="From wall start" value={it.d - it.width / 2} onCommit={(v) => up({ d: v + it.width / 2 })} />
+        {!it.locked && <NumberField label="From wall start" value={it.d - it.width / 2} onCommit={(v) => up({ d: v + it.width / 2 })} />}
       </div>
       <div className="row" style={{ marginTop: 6 }}>
         <button onClick={() => setItemSize(it.kind, { width: it.width, height: it.height, sill: it.sill })} title="New ones of this kind get this size">
@@ -55,7 +57,7 @@ export function ItemEditor<P extends Floorplan>({ plan, level, id, onChange, onC
         <button onClick={onDelete}>Delete</button>
       </div>
       <ItemOptions it={it} up={up} />
-      <Tip>{hint ? hint + ' ' : ''}The wall is {fmtLen(L, units)} long. A window can sit above a door: raise its sill.</Tip>
+      <Tip>{it.locked ? 'Locked: it stays where it is on its wall (unlock it with the padlock to move it). ' : hint ? hint + ' ' : ''}The wall is {fmtLen(L, units)} long. A window can sit above a door: raise its sill.</Tip>
     </div>
   );
 }

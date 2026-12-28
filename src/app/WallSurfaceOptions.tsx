@@ -8,13 +8,16 @@ import { NumberField } from './NumberField';
 import { smallImage } from './PieceOptions';
 import { TileSize } from './TileSize';
 
-const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood' };
+const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood', brick: 'Brick', pegboard: 'Pegboard', cork: 'Cork' };
 /** A few colours for each facing; any other through the picker. */
 const COLOURS: Record<FacedKind, [string, string][]> = {
   concrete: [['Light', '#b9b7b1'], ['Mid', '#a19f9a'], ['Dark', '#6f6e6a'], ['Warm', '#b0a593']],
   tile: [['White', '#f1efe9'], ['Cream', '#ece3cf'], ['Sage', '#a9b79c'], ['Green', '#3f6b55'], ['Blue', '#3d5a7a'], ['Terracotta', '#b8664a'], ['Black', '#26282b']],
   wallpaper: [],
   wood: [['Oak', '#b08a62'], ['Ash', '#cdb592'], ['Walnut', '#6b4a34'], ['Black', '#2c2a28']],
+  brick: [['Red', '#9c4f3a'], ['Brown', '#7a4a36'], ['Buff', '#c9a77f'], ['Painted white', '#ece9e2'], ['Painted black', '#2b2b2c']],
+  pegboard: [['Hardboard', '#c9a77c'], ['White', '#f2f1ec'], ['Black', '#262729'], ['Sage', '#a9b79c'], ['Pink', '#e9b9b4']],
+  cork: [['Natural', '#b8885a'], ['Light', '#d3ad80'], ['Dark', '#7d5535']],
 };
 const GROUT: [string, string][] = [['Light', '#bfbab0'], ['White', '#f4f3ef'], ['Grey', '#8e8c87'], ['Dark', '#3a3a3a']];
 
@@ -45,7 +48,7 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
   const kind = look.kind as FacedKind, def = look.kind === 'paint' ? undefined : WALL_LOOKS[kind];
   return (
     <>
-      <div className="seg seg5" role="group" aria-label="Wall surface" style={{ marginTop: 6 }}>
+      <div className="seg seg4" role="group" aria-label="Wall surface" style={{ marginTop: 6 }}>
         {(Object.keys(KINDS) as WallSurface[]).map((k) => (
           <button key={k} className={look.kind === k ? 'active' : ''} aria-pressed={look.kind === k} onClick={() => onChange({ kind: k, ...(k === 'wallpaper' && look.image ? { image: look.image, aspect: look.aspect } : {}) })}>{KINDS[k]}</button>
         ))}
@@ -60,7 +63,7 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
       {kind === 'tile' && <TileSize look={look} onChange={edit} />}
       {def && kind !== 'tile' && (
         <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
-          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : 'Panel'} value={look.size ?? def.size} min={0.02} onCommit={(v) => edit({ size: Math.max(0.02, Math.min(5, v)) })} />
+          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : kind === 'brick' ? 'Brick length' : kind === 'pegboard' ? 'Hole spacing' : 'Panel'} value={look.size ?? def.size} min={0.01} onCommit={(v) => edit({ size: Math.max(0.01, Math.min(5, v)) })} />
         </div>
       )}
       {def && COLOURS[kind].length > 0 && (
@@ -72,11 +75,11 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
           </div>
         </>
       )}
-      {kind === 'tile' && (
+      {(kind === 'tile' || kind === 'brick') && (
         <>
-          <div className="seglabel">Grout</div>
+          <div className="seglabel">{kind === 'brick' ? 'Mortar' : 'Grout'}</div>
           <div className="swatches">
-            {GROUT.map(([name, c]) => <button key={c} className={'sw' + ((look.grout ?? GROUT[0][1]) === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} grout`} onClick={() => edit({ grout: c })} />)}
+            {GROUT.map(([name, c]) => <button key={c} className={'sw' + ((look.grout ?? GROUT[0][1]) === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} ${kind === 'brick' ? 'mortar' : 'grout'}`} onClick={() => edit({ grout: c })} />)}
           </div>
         </>
       )}
