@@ -504,6 +504,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'robovac', name: 'Robot vacuum with self-emptying dock', shape: 'robovac', size: [0.432, 0.66, 0.457], color: '#1f2124' },
   { id: 'queenbed', name: 'Queen bed, made, acacia frame with upholstered headboard', shape: 'bed', size: [2.099, 0.92, 2.539], color: '#6a3613', ikea: 'own:queen-bed', image: 'models/queen-bed.png' },
   { id: 'smartgarden', name: 'Smart garden, 9 pods, with grow light (tomatoes, basil, lettuce)', shape: 'plant', size: [0.716, 0.4, 0.418], color: '#ffffff', ikea: 'own:smart-garden', image: 'models/smart-garden.png', light: 'grow' as PieceLight, screenOn: true },
+  { id: 'smartplanter', name: 'Smart planter on an oak stand, 3 pods, with grow-light bar (basil, parsley, rosemary)', shape: 'plant', size: [0.456, 0.37, 0.241], color: '#ffffff', ikea: 'own:auk-mini', image: 'models/auk-mini.png', light: 'grow' as PieceLight, screenOn: true, glowParts: ['Grow Light'], lightColor: '#fff1d6' },
   { id: 'metalbench', name: 'Metal bench with frame, grey perforated steel', shape: 'bench', size: [1.191, 1.79, 0.48], color: '#5a5a58', ikea: 'own:metal-bench', image: 'models/metal-bench.png' },
   { id: 'neonsign', name: 'Neon sign, GIRLS GIRLS GIRLS', shape: 'sign', size: [0.388, 0.709, 0.037], color: '#ff6fcf', ikea: 'own:neon-sign', image: 'models/neon-sign.png', light: 'neon' as PieceLight, lift: 1.2 },
   { id: 'milkcrate', name: 'Milk crate', shape: 'box', size: [0.43, 0.28, 0.35], color: '#1a1a1a', ikea: 'own:milk-crate', image: 'models/milk-crate.png', tinted: true },

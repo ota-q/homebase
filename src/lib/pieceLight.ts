@@ -26,7 +26,7 @@ export const PIECE_LIGHTS: Record<PieceLight, { label: string; hang?: 'ceiling' 
   picture: { label: 'Picture light: a wide beam down onto the wall below it, over a picture', hang: 'wall' },
   deck: { label: 'Deck light: a soft glow all round, low down' },
   neon: { label: 'Neon sign: a pink glow out from its tubes and onto the wall behind', hang: 'wall' },
-  grow: { label: 'Grow light: red and white LEDs along an arch, shining down onto the plants under it' },
+  grow: { label: 'Grow light: LEDs over the plants, shining down onto them' },
 };
 
 /** How many spot heads a product says it has ("Ceiling spotlight with 3 spots", "Floor lamp with 2-spot"). */
