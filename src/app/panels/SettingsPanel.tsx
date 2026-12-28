@@ -1,4 +1,5 @@
 import { NumberField } from '../NumberField';
+import { Tip, TipButton, Tips } from '../Tips';
 import { UNITS, type Units } from '../../lib/units';
 import { useDev } from '../../store/useDev';
 import { levelName, planSvg } from '../../lib/planSvg';
@@ -14,7 +15,7 @@ export function SettingsPanel() {
   return (
     <>
       <section>
-        <h2>Settings</h2>
+        <h2>Settings<TipButton /></h2>
         <UnitsPick />
         <AutoHide />
         <HomeType />
@@ -53,10 +54,8 @@ function PlanSource() {
   return (
     <>
       <div className="seglabel" style={{ marginTop: 12 }}>Floor plan</div>
-      <p className="note">
-        Clean, straight walls from the shown scans, one plan per floor, with doors, windows, mirrors, railings, stairs and balconies
-        where they can be found. Or draw the house yourself from a blank plan. Edit it in View → Plan.
-      </p>
+      <Tip>Clean, straight walls from the shown scans, one plan per floor, with doors, windows, mirrors, railings, stairs and balconies
+        where they can be found. Or draw the house yourself from a blank plan. Edit it in View → Plan.</Tip>
       <div className="btnrow">
         <button className={'pill' + (plan ? '' : ' on')} disabled={busy || !visible} onClick={remake}>
           {busy ? 'Working…' : plan ? 'Remake from scans' : 'Make from scans'}
@@ -90,10 +89,8 @@ function HomeType() {
       </div>
       {home.type === 'condo' && (
         <>
-          <p className="note">
-            Windows only on the outside walls; the others are shared with neighbours or the hall. Which sides of the plan (as the plan
-            view shows it) face outside? Leave all off to find them from the scans.
-          </p>
+          <Tip>Windows only on the outside walls; the others are shared with neighbours or the hall. Which sides of the plan (as the plan
+            view shows it) face outside? Leave all off to find them from the scans.</Tip>
           <div className="seg seg4" role="group" aria-label="Outside walls">
             {SIDES.map(([k, label]) => (
               <button key={k} className={outside.includes(k) ? 'active' : ''} aria-pressed={outside.includes(k)} onClick={() => toggle(k)}>{label}</button>
@@ -154,11 +151,11 @@ function DevToggle() {
     set({ on: false, picking: false, list: false });
   };
   return (
-    <section>
-      <h2>Developer</h2>
-      <p className="note">Dev mode is on because the address has <code>?dev</code>. Without it, the app opens as usual. Your notes are kept either way.</p>
+    <section><Tips>
+      <h2>Developer<TipButton /></h2>
+      <Tip>Dev mode is on because the address has <code>?dev</code>. Without it, the app opens as usual. Your notes are kept either way.</Tip>
       <button className="pill" onClick={off}>Turn off dev mode</button>
-    </section>
+    </Tips></section>
   );
 }
 
@@ -173,7 +170,7 @@ function UnitsPick() {
           <button key={u} className={units === u ? 'active' : ''} aria-pressed={units === u} onClick={() => set({ units: u })}>{u === 'ftin' ? 'ft in' : u}</button>
         ))}
       </div>
-      <p className="note">Any length field takes ↑ ↓ (Shift for ten steps), or drag its name sideways. You can also type a unit, like 90cm or 6'2".</p>
+      <Tip>Any length field takes ↑ ↓ (Shift for ten steps), or drag its name sideways. You can also type a unit, like 90cm or 6'2".</Tip>
     </>
   );
 }

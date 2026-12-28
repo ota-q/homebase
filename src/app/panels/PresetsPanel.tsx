@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Tip, TipButton, Tips } from '../Tips';
 import { usePlan } from '../../store/usePlan';
 import { snapshot, usePresets } from '../../store/usePresets';
 import { getGithubToken, setGithubToken } from '../../lib/devNotes';
@@ -18,9 +19,9 @@ export function PresetsPanel() {
   };
 
   return (
-    <section>
-      <h2>Presets</h2>
-      <p className="note">Save the whole house (plan, tags, stairs, furniture and lighting) and start from it next time, instead of from scratch.</p>
+    <section><Tips>
+      <h2>Presets<TipButton /></h2>
+      <Tip>Save the whole house (plan, tags, stairs, furniture and lighting) and start from it next time, instead of from scratch.</Tip>
       <form className="pillrow" onSubmit={(e) => { e.preventDefault(); void run(() => save(name), `Saved "${name.trim() || 'My house'}".`); setName(''); }}>
         <input type="text" placeholder="Name, e.g. Loft as is" value={name} onChange={(e) => setName(e.target.value)} aria-label="Preset name" />
         <button className="pill mini" type="submit" disabled={!plan}>Save</button>
@@ -59,7 +60,7 @@ export function PresetsPanel() {
           if (f) importFile(f).then((n) => setMsg(`Imported "${n}".`), (err) => setMsg(err instanceof Error ? err.message : String(err)));
         }} />
       </label>
-    </section>
+    </Tips></section>
   );
 }
 
@@ -96,7 +97,7 @@ function ShareHouse() {
   return (
     <>
       <div className="seglabel" style={{ marginTop: 16 }}>Share this house</div>
-      <p className="note">Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and any pictures or 3D models you've uploaded can be seen by anyone with the link, and in the repository. Scans aren't included.</p>
+      <Tip>Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and any pictures or 3D models you've uploaded can be seen by anyone with the link, and in the repository. Scans aren't included.</Tip>
       <div className="row">
         <label htmlFor="sharename">Name</label>
         <input id="sharename" type="text" value={name} onChange={(e) => setName(e.target.value)} />
@@ -105,7 +106,7 @@ function ShareHouse() {
       {!getGithubToken() && (
         <>
           <input type="password" placeholder="GitHub token" aria-label="GitHub token" value={token} onChange={(e) => setToken(e.target.value)} onBlur={() => setGithubToken(token)} style={{ marginTop: 6 }} />
-          <p className="note">A fine-grained token for this repository only, with <b>Contents: Read and write</b> (and Issues, if you send dev notes with it). It stays in this browser and is sent only to api.github.com.</p>
+          <Tip>A fine-grained token for this repository only, with <b>Contents: Read and write</b> (and Issues, if you send dev notes with it). It stays in this browser and is sent only to api.github.com.</Tip>
         </>
       )}
       <div className="btnrow" style={{ marginTop: 6 }}>

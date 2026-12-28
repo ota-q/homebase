@@ -1,4 +1,5 @@
 import { usePlan } from '../store/usePlan';
+import { Tip } from './Tips';
 import { modelParts, WOODS, type WoodPart } from '../lib/modelParts';
 import { SEATS, THROW_STYLES, type ThrowStyle } from '../lib/drape';
 import { VENT_DEFAULT, VENTS, type VentKind } from '../lib/vents';
@@ -88,7 +89,7 @@ function ScreenOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         {piece.media && <button className="link" onClick={() => edit({ media: undefined })}>Plain screen</button>}
       </div>
       {busy && <p className="note">{busy}</p>}
-      <p className="note">{piece.shape === 'projector' ? 'The picture is thrown onto the wall.' : 'A lit screen glows and lights what\'s in front of it.'} GIFs play.</p>
+      <Tip>{piece.shape === 'projector' ? 'The picture is thrown onto the wall.' : 'A lit screen glows and lights what\'s in front of it.'} GIFs play.</Tip>
     </>
   );
 }
@@ -137,7 +138,7 @@ function FrameOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         </div>
       )}
       {busy && <p className="note">{busy}</p>}
-      <p className="note">The colour and finish above are the frame's{piece.shape === 'mirror' ? ' (wood, metal, brass…)' : ''}. Width and height are in Size.</p>
+      <Tip>The colour and finish above are the frame's{piece.shape === 'mirror' ? ' (wood, metal, brass…)' : ''}. Width and height are in Size.</Tip>
     </>
   );
 }
@@ -171,7 +172,7 @@ export function cutSticker(img: HTMLImageElement): { art: string; aspect: number
 }
 
 /** Die-cut stickers: the picture, cut round its shape with a white edge. */
-function StickerOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function StickerOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const [busy, setBusy] = useState('');
   return (
     <>
@@ -198,13 +199,13 @@ function StickerOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit
         </label>
         {piece.art && <button className="link" onClick={() => edit({ art: undefined })}>Use the sample</button>}
       </div>
-      {busy ? <p className="note">{busy}</p> : !compact && <p className="note">It’s cut round the shape in the picture, with a white edge: a PNG with a see-through background works best; on a plain background, the background is cut away. Its width is in Size.</p>}
+      {busy ? <p className="note">{busy}</p> : <Tip>It’s cut round the shape in the picture, with a white edge: a PNG with a see-through background works best; on a plain background, the background is cut away. Its width is in Size.</Tip>}
     </>
   );
 }
 
 /** Tip a piece forward or back: a slider like Turn's, right under how it stands. A wall speaker tips on its bracket. */
-function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function Tilt({ piece, edit }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const own = piece.shape === 'speaker', max = own ? SPEAKER_TILT : MAX_PITCH, deg = Math.round(piece.pitch ?? 0);
   const to = (v: number) => { const d = Math.max(-max, Math.min(max, Math.round(v))); edit({ pitch: d || undefined }); };
   return (
@@ -219,14 +220,14 @@ function Tilt({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?
         <button className="pill" onClick={() => to(deg + 5)}>Forward 5°</button>
         <button className="pill" onClick={() => to(0)}>Level</button>
       </div>
-      {!compact && <p className="note">{own ? 'The speaker tips on its bracket’s hinge: forward to face down into the room, back to face up.' : 'Forward tips its top towards its front, back the other way. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.'}</p>}
-      {own && <Swivel piece={piece} edit={edit} compact={compact} />}
+      <Tip>{own ? 'The speaker tips on its bracket’s hinge: forward to face down into the room, back to face up.' : 'Forward tips its top towards its front, back the other way. On the floor it rocks on the bottom edge it tips onto; on a wall, the edge against the wall stays put.'}</Tip>
+      {own && <Swivel piece={piece} edit={edit} />}
     </>
   );
 }
 
 /** A wall speaker turned left or right on its bracket's swivel, to aim it at where you sit. */
-function Swivel({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function Swivel({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const deg = Math.round(piece.swivel ?? 0);
   const to = (v: number) => { const d = Math.max(-SPEAKER_SWIVEL, Math.min(SPEAKER_SWIVEL, Math.round(v))); edit({ swivel: d || undefined }); };
   return (
@@ -241,13 +242,13 @@ function Swivel({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
         <button className="pill" onClick={() => to(deg - 5)}>Right 5°</button>
         <button className="pill" onClick={() => to(0)}>Straight</button>
       </div>
-      {!compact && <p className="note">The speaker turns on its bracket, side to side, up to {SPEAKER_SWIVEL}° either way (left and right as you face it).</p>}
+      <Tip>The speaker turns on its bracket, side to side, up to {SPEAKER_SWIVEL}° either way (left and right as you face it).</Tip>
     </>
   );
 }
 
 /** Rolled about its front-to-back axis: on its left or right side at a quarter turn, upside down at a half. */
-function Roll({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function Roll({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const deg = Math.round(piece.roll ?? 0);
   const to = (v: number) => { const d = ((((Math.round(v) + 180) % 360) + 360) % 360) - 180; edit({ roll: d || undefined }); };
   return (
@@ -263,13 +264,13 @@ function Roll({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?
         <button className={'pill' + (Math.abs(deg) === 180 ? ' active' : '')} onClick={() => to(Math.abs(deg) === 180 ? 0 : 180)}>Upside down</button>
         {deg !== 0 && <button className="pill" onClick={() => to(0)}>Upright</button>}
       </div>
-      {!compact && <p className="note">Turns it about the line from its front to its back: ↻ tips its top to its right as you face it, 180° stands it on its head. With Turn (round the floor) and Tilt (forward and back), it can face any way. It stays on the floor, or on what it's set on.</p>}
+      <Tip>Turns it about the line from its front to its back: ↻ tips its top to its right as you face it, 180° stands it on its head. With Turn (round the floor) and Tilt (forward and back), it can face any way. It stays on the floor, or on what it's set on.</Tip>
     </>
   );
 }
 
 /** How far a wall rail's bar stands out from the wall: its brackets lengthen, and its back stays on the wall. */
-function RailReach({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function RailReach({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const cm = Math.round(railReach(piece) * 100);
   const to = (v: number) => edit(railAt(piece, v / 100));
   return (
@@ -279,7 +280,7 @@ function RailReach({ piece, edit, compact }: { piece: Furniture; edit: Edit; com
         <input id={'reach' + piece.id} type="range" min={RAIL_REACH.min * 100} max={RAIL_REACH.max * 100} step={1} value={cm} onChange={(e) => to(+e.target.value)} />
         <input type="number" className="deg" aria-label="Rail out from the wall, cm" min={RAIL_REACH.min * 100} max={RAIL_REACH.max * 100} value={cm} onChange={(e) => to(+e.target.value)} />
       </div>
-      {!compact && <p className="note">How far the bar stands out from the wall, in cm, to its middle. The brackets lengthen to reach it.</p>}
+      <Tip>How far the bar stands out from the wall, in cm, to its middle. The brackets lengthen to reach it.</Tip>
     </>
   );
 }
@@ -330,7 +331,7 @@ export function cutRug(img: HTMLImageElement, cut: boolean): { art: string; mask
 }
 
 /** Rugs: shape (rectangle, round, or cut to a picture's outline), the pile, and a picture woven through it. */
-function RugOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function RugOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const [busy, setBusy] = useState('');
   const shape = (piece.variant as RugShape | undefined) ?? 'rect', pile = pileOf(piece);
   const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -369,7 +370,7 @@ function RugOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; co
         </label>
         {piece.art && <button className="link" onClick={() => edit({ art: undefined, mask: undefined, ...(shape === 'custom' ? { variant: 'rect' as const } : {}) })}>Plain rug</button>}
       </div>
-      {busy ? <p className="note">{busy}</p> : !compact && <p className="note">The picture runs through the yarn{pile === 'high' ? ', as a deep shag' : ''}. <b>From picture</b> cuts the rug to the shape in the picture (a see-through or plain background is left out). Use <b>Runner</b> in the catalogue for a long narrow one.</p>}
+      {busy ? <p className="note">{busy}</p> : <Tip>The picture runs through the yarn{pile === 'high' ? ', as a deep shag' : ''}. <b>From picture</b> cuts the rug to the shape in the picture (a see-through or plain background is left out). Use <b>Runner</b> in the catalogue for a long narrow one.</Tip>}
     </>
   );
 }
@@ -425,7 +426,7 @@ export function Seg<K extends string>({ label, value, options, onPick }: { label
  * `compact` leaves out the longer notes.
  */
 /** A lamp's switch, and (IKEA's lamps) what kind of light it throws, in case its product name misleads. */
-function LightOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function LightOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const kind = pieceLight(piece);
   const m = useIkeaModel(piece.ikea);
   // any 3D model can be made to give light: a lamp, a grow light, a sign, a lit-up toy
@@ -474,13 +475,13 @@ function LightOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; 
           </div>
         </>
       )}
-      {kind && !compact && <p className="note">{PIECE_LIGHTS[kind].label}.{piece.ikea ? ' The light comes from the parts picked under Glows from (none: from where its kind puts it).' : ''} Pick it to see its beams.</p>}
+      {kind && <Tip>{PIECE_LIGHTS[kind].label}.{piece.ikea ? ' The light comes from the parts picked under Glows from (none: from where its kind puts it).' : ''} Pick it to see its beams.</Tip>}
     </>
   );
 }
 
 /** An LED matrix sign: on or off, what it says, in what colours, and whether it scrolls. */
-function LedSignOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function LedSignOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   const rainbow = !piece.ledColor || piece.ledColor === 'rainbow';
   return (
     <>
@@ -493,7 +494,7 @@ function LedSignOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit
         {!rainbow && <input type="color" aria-label="Sign colour" value={piece.ledColor} onChange={(e) => edit({ ledColor: e.target.value })} />}
       </div>
       <Seg label="Text" value={piece.ledScroll ? 'scroll' : 'still'} options={{ still: 'Still', scroll: 'Scrolls' }} onPick={(k) => edit({ ledScroll: k === 'scroll' })} />
-      {!compact && <p className="note">96 × 16 lights. Words too long to fit scroll by themselves.</p>}
+      <Tip>96 × 16 lights. Words too long to fit scroll by themselves.</Tip>
     </>
   );
 }
@@ -513,12 +514,12 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <NumberField label="Off floor" value={piece.lift ?? 0} min={0} onCommit={(v) => edit({ lift: v || undefined })} />
         {piece.tinted && <label className="num">Colour<input type="color" aria-label="Colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>}
       </div>
-      <LightOptions piece={piece} edit={edit} compact={compact} />
+      <LightOptions piece={piece} edit={edit} />
       {modelParts(piece.ikea) && <ModelPartOptions piece={piece} edit={edit} compact={compact} />}
       {!isOwn(piece.ikea) && ikeaDoored(piece) && (
         <>
           <Seg<"model" | "drawn"> label="Doors" value="model" options={{ model: "IKEA's model", drawn: 'Drawn, doors open' }} onPick={(k) => k === 'drawn' && edit(ikeaDrawn(piece, true))} />
-          {!compact && <p className="note">IKEA's model has its doors built in. Drawn simply, at the same size, each door can stand open or come off to show the shelves.</p>}
+          <Tip>IKEA's model has its doors built in. Drawn simply, at the same size, each door can stand open or come off to show the shelves.</Tip>
         </>
       )}
       {piece.shape !== 'rug' && (
@@ -527,12 +528,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <div className="seg seg3" role="group" aria-label="Stands">
             {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
           </div>
-          {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+          {piece.lie && <Tip>Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</Tip>}
           <Tilt piece={piece} edit={edit} compact={compact} />
-          <Roll piece={piece} edit={edit} compact={compact} />
+          <Roll piece={piece} edit={edit} />
         </>
       )}
-      <p className="note">{piece.tinted ? 'A model in one colour: pick any. A different size stretches it.' : isOwn(piece.ikea) ? 'Your own model, in its own colours and materials. A different size stretches it; if it lies the wrong way, use Stands.' : "IKEA's own model, in its own colours and materials. A different size stretches it."}{piece.url && <> <a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></>}</p>
+      <Tip>{piece.tinted ? 'A model in one colour: pick any. A different size stretches it.' : isOwn(piece.ikea) ? 'Your own model, in its own colours and materials. A different size stretches it; if it lies the wrong way, use Stands.' : "IKEA's own model, in its own colours and materials. A different size stretches it."}</Tip>
+      {piece.url && <p className="note"><a href={piece.url} target="_blank" rel="noreferrer noopener">Product page ↗</a></p>}
     </div>
   );
   return (
@@ -549,9 +551,9 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <div className="seg seg3" role="group" aria-label="Stands">
             {LIES.map(([k, l]) => <button key={l} className={piece.lie === k ? 'active' : ''} aria-pressed={piece.lie === k} onClick={() => edit({ lie: k })}>{l}</button>)}
           </div>
-          {piece.lie && !compact && <p className="note">Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</p>}
+          {piece.lie && <Tip>Width, height and depth stay as it's made: {piece.lie === 'side' ? 'its height now runs along the floor' : 'its height now runs back from its front, which faces up'}.</Tip>}
           <Tilt piece={piece} edit={edit} compact={compact} />
-          <Roll piece={piece} edit={edit} compact={compact} />
+          <Roll piece={piece} edit={edit} />
         </>
       )}
       <div className="seglabel">Colour</div>
@@ -568,7 +570,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <button key={k} className={'sw fin fin-' + k + (piece.finish === k ? ' active' : '')} style={{ background: FINISHES[k].base }} title={FINISHES[k].label} aria-label={`${FINISHES[k].label} finish`} onClick={() => edit({ finish: k })} />
         ))}
       </div>
-      {piece.finish && !compact && <p className="note">{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</p>}
+      {piece.finish && <Tip>{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</Tip>}
       {WORKTOPS.includes(piece.shape) && <Countertop piece={piece} edit={edit} />}
       {piece.shape === 'plant' && (
         <>
@@ -580,7 +582,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         </>
       )}
       {(piece.shape === 'mirror' || piece.shape === 'picture') && <FrameOptions piece={piece} edit={edit} />}
-      {piece.shape === 'rug' && <RugOptions piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'rug' && <RugOptions piece={piece} edit={edit} />}
       {piece.shape === 'glasspanel' && <GlassOptions piece={piece} edit={edit} />}
       {piece.shape === 'wallshelf' && (
         <Seg label="Style" value={piece.variant === 'floating' ? 'floating' : piece.variant === 'channel' ? 'channel' : 'brackets'} options={{ brackets: 'Brackets', floating: 'Floating', channel: 'C-shaped' }}
@@ -595,10 +597,10 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           }}>
             {(Object.keys(SIGNS) as SignKind[]).map((k) => <option key={k} value={k}>{SIGNS[k]}</option>)}
           </select>
-          {!compact && <p className="note">Screwed to the wall through its two holes. Its size is in Size.</p>}
+          <Tip>Screwed to the wall through its two holes. Its size is in Size.</Tip>
         </>
       )}
-      {piece.shape === 'sticker' && <StickerOptions piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'sticker' && <StickerOptions piece={piece} edit={edit} />}
       {(piece.shape === 'outlet' || piece.shape === 'switch') && (() => {
         const kinds: Record<string, string> = piece.shape === 'outlet' ? OUTLETS : SWITCHES;
         const kind = (piece.variant ?? (piece.shape === 'outlet' ? 'us' : 'rocker')) as OutletKind | SwitchKind, n = piece.doors ?? 1;
@@ -629,13 +631,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'hvac' && <Seg label="Grille" value={piece.variant === 'plain' ? 'plain' : 'grille'} options={{ grille: 'With grille', plain: 'Door only' }} onPick={(k) => edit({ variant: k })} />}
       {piece.shape === 'breaker' && <Seg label="Door" value={piece.variant === 'open' ? 'open' : 'shut'} options={{ shut: 'Shut', open: 'Open' }} onPick={(k) => edit({ variant: k === 'open' ? 'open' : undefined })} />}
       {screen && <><div className="seglabel">Screen</div><ScreenOptions piece={piece} edit={edit} /></>}
-      {piece.shape === 'ledsign' && <LedSignOptions piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'ledsign' && <LedSignOptions piece={piece} edit={edit} />}
       {piece.shape === 'projector' && (
         <>
           <div className="seglabel">Projector</div>
           <ScreenOptions piece={piece} edit={edit} />
           <Seg label="Tilt" value={String(piece.tilt ?? PROJECTOR_TILT)} options={Object.fromEntries(PROJECTOR_TILTS.map((t) => [String(t), `${t}°`]))} onPick={(k) => edit({ tilt: +k })} />
-          {!compact && <p className="note">On, it throws its picture onto the wall it faces, 83 cm wide for every metre away. Turn it (R) to aim it.</p>}
+          <Tip>On, it throws its picture onto the wall it faces, 83 cm wide for every metre away. Turn it (R) to aim it.</Tip>
         </>
       )}
       {piece.shape === 'fridge' && piece.variant === 'panel' && (
@@ -646,13 +648,13 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
               onPick={(k) => edit({ opened: toggleDoor(piece.opened, d, k === 'open') })} />;
           })}
           <Seg label="Hinges" value={piece.hinge === 'left' ? 'left' : 'right'} options={{ left: 'Left', right: 'Right' }} onPick={(k) => edit({ hinge: k === 'right' ? undefined : k })} />
-          {!compact && <p className="note">The doors are cabinet fronts: give it the same colour and finish as your cabinets, and None for handles if they push to open.</p>}
+          <Tip>The doors are cabinet fronts: give it the same colour and finish as your cabinets, and None for handles if they push to open.</Tip>
         </>
       )}
       {piece.shape === 'fridge' && piece.variant === 'beverage' && (
         <Seg label="Light" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
-      {piece.shape === 'lamp' && <LightOptions piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'lamp' && <LightOptions piece={piece} edit={edit} />}
       {piece.shape === 'humidifier' && (
         <Seg label="Mist" value={piece.screenOn ? 'on' : 'off'} options={{ off: 'Off', on: 'On' }} onPick={(k) => edit({ screenOn: k === 'on' })} />
       )}
@@ -666,10 +668,10 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'sofa' && (
         <>
           <Seg label="Seats" value={String(sofaSeats(piece)) as '1'} options={{ 1: '1', 2: '2', 3: '3', 4: '4' } as Record<'1', string>} onPick={(k) => edit({ seats: +k })} />
-          {!compact && <p className="note">Cushions stay this many wide however long the sofa is.</p>}
+          <Tip>Cushions stay this many wide however long the sofa is.</Tip>
         </>
       )}
-      {piece.shape === 'surround' && <Swivel piece={piece} edit={edit} compact={compact} />}
+      {piece.shape === 'surround' && <Swivel piece={piece} edit={edit} />}
       {(piece.shape === 'guitar' || piece.shape === 'guitarwall') && (
         <Seg label="Guitar" value={piece.shape} options={{ guitar: 'On a stand', guitarwall: 'On the wall' }} onPick={(k) => {
           // takes the other one's size and height; on the wall it hangs from the wall it's dragged onto
@@ -685,7 +687,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         <>
           <Seg<HangStyle> label="Hanging on it" value={piece.hang ?? 'clothes'} options={HANGS} onPick={(k) => edit({ hang: k })} />
           {piece.hang === 'plants' && <Seg<HangPlant> label="Plants" value={(piece.variant as HangPlant | undefined) ?? 'mixed'} options={HANG_PLANTS} onPick={(k) => edit({ variant: k })} />}
-          <RailReach piece={piece} edit={edit} compact={compact} />
+          <RailReach piece={piece} edit={edit} />
           {(piece.hang ?? 'clothes') !== 'none' && <SecondColour label={(piece.hang ?? 'clothes') === 'plants' ? 'Pots' : 'Their colour'} piece={piece} edit={edit} clear />}
         </>
       )}
@@ -744,7 +746,7 @@ function Fronts({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
           <button className="pill" onClick={() => setRows([...rows, { kind: 'doors', n: rows[rows.length - 1].n }])}>+ Row below</button>
         </div>
       )}
-      {!compact && <p className="note">Rows share the height by their Height: drawers start at 1, doors at 2. Change a row to Drawers for pull-out drawers.</p>}
+      <Tip>Rows share the height by their Height: drawers start at 1, doors at 2. Change a row to Drawers for pull-out drawers.</Tip>
       {list.map((x, k) => {
         const what = x.kind === 'drawer' ? 'Drawer' : 'Door', single = rows.length === 1;
         const label = single ? (x.n === 1 ? what : `${what} ${x.col + 1}${x.col === 0 ? ' (left)' : x.col === x.n - 1 ? ' (right)' : ''}`) : `${rowName(x.row, rows.length)}, ${what.toLowerCase()}${x.n > 1 ? ` ${x.col + 1}` : ''}`;
@@ -757,7 +759,7 @@ function Fronts({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
           </Fragment>
         );
       })}
-      {!compact && <p className="note">Off takes a door or drawer away (as when you've left some off), to show the shelves inside. A door's handle sits by its free edge, away from its hinge.</p>}
+      <Tip>Off takes a door or drawer away (as when you've left some off), to show the shelves inside. A door's handle sits by its free edge, away from its hinge.</Tip>
       <Inside piece={piece} edit={edit} compact={compact} />
     </>
   );
@@ -781,7 +783,7 @@ function Inside({ piece, edit, compact }: { piece: Furniture; edit: Edit; compac
         <Seg<'open' | 'split'> label={g.pairs > 1 ? 'Between doors that meet in the middle' : 'Between the two doors that meet'} value={lay.split ? 'split' : 'open'}
           options={{ open: 'One space', split: 'A divider' }} onPick={(k) => set({ split: k === 'split' || undefined })} />
       )}
-      {!compact && <p className="note">Auto: shelves about every 35 cm, and a divider where doors meet (not between a pair that open from the middle).</p>}
+      <Tip>Auto: shelves about every 35 cm, and a divider where doors meet (not between a pair that open from the middle).</Tip>
     </>
   );
 }
@@ -828,7 +830,7 @@ const TEXTILES: [string, string][] = [
 const SHEER = 'Organza is sheer: light, and what\'s behind it, show through.';
 
 /** A piece's upholstery or the clothes hanging on it: what the cloth is woven like. */
-function ClothOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; compact?: boolean }) {
+function ClothOptions({ piece, edit }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const kind = useMemo(() => clothOf(furnitureParts(piece)), [piece]);
   if (!kind) return null;
   // a plush toy is minky unless another is picked, and isn't sewn from sheer organza
@@ -838,7 +840,7 @@ function ClothOptions({ piece, edit, compact }: { piece: Furniture; edit: Edit; 
   return (
     <>
       <Seg<Weave> label={label} value={weave} options={options} onPick={(k) => edit({ textile: k === base ? undefined : k })} />
-      {!compact && weave === 'organza' && <p className="note">{SHEER}</p>}
+      {weave === 'organza' && <Tip>{SHEER}</Tip>}
     </>
   );
 }
@@ -866,7 +868,7 @@ function ModelPartOptions({ piece, edit, compact }: { piece: Furniture; edit: Ed
               {PAINTS.slice(0, 6).map(([n, c]) => <button key={c} className={'sw' + (!w.finish && w.color === c ? ' active' : '')} style={{ background: c }} title={`Painted ${n.toLowerCase()}`} aria-label={`${name}: painted ${n}`} onClick={() => set({ color: c })} />)}
               <label className="sw custom" title="Painted any colour"><input type="color" aria-label={`${name} paint colour`} value={w.color ?? own} onChange={(e) => set({ color: e.target.value })} /></label>
             </div>
-            {!compact && <p className="note">{w.finish ? `${FINISHES[w.finish].label}.` : w.color ? 'Painted.' : 'Its own wood, as it comes.'}</p>}
+            <Tip>{w.finish ? `${FINISHES[w.finish].label}.` : w.color ? 'Painted.' : 'Its own wood, as it comes.'}</Tip>
           </div>
         );
       })}
@@ -876,7 +878,7 @@ function ModelPartOptions({ piece, edit, compact }: { piece: Furniture; edit: Ed
 }
 
 /** `label`: what this piece calls the textile; `own`: it's a model's, in its own colour until one is picked (no picture on it). */
-function FabricOptions({ part, piece, edit, compact, label, own }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean; label?: string; own?: string }) {
+function FabricOptions({ part, piece, edit, label, own }: { part: FabricPart; piece: Furniture; edit: Edit; compact?: boolean; label?: string; own?: string }) {
   const [busy, setBusy] = useState('');
   const tx: Textile = piece.fabrics?.[part] ?? {}, color = own ? tx.color ?? own : fabricColor(piece, part), motif = tx.motif ?? 'plain';
   const set = (patch: Partial<Textile>) => edit({ fabrics: { ...(piece.fabrics ?? {}), [part]: { ...tx, ...patch } } });
@@ -916,8 +918,8 @@ function FabricOptions({ part, piece, edit, compact, label, own }: { part: Fabri
         </label>
         {tx.image && <button className="link" onClick={() => set({ image: undefined })}>Remove picture</button>}
       </div>}
-      {!busy && !compact && tx.weave === 'organza' && <p className="note">{SHEER}</p>}
-      {busy ? <p className="note">{busy}</p> : !compact && tx.image && <p className="note">The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</p>}
+      {!busy && tx.weave === 'organza' && <Tip>{SHEER}</Tip>}
+      {busy ? <p className="note">{busy}</p> : tx.image && <Tip>The picture is printed on the {part === 'duvet' ? 'top of the duvet' : 'front'}.</Tip>}
     </>
   );
 }
@@ -943,7 +945,7 @@ function Countertop({ piece, edit }: { piece: Furniture; edit: Edit }) {
               <button key={k} className={'sw fin fin-' + k + (top.finish === k ? ' active' : '')} style={{ background: FINISHES[k].base }} title={FINISHES[k].label} aria-label={`${FINISHES[k].label} countertop`} onClick={() => set({ ...top, finish: k })} />
             ))}
           </div>
-          <p className="note">{top.finish ? `${FINISHES[top.finish].label} countertop. Pick a colour above for a painted or laminate one.` : 'A plain countertop in this colour. Pick a finish for stone, wood or steel.'}</p>
+          <Tip>{top.finish ? `${FINISHES[top.finish].label} countertop. Pick a colour above for a painted or laminate one.` : 'A plain countertop in this colour. Pick a finish for stone, wood or steel.'}</Tip>
         </>
       )}
     </>

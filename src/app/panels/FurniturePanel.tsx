@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tip, TipButton } from '../Tips';
 import type { Furniture } from '../../lib/furniture';
 import { newFurnitureId } from '../../lib/furniture';
 import { usePlan } from '../../store/usePlan';
@@ -51,7 +52,7 @@ function Turn({ piece, planAngle, onTurn }: { piece: Furniture; planAngle: numbe
         <button className="pill" onClick={() => to(deg - (snap || 15))}>⟳ {snap || 15}°</button>
         <button className="pill" onClick={() => to(Math.round(deg / 90) * 90)}>Square to walls</button>
       </div>
-      <p className="note">0° faces the plan's main walls. R turns the selected piece; Delete removes it. Hold a piece a moment, then drag to move it, in 3D or on the plan; a quick drag moves the view.</p>
+      <Tip>0° faces the plan's main walls. R turns the selected piece; Delete removes it. Hold a piece a moment, then drag to move it, in 3D or on the plan; a quick drag moves the view.</Tip>
     </>
   );
 }
@@ -103,7 +104,7 @@ export function FurniturePanel() {
 
   return (
     <section>
-      <h2>Furniture and lights</h2>
+      <h2>Furniture and lights<TipButton /></h2>
       {!plan ? (
         <p className="note">Furniture stands on the floor plan. Make one from your scans, or start a blank one, in Settings.</p>
       ) : (
@@ -198,7 +199,7 @@ export function FurniturePanel() {
               </li>
             )))}
           </ul>
-          <p className="note">Every flight on the plan, even ones that are hard to tap in 3D.</p>
+          <Tip>Every flight on the plan, even ones that are hard to tap in 3D.</Tip>
         </details>
       ) : null}
       {plan?.furniture?.length ? (
@@ -212,7 +213,7 @@ export function FurniturePanel() {
               </li>
             ))}
           </ul>
-          <p className="note">Undo with Ctrl+Z in View → Plan.</p>
+          <Tip>Undo with Ctrl+Z in View → Plan.</Tip>
         </details>
       ) : null}
       <LightsList />
@@ -237,7 +238,7 @@ function StairEditor({ plan, level, st }: { plan: Plan; level: number; st: Stair
         <button className="pill" onClick={() => { change(deleteStair(plan, level, st.id) as Plan); set({ stair: undefined }); }}>Delete</button>
       </div>
       <StairOptions plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
-      <p className="note">Drag the stairs to move them, in 3D or on the plan. R turns them; Delete removes them.</p>
+      <Tip>Drag the stairs to move them, in 3D or on the plan. R turns them; Delete removes them.</Tip>
     </>
   );
 }

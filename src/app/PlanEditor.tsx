@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Tip, TipButton, Tips } from './Tips';
 import { rot, type Evidence, type Floorplan, type PlanRoom, type Pt, type WallItem, type WallItemKind } from '../lib/floorplan';
 import { ITEM_DEFAULTS, WALL_KINDS } from '../lib/openings';
 import {
@@ -650,11 +651,11 @@ export function PlanEditor() {
         <PlaceHint />
       </div>
 
-      <Sheet
+      <Tips><Sheet
         plan={plan} sel={sel} level={level}
         onChange={(p) => commit(p)} onDelete={remove} itemSizes={itemSizes} onDeleteLevel={plan.levels.length > 1 ? dropLevel : undefined}
         onSelect={setSel}
-      />
+      /></Tips>
     </div>
   );
 }
@@ -687,13 +688,13 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
   const lvl = plan.levels[level];
   if (!sel) {
     return (
-      <div className="esheet">
-        <small>
+      <div className="esheet"><TipButton />
+        {lvl && <div className="row"><b>{levelName(plan, level)}</b><span className="mute">{lvl.rooms.length} {lvl.rooms.length === 1 ? 'room' : 'rooms'}</span></div>}
+        <Tip>
           Drag corners and walls to fix them; double-tap a wall to add a corner there. Tap a room or wall to type exact
           sizes; Shift-click corners or walls to pick several (two corners pick the walls between them). "Add tag" puts doors, windows, mirrors, railings and stairs in. The shading underneath is what the scans
           saw: light = wall, dark grey = floor, mid grey = furniture. Furniture is placed in the 3D view.
-          {lvl ? ` ${levelName(plan, level)}: ${lvl.rooms.length} ${lvl.rooms.length === 1 ? 'room' : 'rooms'}.` : ''}
-        </small>
+        </Tip>
         {onDeleteLevel && <div className="row" style={{ marginTop: 6 }}><button onClick={onDeleteLevel}>Delete this floor</button></div>}
       </div>
     );
@@ -702,7 +703,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     const z = lvl?.zones?.find((x) => x.id === sel.id);
     if (!z) return null;
     return (
-      <div className="esheet">
+      <div className="esheet"><TipButton />
         <div className="row">
           <input
             type="text" key={z.id} defaultValue={z.name ?? ''} placeholder="Zone name" aria-label="Zone name" style={{ width: 170 }}
@@ -717,7 +718,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           {z.floor && <button onClick={() => onChange(setZone(plan, level, z.id, { floor: undefined }))}>Clear its floor</button>}
           <button onClick={onDelete}>Delete zone</button>
         </div>
-        <small className="mute">Drag its square corners to size it; hold its middle, then drag to move it. To give it its own floor, pick one in the Floors tab and tap the zone.</small>
+        <Tip>Drag its square corners to size it; hold its middle, then drag to move it. To give it its own floor, pick one in the Floors tab and tap the zone.</Tip>
       </div>
     );
   }
@@ -728,7 +729,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     const up = (patch: Parameters<typeof updateStair>[3]) => onChange(updateStair(plan, level, st.id, patch));
     const steps = Math.max(3, Math.round(st.rise / 0.18));
     return (
-      <div className="esheet">
+      <div className="esheet"><TipButton />
         <div className="row">
           <b>Stairs</b><span className="mute">{steps} steps of {((st.rise / steps) * 100).toFixed(0)} cm{st.auto ? ' · found in the scans' : ''}</span>
           <span style={{ flex: 1 }} />
@@ -745,7 +746,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           <button onClick={onDelete}>Delete</button>
         </div>
         <StairOptions plan={plan} level={level} stair={st} onChange={onChange} />
-        <small className="mute">Drag the stairs to move them. The arrow points up.</small>
+        <Tip>Drag the stairs to move them. The arrow points up.</Tip>
       </div>
     );
   }
@@ -753,7 +754,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     const r = lvl?.rooms[sel.room];
     if (!r) return null;
     return (
-      <div className="esheet">
+      <div className="esheet"><TipButton />
         <div className="row">
           <input
             type="text" key={`${level}:${sel.room}`} defaultValue={r.name ?? ''} placeholder="Room name" aria-label="Room name" style={{ width: 170 }}
@@ -780,7 +781,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
           }} title="A floor partway up this room, open to it behind a railing">Add a mezzanine above</button>
           <button onClick={onDelete}>Delete room</button>
         </div>
-        <small className="mute">Hold the room's middle, then drag to move it, with its doors, windows, stairs and furniture.</small>
+        <Tip>Hold the room's middle, then drag to move it, with its doors, windows, stairs and furniture.</Tip>
       </div>
     );
   }
@@ -792,7 +793,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     const run = inOrder(l.pts.length, sel.edges), joinable = !!run && run.length >= 2 && l.pts.length - run.length + 1 >= 3;
     const hs = sel.edges.map((e) => l.heights[e] ?? 0);
     return (
-      <div className="esheet">
+      <div className="esheet"><TipButton />
         <div className="row">
           <b>{sel.edges.length} {sel.edges.length === 1 ? 'wall' : 'walls'}{sel.corners.length ? `, ${sel.corners.length} ${sel.corners.length === 1 ? 'corner' : 'corners'}` : ''}</b>
           {sel.edges.length > 0 && <span className="mute">{fmtLen(total, units)} in all</span>}
@@ -814,13 +815,13 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
         <div className="row" style={{ marginTop: 6 }}>
           {sel.corners.length > 0 && <button onClick={onDelete} disabled={l.pts.length - sel.corners.length < 3}>Delete {sel.corners.length === 1 ? 'corner' : 'corners'}</button>}
         </div>
-        <small className="mute">Shift-click corners or walls to add to the pick (or take one off). Two corners pick the walls between them.</small>
+        <Tip>Shift-click corners or walls to add to the pick (or take one off). Two corners pick the walls between them.</Tip>
       </div>
     );
   }
   if (sel.kind === 'vertex') {
     return (
-      <div className="esheet">
+      <div className="esheet"><TipButton />
         <div className="row">
           <b>Corner</b>
           <span style={{ flex: 1 }} />
@@ -832,7 +833,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
   }
   const i = sel.i, h = l.heights[i] ?? 0;
   return (
-    <div className="esheet">
+    <div className="esheet"><TipButton />
       <div className="row">
         <b>{isHole ? 'Column wall' : h < 0.05 ? 'Opening' : h < 1.3 ? 'Low wall / railing' : 'Wall'}</b>
         <span style={{ flex: 1 }} />
@@ -852,7 +853,7 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
         ))}
         {isHole ? <button onClick={onDelete}>Delete column</button> : <button onClick={() => onSelect({ kind: 'room', level, room: sel.ref.room })}>Whole room…</button>}
       </div>
-      <small className="mute">Typing a length keeps the wall's start and moves the next wall along with its end.</small>
+      <Tip>Typing a length keeps the wall's start and moves the next wall along with its end.</Tip>
     </div>
   );
 }

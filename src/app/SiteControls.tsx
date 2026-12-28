@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tip } from './Tips';
 import { rot } from '../lib/floorplan';
 import { compassName, sunAt, today, type Site } from '../lib/site';
 import { usePlan } from '../store/usePlan';
@@ -50,7 +51,7 @@ export function SiteControls() {
           <button className="link" onClick={() => set({ site: undefined })}>Clear</button>
         </p>
       ) : (
-        <p className="note" style={{ marginTop: 0 }}>Set where your home is and the sun comes in at the real angle for the date and time.</p>
+        <Tip>Set where your home is and the sun comes in at the real angle for the date and time.</Tip>
       )}
       <div className="pillrow">
         <input type="text" placeholder="City or address" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void search()} aria-label="City" />
@@ -87,7 +88,7 @@ export function SiteControls() {
                 <input id="north" type="range" min={0} max={359} value={site.north} onChange={(e) => put({ north: +e.target.value })} />
                 <output>{compassName(site.north)} {site.north}°</output>
               </div>
-              <p className="note" style={{ margin: 0 }}>Turn the arrow until it points north on your floor plan. A phone compass held along a wall helps.</p>
+              <Tip>Turn the arrow until it points north on your floor plan. A phone compass held along a wall helps.</Tip>
             </div>
           </div>
           <div className="row" style={{ marginTop: 6 }}>
@@ -96,9 +97,7 @@ export function SiteControls() {
             {date && <button className="link" onClick={() => set({ date: undefined })}>Today</button>}
           </div>
           {sun && (
-            <p className="note">
-              {sun.altitude > 0 ? `Sun ${Math.round(sun.altitude)}° up, from the ${compassName(sun.azimuth)} (${Math.round(sun.azimuth)}°).` : 'The sun is down.'}
-            </p>
+            <Tip>{sun.altitude > 0 ? `Sun ${Math.round(sun.altitude)}° up, from the ${compassName(sun.azimuth)} (${Math.round(sun.azimuth)}°).` : 'The sun is down.'}</Tip>
           )}
         </>
       )}

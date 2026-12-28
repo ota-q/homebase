@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tip } from './Tips';
 import { db } from '../db/db';
 import { newId } from '../db/schema';
 import { isGlb, metres, nameFromFile, ownId } from '../lib/ownModels';
@@ -57,7 +58,7 @@ export function OwnModelUpload() {
           <input type="file" accept=".glb,model/gltf-binary" multiple hidden disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void takeAll(fs); }} />
         </label>
       </div>
-      <p className="note">{msg || 'A model of a piece of furniture (from a 3D scan app, a maker\'s site or a model library). Pick several at once if you like. Each is kept in this browser and added to the catalogue below, at the size the file gives; one with parts named or made to glow (a bulb, LEDs) comes in lit. Any model can give light: Gives light on its card.'}</p>
+      {msg ? <p className="note">{msg}</p> : <Tip>{'A model of a piece of furniture (from a 3D scan app, a maker\'s site or a model library). Pick several at once if you like. Each is kept in this browser and added to the catalogue below, at the size the file gives; one with parts named or made to glow (a bulb, LEDs) comes in lit. Any model can give light: Gives light on its card.'}</Tip>}
     </div>
   );
 }

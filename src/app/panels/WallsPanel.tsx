@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Tip, TipButton, Tips } from '../Tips';
 import { ITEM_DEFAULTS, WALL_KINDS, type WallItemKind } from '../../lib/openings';
 import { addItem, deleteItem, edgeLength, findItem, joinWalls, loopOf, paintWall, setEdgeHeight, setEdgeLength, sharedWalls } from '../../lib/planEdit';
 import type { Floorplan } from '../../lib/floorplan';
@@ -42,33 +43,30 @@ export function WallsPanel() {
   return (
     <>
       <section>
-        <h2>Walls</h2>
-        <p className="note">
-          Tap a wall, door, window or opening in the 3D view to change it. Drag to turn the view as usual.
-          {mode !== '3d' && <> <button className="link" onClick={() => setView({ mode: '3d' })}>Show 3D</button></>}
-        </p>
+        <h2>Walls<TipButton /></h2>
+        <Tip>Tap a wall, door, window or opening in the 3D view to change it. Drag to turn the view as usual.</Tip>
+        {mode !== '3d' && <p className="note"><button className="link" onClick={() => setView({ mode: '3d' })}>Show 3D</button></p>}
         <div className="seglabel">Put in</div>
         <div className="seg seg4" role="group" aria-label="Put in a door or window">
           {WALL_KINDS.map((k) => <button key={k} className={armed === k ? 'active' : ''} aria-pressed={armed === k} onClick={() => set({ wallKind: armed === k ? undefined : k, painting: false })}>{ITEM_DEFAULTS[k].label}</button>)}
         </div>
         {doubled > 0 && (
           <p className="note">
-            {doubled === 1 ? 'One wall is' : `${doubled} walls are`} doubled where rooms meet: each room draws its own, a wall's
-            thickness apart, so their windows don't line up. <button className="link" onClick={joinAll}>Join {doubled === 1 ? 'it' : 'them'} into one</button>
+            {doubled === 1 ? 'One wall is' : `${doubled} walls are`} doubled where rooms meet, so their windows don't line up. <button className="link" onClick={joinAll}>Join {doubled === 1 ? 'it' : 'them'} into one</button>
           </p>
         )}
         {armed && <p className="note">Now tap a wall in the 3D view where the {ITEM_DEFAULTS[armed].label.toLowerCase()} goes{armed === 'window' ? ' (tap a door to put it above the door)' : ''}. Esc or tap it again to stop.</p>}
       </section>
       {found && item && (
-        <section>
-          <h3>{ITEM_DEFAULTS[found.item.kind].label} · {roomName(plan.levels[item.level].rooms[found.room], found.room)}</h3>
+        <section><Tips>
+          <h3>{ITEM_DEFAULTS[found.item.kind].label} · {roomName(plan.levels[item.level].rooms[found.room], found.room)}<TipButton /></h3>
           <ItemEditor
             plan={plan} level={item.level} id={item.id} onChange={change}
             onClose={() => set({ item: undefined })}
             onDelete={() => { change(deleteItem(plan, item.level, item.id)); set({ item: undefined }); }}
             hint="Arrow keys move it along its wall."
           />
-        </section>
+        </Tips></section>
       )}
       {!found && wall && <WallEditor wall={wall} />}
       {!found && !wall && <p className="note">Nothing picked yet.</p>}
@@ -86,7 +84,7 @@ export function WallsPanel() {
           </div>
         )))}
       </details>
-      <small className="mute" style={{ display: "block", marginTop: 8 }}>New ones start at the sizes in Settings → New doors and windows.</small>
+      <Tip>New ones start at the sizes in Settings → New doors and windows.</Tip>
       <WallPaint />
     </>
   );
@@ -117,8 +115,8 @@ function WallEditor({ wall }: { wall: WallSel }) {
     set({ item: { level: wall.level, id: r.id } });
   };
   return (
-    <section>
-      <h3>{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}</h3>
+    <section><Tips>
+      <h3>{roomName(room, wall.room)}: {wall.loop < 0 ? 'wall' : 'inner wall'} {wall.edge + 1}<TipButton /></h3>
       {shared.length > 0 && (
         <div className="note">
           This wall runs along {others.join(' and ')}'s wall, back to back: two walls, each with its own doors and windows.
@@ -154,7 +152,7 @@ function WallEditor({ wall }: { wall: WallSel }) {
           ))}
         </>
       )}
-      <small className="mute">The wall is {fmtLen(L, units)} long; you tapped {fmtLen(wall.d, units)} along it.</small>
-    </section>
+      <Tip>The wall is {fmtLen(L, units)} long; you tapped {fmtLen(wall.d, units)} along it.</Tip>
+    </Tips></section>
   );
 }

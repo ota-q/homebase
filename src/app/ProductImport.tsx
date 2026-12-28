@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Tip } from './Tips';
 import type { Shape } from '../lib/furniture';
 import { SHAPES } from '../lib/furniture';
 import type { ProductInfo } from '../lib/productImport';
@@ -79,9 +80,8 @@ export function ProductImport() {
       {keyOpen && (
         <div className="keybox">
           <input type="password" autoComplete="off" placeholder="sk-ant-…" aria-label="Anthropic API key" value={key} onChange={(e) => setKey(e.target.value)} onBlur={() => setApiKey(key)} />
-          <p className="note">Your Claude API key, from the Claude Console (console.anthropic.com, under API keys). It is kept in this browser only and sent only to api.anthropic.com. Each look-up uses a few cents of credit.
-            {key && <> <button className="link" onClick={() => { setKey(''); setApiKey(''); }}>Forget key</button></>}
-          </p>
+          <Tip>Your Claude API key, from the Claude Console (console.anthropic.com, under API keys). It is kept in this browser only and sent only to api.anthropic.com. Each look-up uses a few cents of credit.</Tip>
+          {key && <p className="note"><button className="link" onClick={() => { setKey(''); setApiKey(''); }}>Forget key</button></p>}
         </div>
       )}
       {pasteOpen && (

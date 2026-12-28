@@ -1,4 +1,5 @@
 import { FLOOR_TYPES, LONG_SIZES, longWidth, PATTERN_SIZES, TILE_PATTERNS, type FloorFinish, type FloorType, type TilePattern } from '../../lib/floors';
+import { Tip, TipButton } from '../Tips';
 import { setRoom } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
 import { usePlan } from '../../store/usePlan';
@@ -30,10 +31,8 @@ export function FloorsPanel() {
   return (
     <>
       <section>
-        <h2>Floors</h2>
-        <p className="note">
-          Choose a finish, then tap a room (or a floor zone) to lay it{mode === 'plan' ? ' (here on the plan, or in 3D)' : ' (in the 3D view, or on the plan in View → Plan)'}.
-        </p>
+        <h2>Floors<TipButton /></h2>
+        <Tip>Choose a finish, then tap a room (or a floor zone) to lay it{mode === 'plan' ? ' (here on the plan, or in 3D)' : ' (in the 3D view, or on the plan in View → Plan)'}.</Tip>
         <div className="seg seg3" role="group" aria-label="Floor type">
           {(Object.keys(FLOOR_TYPES) as FloorType[]).map((t) => (
             <button
@@ -111,7 +110,7 @@ export function FloorsPanel() {
               <input id="fangle" type="range" min={0} max={179} step={1} value={angle} onChange={(e) => pick({ angle: +e.target.value })} />
               <input type="number" className="deg" aria-label="Floor angle, degrees" min={0} max={179} value={angle} onChange={(e) => pick({ angle: ((+e.target.value % 180) + 180) % 180 })} />
             </div>
-            <p className="note">0° runs along the plan's main walls (left to right on the plan).</p>
+            <Tip>0° runs along the plan's main walls (left to right on the plan).</Tip>
           </>
         )}
         {plan ? (

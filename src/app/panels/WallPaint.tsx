@@ -1,4 +1,5 @@
 import type { HomeStyle, WallLook } from '../../lib/floorplan';
+import { Tip, TipButton, Tips } from '../Tips';
 import { WALL_LOOKS, type FacedKind } from '../../scene/wallTextures';
 import { PAINTS, PARTS } from '../../lib/paints';
 import { setRoom } from '../../lib/planEdit';
@@ -39,7 +40,7 @@ function CeilingLook({ look, paint, onChange }: { look?: WallLook; paint: string
           </ul>
         </>
       )}
-      <p className="note">{look ? 'Every ceiling, and the underside of each upper floor, in this material.' : 'Ceilings are painted in the Ceilings colour above.'} To see through them, View → Ceilings → Translucent.</p>
+      <Tip>{look ? 'Every ceiling, and the underside of each upper floor, in this material.' : 'Ceilings are painted in the Ceilings colour above.'} To see through them, View → Ceilings → Translucent.</Tip>
     </>
   );
 }
@@ -60,10 +61,10 @@ export function WallPaint() {
     change({ ...plan, style: next });
   };
   return (
-    <section>
+    <section><Tips>
       <details className="fold" open={painting || undefined}>
-        <summary><h2>Walls & paint</h2></summary>
-        <p className="note">Pick a paint or a material, then tap in 3D. Paint goes on a wall, the ceiling, trim, a door or frame, the stairs, or a piece of furniture; concrete, tile, wallpaper and wood go on walls and ceilings. Switch to Picks to pick walls, doors and windows again.</p>
+        <summary><h2>Walls & paint<TipButton /></h2></summary>
+        <Tip>Pick a paint or a material, then tap in 3D. Paint goes on a wall, the ceiling, trim, a door or frame, the stairs, or a piece of furniture; concrete, tile, wallpaper and wood go on walls and ceilings. Switch to Picks to pick walls, doors and windows again.</Tip>
         <Seg label="A tap in 3D" value={painting ? 'paint' : 'pick'} options={{ pick: 'Picks', paint: 'Paints' }} onPick={(k) => setTool({ painting: k === 'paint', ...(k === 'paint' ? { wallKind: undefined, wall: undefined, item: undefined } : {}) })} />
         <div className="seglabel">A tap on a wall covers</div>
         <div className="seg" role="group" aria-label="A tap on a wall covers">
@@ -79,7 +80,7 @@ export function WallPaint() {
           <label className="sw custom" title="Any colour"><input type="color" aria-label="Any paint colour" value={paint} onChange={(e) => pickPaint(e.target.value)} /></label>
         </div>
         <p className="note">{PAINTS.find((p) => p[1] === paint)?.[0] ?? paint}</p></>}
-        {faced && <p className="note">Tap a wall to face it{scope === 'room' ? ' (and the rest of the room\'s walls)' : ''}, or the ceiling to do every ceiling. Pick Paint to paint again; paint on a faced wall takes the facing off.</p>}
+        {faced && <Tip>Tap a wall to face it{scope === 'room' ? ' (and the rest of the room\'s walls)' : ''}, or the ceiling to do every ceiling. Pick Paint to paint again; paint on a faced wall takes the facing off.</Tip>}
         <div className="seglabel" style={{ marginTop: 10 }}>Whole home</div>
         <ul className="list stylelist">
           {PARTS.map(([k, label, dflt]) => (
@@ -103,8 +104,8 @@ export function WallPaint() {
             </li>
           )))}
         </ul>
-        <p className="note">A single door or window frame: tap it in 3D, or pick it in View → Plan. Stairs: tap them, or pick them on the plan.</p>
+        <Tip>A single door or window frame: tap it in 3D, or pick it in View → Plan. Stairs: tap them, or pick them on the plan.</Tip>
       </details>
-    </section>
+    </Tips></section>
   );
 }

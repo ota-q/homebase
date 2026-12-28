@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tip } from './Tips';
 import type { PlanRoom, WallLook, WallSurface } from '../lib/floorplan';
 import { setWallLook } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -99,7 +100,7 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
           </label>
         </div>
       )}
-      {kind === 'wallpaper' && <p className="note">{busy || (look.image ? 'The picture repeats across the wall, one copy every repeat width.' : 'Upload a picture of the paper (one repeat of its pattern).')}</p>}
+      {kind === 'wallpaper' && (busy ? <p className="note">{busy}</p> : <Tip>{look.image ? 'The picture repeats across the wall, one copy every repeat width.' : 'Upload a picture of the paper (one repeat of its pattern).'}</Tip>)}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Tip } from './Tips';
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
@@ -47,7 +48,7 @@ export function LampName({ lamp }: { lamp: Lamp }) {
         <TextCommit label="Group" value={lamp.group ?? ''} placeholder="None" list="lamp-groups" onCommit={(g) => up({ group: g || undefined })} />
         <datalist id="lamp-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
       </div>
-      {lamp.group && <small className="mute">{inGroup === 1 ? 'The only light' : `One of ${inGroup} lights`} in {lamp.group}.</small>}
+      {lamp.group && <Tip>{inGroup === 1 ? 'The only light' : `One of ${inGroup} lights`} in {lamp.group}.</Tip>}
     </>
   );
 }
@@ -79,7 +80,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <button key={f} className={fixture === f ? 'active' : ''} aria-pressed={fixture === f} title={FIXTURES[f].hint} onClick={() => setFixture(f)}>{FIXTURES[f].label}</button>
         ))}
       </div>
-      <p className="note">{FIXTURES[fixture].hint}.</p>
+      <Tip>{FIXTURES[fixture].hint}.</Tip>
       {(fixture === 'puck' || fixture === 'dome') && (
         <>
           <div className="seglabel">Shines</div>
@@ -154,7 +155,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
       )}
       {fixture === 'sunset' ? <SunsetControls lamp={lamp} up={up} /> : fixture === 'galaxy' ? <GalaxyControls lamp={lamp} up={up} /> : fixture === 'luna' && lunaMode(lamp) !== 'colour' ? (
         lunaMode(lamp) === 'fire'
-          ? <p className="note">Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</p>
+          ? <Tip>Flames flicker up its face from glowing embers, and its light flickers warm orange with them.</Tip>
           : <SunsetControls lamp={lamp} up={up} luna />
       ) : (
         <>
@@ -178,7 +179,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <button className={lamp.color ? 'active' : ''} onClick={() => up({ color: lamp.color ?? LIGHT_COLORS[1][1] })}>Colour</button>
         </div>
       )}
-      {fixture === 'dome' && lamp.fade ? <p className="note">It fades slowly round every colour, about once every half a minute.</p> : fixture === 'puck' && lamp.gradient ? <SunsetControls lamp={lamp} up={up} gradientOnly /> : lamp.color ? (
+      {fixture === 'dome' && lamp.fade ? <Tip>It fades slowly round every colour, about once every half a minute.</Tip> : fixture === 'puck' && lamp.gradient ? <SunsetControls lamp={lamp} up={up} gradientOnly /> : lamp.color ? (
         <div className="swatches" style={{ marginTop: 8 }}>
           {LIGHT_COLORS.map(([name, c]) => (
             <button key={c} className={'sw' + (lamp.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={name} onClick={() => up({ color: c })} />
@@ -229,15 +230,15 @@ function SunsetControls({ lamp, up, gradientOnly = false, luna = false }: { lamp
           );
         })}
       </div>
-      {luna ? <p className="note">{cloud ? 'Soft clouds of these colours drift slowly over its face, and its light takes them on.' : 'Its face shades from the top colour down to the bottom one, and lights the room with them.'}</p>
-        : gradientOnly ? <p className="note">It throws a soft circle of these colours onto what it shines at.</p> : !lamp.sideways && (
+      {luna ? <Tip>{cloud ? 'Soft clouds of these colours drift slowly over its face, and its light takes them on.' : 'Its face shades from the top colour down to the bottom one, and lights the room with them.'}</Tip>
+        : gradientOnly ? <Tip>It throws a soft circle of these colours onto what it shines at.</Tip> : !lamp.sideways && (
         <div className="row">
           <label htmlFor={'stilt' + lamp.id}>Tilt</label>
           <input id={'stilt' + lamp.id} type="range" min={0} max={90} step={1} value={lamp.tilt ?? SUNSET_TILT} onChange={(e) => up({ tilt: +e.target.value })} />
           <output>{lamp.tilt ?? SUNSET_TILT}°</output>
         </div>
       )}
-      {!gradientOnly && <p className="note">{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</p>}
+      {!gradientOnly && <Tip>{lamp.sideways ? 'Fixed to the wall, it shines straight out. ' : 'Tilt tips the head from straight up (0°) towards the way it faces; turn it to aim. '}Move it to a floor or table to stand it, or to a wall to fix it sideways.</Tip>}
     </>
   );
 }
@@ -273,7 +274,7 @@ function StringControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) =
       <div className="btnrow">
         <button className="pill mini" aria-pressed={!!placing} onClick={() => useTool.getState().set({ lampPlacing: !placing })}>{placing ? 'Done' : 'Add anchors'}</button>
       </div>
-      <p className="note">Tap to add anchors to the end of the string. Drag an orange anchor to move it, or set its height here.</p>
+      <Tip>Tap to add anchors to the end of the string. Drag an orange anchor to move it, or set its height here.</Tip>
     </>
   );
 }
@@ -333,7 +334,7 @@ function GalaxyControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) =
         <input id={'gtilt' + lamp.id} type="range" min={0} max={80} step={1} value={lamp.tilt ?? GALAXY_TILT} onChange={(e) => up({ tilt: +e.target.value })} />
         <output>{lamp.tilt ?? GALAXY_TILT}°</output>
       </div>
-      <p className="note">It throws drifting clouds of these colours, with stars twinkling through them, onto the ceiling (or whatever it's tipped towards), and its light takes on their colours. Flow sets how fast they drift; Tilt tips it from straight up towards the way it faces, so turn it to aim.</p>
+      <Tip>It throws drifting clouds of these colours, with stars twinkling through them, onto the ceiling (or whatever it's tipped towards), and its light takes on their colours. Flow sets how fast they drift; Tilt tips it from straight up towards the way it faces, so turn it to aim.</Tip>
     </>
   );
 }

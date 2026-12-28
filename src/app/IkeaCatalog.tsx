@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Tip } from './Tips';
 import { ikeaName, ikeaSize, ikeaUrl, searchIkea, topCategories } from '../lib/ikea';
 import { useIkea } from '../store/useIkea';
 import { useTool } from '../store/useTool';
@@ -23,7 +24,7 @@ export function IkeaCatalog({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      <p className="note">IKEA's own models and photos, from a public dataset on Hugging Face. A model downloads when you pick it, then stays in your browser for next time.</p>
+      <Tip>IKEA's own models and photos, from a public dataset on Hugging Face. A model downloads when you pick it, then stays in your browser for next time.</Tip>
       {status === 'loading' && <p className="note">Loading the IKEA list… {done} of {of || '…'}</p>}
       {status === 'error' && (
         <p className="note">Couldn't load the IKEA list ({error}). <button className="pill" onClick={() => { useIkea.setState({ status: 'idle' }); void load(); }}>Try again</button></p>

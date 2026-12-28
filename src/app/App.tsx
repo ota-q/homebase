@@ -1,3 +1,4 @@
+import { Tip, TipButton, Tips } from './Tips';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Viewport } from '../scene/Viewport';
 import { useScans } from '../store/useScans';
@@ -40,7 +41,11 @@ function SharedBar() {
   const name = usePlan((s) => s.shared);
   return (
     <div id="sharedbar" role="status">
-      <span>{name ? <><b>{name}</b> · </> : null}Look around: walk through it in 3D, or see the plan and elevations. Nothing you change is saved.</span>
+      <Tips>
+        <span>{name ? <><b>{name}</b> · </> : null}View only</span>
+        <TipButton label="About this page" />
+        <Tip>Look around: walk through it in 3D, or see the plan and elevations. Nothing you change is saved.</Tip>
+      </Tips>
       <a href="./">Plan your own</a>
     </div>
   );
@@ -111,12 +116,14 @@ export function App() {
       {panel && (
         <aside id="side" aria-label={`${tool} panel`} className={tuck === 'shown' ? undefined : tuck}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
+          <Tips>
           {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
           {tool === 'view' && <ViewPanel />}
           {tool === 'walls' && <WallsPanel />}
           {tool === 'floors' && <FloorsPanel />}
           {tool === 'furniture' && <FurniturePanel />}
           {tool === 'settings' && <SettingsPanel />}
+          </Tips>
         </aside>
       )}
     </div>

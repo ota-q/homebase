@@ -1,4 +1,5 @@
 import type { Floorplan, WallItem, WallItemKind } from '../lib/floorplan';
+import { Tip } from './Tips';
 import { BAR_GAP, DOOR_HARDWARE, HARDWARE_FINISHES, type DoorHardware, type HardwareFinish, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
 import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
@@ -54,7 +55,7 @@ export function ItemEditor<P extends Floorplan>({ plan, level, id, onChange, onC
         <button onClick={onDelete}>Delete</button>
       </div>
       <ItemOptions it={it} up={up} />
-      <small className="mute">{hint ? hint + ' ' : ''}The wall is {fmtLen(L, units)} long. A window can sit above a door: raise its sill.</small>
+      <Tip>{hint ? hint + ' ' : ''}The wall is {fmtLen(L, units)} long. A window can sit above a door: raise its sill.</Tip>
     </div>
   );
 }
@@ -177,7 +178,7 @@ export function SlideOptions({ it, up }: { it: WallItem; up: (patch: Partial<Wal
         <button onClick={() => up({ slide: 0.5 })}>Half open</button>
         <button onClick={() => up({ slide: 1 })}>All the way</button>
       </div>
-      <small className="mute">{it.kind === 'sliding' ? 'The panel in the outer track slides over the other; Flip swaps which one moves.' : 'Flip slides it the other way; Other side hangs it on the other face of the wall.'}</small>
+      <Tip>{it.kind === 'sliding' ? 'The panel in the outer track slides over the other; Flip swaps which one moves.' : 'Flip slides it the other way; Other side hangs it on the other face of the wall.'}</Tip>
     </>
   );
 }

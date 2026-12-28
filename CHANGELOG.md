@@ -11,6 +11,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **A blanket on a 3D model no longer tears at the corners** or lets the sofa show through it: it rests on a smooth surface following the model, a little clear of its cushions.
 
 ### Changed
+- **No more fine print in the panels and cards**: the how-to notes under each tab, setting and piece's card are tucked behind an **ⓘ** beside the heading of the panel or card they belong to (or beside a piece's name on its card in 3D). Hover it to read them, or tap it on a phone. What still shows is what you need to act on: what to tap next, progress, errors and results. On the shared house, the bar at the top is one short line (**View only**), with the rest behind its ⓘ, and it no longer covers the panel on a phone.
 - **The app is called Homebase**: in the browser tab and when it's added to a home screen. The house at the top of the side bar is drawn as a logo, without a tile round it.
 - **Throw blankets go on anything you could lay one on**, not only pieces called a sofa, chair, bench or bed: your own 3D models (whatever they're filed as), tables, chests, ottomans, cushions. On a 3D model the blanket settles on the model's real shape (its seat, back and arms), not on a box round it. On a table or other piece with no back, **Over the back or top** spreads it over the top, folded to fit so it hangs a little over each edge. Not on rugs, other throws or things on a wall.
 

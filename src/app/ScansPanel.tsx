@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Tip, TipButton } from './Tips';
 import type { Scan } from '../db/schema';
 import { useScans } from '../store/useScans';
 import { StitchControls } from './StitchControls';
@@ -8,7 +9,7 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
 
   return (
     <section>
-      <h2>Upload</h2>
+      <h2>Upload<TipButton /></h2>
       <label className="pill filepick on">
         Add scans (.glb)
       <input
@@ -27,7 +28,7 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
         }}
       />
       </label>
-      <p className="note">GLB exports from your scanning app. Add several at once. They stay on this device. Then stitch them and make the floor plan (Plan).</p>
+      <Tip>GLB exports from your scanning app. Add several at once. They stay on this device. Then stitch them and make the floor plan (Plan).</Tip>
       {scans.map((s) => (
         <ScanRow key={s.id} scan={s} current={s.id === selected} onSelect={() => select(s.id)} />
       ))}

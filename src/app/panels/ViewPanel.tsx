@@ -1,4 +1,5 @@
 import { levelName } from '../../lib/planSvg';
+import { Tip, TipButton } from '../Tips';
 import type { Side } from '../../lib/floorplan';
 import { usePlan } from '../../store/usePlan';
 import { SunControls } from '../LightingPanel';
@@ -20,7 +21,7 @@ export function ViewPanel() {
   const rooms = plan?.levels[level]?.rooms ?? [];
   return (
     <section>
-      <h2>View</h2>
+      <h2>View<TipButton /></h2>
       <div className="seg seg3" role="tablist" aria-label="View mode">
         {MODES.map(([m, label]) => (
           <button key={m} role="tab" className={mode === m ? 'active' : ''} aria-selected={mode === m} disabled={m !== '3d' && !plan} onClick={() => pick(m)}>{label}</button>
@@ -30,11 +31,9 @@ export function ViewPanel() {
 
       {mode === 'plan' && plan && (
         <>
-          <p className="note">
-            The plan from above: walls and rooms only (furniture is placed in 3D). Drag a room's middle to move the room, corners and walls to reshape; Shift-click corners or walls to pick several.
+          <Tip>The plan from above: walls and rooms only (furniture is placed in 3D). Drag a room's middle to move the room, corners and walls to reshape; Shift-click corners or walls to pick several.
             Double-tap a wall to add a corner. "Add tag" puts in doors, windows, mirrors, railings and stairs; a window put on a door
-            goes above it.
-          </p>
+            goes above it.</Tip>
           <label className="check"><input type="checkbox" checked={grid} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
         </>
       )}
@@ -59,27 +58,27 @@ export function ViewPanel() {
           <div className="seg seg4" role="group" aria-label="Side">
             {SIDES.map(([k, label]) => <button key={k} className={elevSide === k ? 'active' : ''} aria-pressed={elevSide === k} onClick={() => set({ elevSide: k })}>{label}</button>)}
           </div>
-          <p className="note">Heights are true to scale. From inside a room, its furniture stands in front of the wall.</p>
+          <Tip>Heights are true to scale. From inside a room, its furniture stands in front of the wall.</Tip>
         </>
       )}
 
       {mode === '3d' && (
         <>
-          <p className="note">Drag to look around; hold a piece of furniture a moment, then drag to move it (a quick drag on it turns the view). Two fingers (or right-drag) pan; pinch or scroll to zoom.</p>
+          <Tip>Drag to look around; hold a piece of furniture a moment, then drag to move it (a quick drag on it turns the view). Two fingers (or right-drag) pan; pinch or scroll to zoom.</Tip>
           <div className="seglabel">Show</div>
           <div className="seg seg3" role="group" aria-label="Show in 3D">
             {VIEWS.map(([v, label]) => (
               <button key={v} className={display === v ? 'active' : ''} aria-pressed={display === v} disabled={!plan && v !== 'scans'} onClick={() => set({ display: v })}>{label}</button>
             ))}
           </div>
-          {!plan && <p className="note">Clean is the house rebuilt from the floor plan, without the scans.</p>}
+          {!plan && <Tip>Clean is the house rebuilt from the floor plan, without the scans.</Tip>}
           <label className="check"><input type="checkbox" checked={trimScans} onChange={(e) => set({ trimScans: e.target.checked })} /> Hide scan outside the plan</label>
           <div className="row">
             <label htmlFor="cut">Cutaway</label>
             <input id="cut" type="range" min={0.5} max={8} step={0.05} value={cutaway} onChange={(e) => set({ cutaway: +e.target.value })} />
             <output>{cutaway.toFixed(1)} m</output>
           </div>
-          <p className="note">Hides everything above this height, so you can look into the rooms.</p>
+          <Tip>Hides everything above this height, so you can look into the rooms.</Tip>
           <div className="seglabel">Walls</div>
           <div className="seg seg3" role="group" aria-label="Walls">
             <button className={walls === 'solid' ? 'active' : ''} aria-pressed={walls === 'solid'} onClick={() => set({ walls: 'solid' })}>Solid</button>
@@ -98,7 +97,7 @@ export function ViewPanel() {
               <output>{Math.round(ceilingOpacity * 100)}%</output>
             </div>
           )}
-          {walls === 'near' && <p className="note">Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</p>}
+          {walls === 'near' && <Tip>Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</Tip>}
           <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
         </>
       )}
