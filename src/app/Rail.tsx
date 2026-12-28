@@ -20,9 +20,9 @@ export function Rail() {
   const { tool, panel, pick } = useTool();
   return (
     <nav className="rail" aria-label="Tools">
-      <div className="brand" aria-hidden="true">
-        {/* the app's icon: a house, the same as the tab's */}
-        <svg viewBox="0 0 512 512" width="34" height="34"><rect width="512" height="512" rx="96" fill="#0e1013" /><path d="M110 296 256 160l146 136v110H110z" fill="none" stroke="#e8ebf0" strokeWidth="22" strokeLinejoin="round" /><rect x="228" y="318" width="56" height="88" fill="#e8ebf0" /></svg>
+      <div className="brand" title="Homebase" aria-hidden="true">
+        {/* the app's mark: a house, drawn as a logo (no tile round it) */}
+        <svg viewBox="0 0 512 512" width="34" height="34"><path d="M110 296 256 160l146 136v110H110z" fill="none" stroke="#e8ebf0" strokeWidth="22" strokeLinejoin="round" /><rect x="228" y="318" width="56" height="88" fill="#e8ebf0" /></svg>
       </div>
       {(VIEW_ONLY ? TOOLS.filter((t) => t.id === 'view') : TOOLS).map((t) => (
         <button

@@ -31,8 +31,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Room Planner',
-        short_name: 'Rooms',
+        name: 'Homebase',
+        short_name: 'Homebase',
         description: 'Plan DIY projects, lighting and staging inside LiDAR scans of your home.',
         theme_color: '#08090b',
         background_color: '#08090b',

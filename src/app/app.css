@@ -28,7 +28,7 @@ body { background: var(--bg); color: var(--ink); font: 400 14px/1.5 "Source Sans
 }
 .rail::-webkit-scrollbar { display: none; }
 .rail .brand { display: flex; margin: 4px 0 8px; }
-.rail .brand svg { display: block; border-radius: 9px; box-shadow: 0 0 0 1px var(--line); }
+.rail .brand svg { display: block; }
 #sharedbar {
   position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; max-width: calc(100vw - 120px);
   display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line);
