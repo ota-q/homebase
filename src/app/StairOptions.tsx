@@ -1,11 +1,12 @@
 import type { Floorplan } from '../lib/floorplan';
-import { landingSteps, stepCount } from '../lib/stairs';
+import { hasWinders, landingSteps, stepCount } from '../lib/stairs';
 import { BAR_GAP, STAIR_FINISHES, STAIR_STYLES, type Stair, type StairFinish, type StairStyle } from '../lib/openings';
 import { updateStair } from '../lib/planEdit';
 import { stairRailColor } from '../lib/houseModel';
 
 const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', woodbars: 'Wood & bars', rail: 'Handrail', none: 'None' } as const;
 const TURNS = { straight: 'Straight', left: 'Turn left', right: 'Turn right' } as const;
+const CORNERS = { landing: 'Square landing', winders: 'Pie-slice steps' } as const;
 const WALLS = { auto: 'Auto', left: 'Left', right: 'Right', none: 'Neither' } as const;
 
 /** How a flight looks: style, finish, railing and which side is against a wall. */
@@ -25,10 +26,12 @@ export function StairOptions({ plan, level, stair, onChange }: { plan: Floorplan
   return (
     <div className="stairopts">
       {seg('Shape', TURNS, stair.turn ?? 'straight', (k) => up({ turn: k === 'straight' ? undefined : k }))}
+      {stair.turn && seg('Corner', CORNERS, stair.winders ? 'winders' : 'landing', (k) => up({ winders: k === 'winders' ? true : undefined }))}
+      {stair.turn && stair.winders && !hasWinders(stair) && <p className="note">Too few steps for winders: they need five or more.</p>}
       {stair.turn && (
         <div className="row">
-          <label htmlFor="landing">Steps before the landing</label>
-          <input id="landing" type="range" min={1} max={stepCount(stair.rise) - 2} step={1} value={landingSteps(stair)} onChange={(e) => up({ landingAfter: +e.target.value })} />
+          <label htmlFor="landing">Steps before the {hasWinders(stair) ? 'turn' : 'landing'}</label>
+          <input id="landing" type="range" min={1} max={stepCount(stair.rise) - (hasWinders(stair) ? 4 : 2)} step={1} value={landingSteps(stair)} onChange={(e) => up({ landingAfter: +e.target.value })} />
           <output>{landingSteps(stair)}</output>
         </div>
       )}

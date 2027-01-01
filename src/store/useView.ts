@@ -8,7 +8,7 @@ import type { WallItemKind } from '../lib/openings';
 import type { Site } from '../lib/site';
 import type { Side } from '../lib/floorplan';
 
-type Settable = 'units' | 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'ceilings' | 'ceilingOpacity' | 'grid' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home' | 'autoHide';
+type Settable = 'units' | 'mode' | 'elevSide' | 'elevRoom' | 'walls' | 'ceilings' | 'ceilingOpacity' | 'grid' | 'roomTags' | 'snap' | 'cutaway' | 'timeOfDay' | 'sunAzimuth' | 'selectedLamp' | 'display' | 'trimScans' | 'site' | 'date' | 'home' | 'autoHide';
 
 /** What the 3D view shows: the raw scans, the clean floor-plan model, or both (scans faded). */
 export type Display = 'scans' | 'plan' | 'both';
@@ -36,6 +36,8 @@ interface ViewState {
   ceilingOpacity: number;
   /** Show the baseline grid (it follows the plan's walls). */
   grid: boolean;
+  /** Show rooms' name tags in 3D. */
+  roomTags: boolean;
   /** Angle snap for turning furniture, degrees (0 = free). */
   snap: number;
   /** Units lengths are shown and typed in. */
@@ -124,6 +126,7 @@ export const useView = create<ViewState>()(
       ceilings: 'solid',
       ceilingOpacity: 0.35,
       grid: false,
+      roomTags: true,
       snap: 15,
       units: 'm',
       autoHide: true,

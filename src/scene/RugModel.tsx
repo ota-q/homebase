@@ -39,6 +39,41 @@ function tuftTexture(): THREE.Texture {
   return tufts;
 }
 
+let plush: THREE.Texture | null = null;
+/**
+ * A deep pile's yarn: rounded clumps of wool, each a soft dome, overlapping, with a little fibre in them. Each layer
+ * of the pile keeps what reaches it, so the clumps get rounder and smaller toward the top: thick and woolly, not
+ * spiky. Tiled, and it wraps at its edges.
+ */
+function plushTexture(): THREE.Texture {
+  if (plush) return plush;
+  const n = 128, cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d')!, im = g.createImageData(n, n), hgt = new Float32Array(n * n);
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let c = 0; c < 110; c++) {
+    const cx = rnd() * n, cy = rnd() * n, r = 9 + rnd() * 6, top = 0.8 + rnd() * 0.2;
+    for (let y = Math.floor(cy - r); y <= cy + r; y++)
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+        const q = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / (r * r);
+        if (q <= 0) continue;
+        const i = ((y + n) % n) * n + ((x + n) % n), v = top * Math.pow(q, 0.3);
+        if (v > hgt[i]) hgt[i] = v;
+      }
+  }
+  for (let i = 0; i < n * n; i++) {
+    const v = Math.round(255 * Math.min(1, Math.max(0, hgt[i] * (0.93 + rnd() * 0.07))));
+    im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v;
+    im.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  plush = new THREE.CanvasTexture(cv);
+  plush.wrapS = plush.wrapT = THREE.RepeatWrapping;
+  plush.magFilter = THREE.LinearFilter;
+  return plush;
+}
+
 /** The rug's face: its picture (or colour), cut to its outline (round, or the picture's own shape) in the alpha. */
 function faceTexture(f: Furniture, art: HTMLImageElement | null, mask: HTMLImageElement | null): THREE.CanvasTexture {
   const [w, , d] = f.size, W = 1024, H = Math.max(32, Math.min(2048, Math.round((W * d) / Math.max(0.05, w))));
@@ -70,14 +105,14 @@ export function RugModel({ f, selected }: { f: Furniture; selected?: boolean }) 
   const [w, h, d] = f.size, pile = pileOf(f);
   const face = useMemo(() => faceTexture(f, art, mask), [f.size[0], f.size[2], f.color, f.variant, art, mask]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => face.dispose(), [face]);
-  // tufts: about 4 mm across in a low pile, 9 mm in a shag, none in a flat weave
-  const layers = pile === 'flat' ? 0 : pile === 'low' ? 5 : 16, cell = pile === 'high' ? 0.009 : 0.004;
+  // tufts: about 4 mm across in a low pile; a deep pile is rounded clumps of wool about 2 cm across; a flat weave has none
+  const deep = pile === 'high', layers = pile === 'flat' ? 0 : deep ? 24 : 5, tile = deep ? 0.15 : 64 * 0.004;
   const alpha = useMemo(() => {
-    const t = tuftTexture().clone();
-    t.repeat.set(w / (64 * cell), d / (64 * cell));
+    const t = (deep ? plushTexture() : tuftTexture()).clone();
+    t.repeat.set(w / tile, d / tile);
     t.needsUpdate = true;
     return t;
-  }, [w, d, cell]);
+  }, [w, d, tile, deep]);
   useEffect(() => () => alpha.dispose(), [alpha]);
   const base = Math.min(0.004, h * 0.4), glow = selected ? { emissive: '#ffb45c', emissiveIntensity: 0.3 } : {};
   const plane = useMemo(() => new THREE.PlaneGeometry(w, d), [w, d]);
@@ -91,7 +126,7 @@ export function RugModel({ f, selected }: { f: Furniture; selected?: boolean }) 
         const k = (i + 1) / layers;
         return (
           <mesh key={i} geometry={plane} rotation={[-Math.PI / 2, 0, 0]} position={[0, base + (h - base) * k, 0]} receiveShadow raycast={i === layers - 1 ? undefined : () => null}>
-            <meshStandardMaterial map={face} alphaMap={alpha} alphaTest={0.12 + 0.82 * k} color={new THREE.Color(1, 1, 1).multiplyScalar(0.78 + 0.22 * k)} roughness={1} side={THREE.DoubleSide} {...glow} />
+            <meshStandardMaterial map={face} alphaMap={alpha} alphaTest={deep ? 0.04 + 0.9 * k : 0.12 + 0.82 * k} color={new THREE.Color(1, 1, 1).multiplyScalar(deep ? 0.62 + 0.38 * Math.pow(k, 0.7) : 0.78 + 0.22 * k)} roughness={1} side={THREE.DoubleSide} {...glow} />
           </mesh>
         );
       })}

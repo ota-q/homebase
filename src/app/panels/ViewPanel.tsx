@@ -11,7 +11,7 @@ const SIDES: [Side, string][] = [['top', 'Top'], ['right', 'Right'], ['bottom', 
 
 /** View: the plan from above (where it's edited), an elevation from one side, or the 3D model. */
 export function ViewPanel() {
-  const { mode, display, trimScans, cutaway, walls, ceilings, ceilingOpacity, grid, elevSide, elevRoom, set } = useView();
+  const { mode, display, trimScans, cutaway, walls, ceilings, ceilingOpacity, grid, roomTags, elevSide, elevRoom, set } = useView();
   const { plan, level, setLevel, setEditing } = usePlan();
   const pick = (m: ViewMode) => {
     if (m === 'plan' && !plan) return;
@@ -99,6 +99,7 @@ export function ViewPanel() {
           )}
           {walls === 'near' && <Tip>Only the wall nearest you is see-through (with the rest of that side of the house), so you look into the room past it. Turn the view and it follows.</Tip>}
           <label className="check"><input type="checkbox" checked={grid} disabled={!plan} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
+          <label className="check"><input type="checkbox" checked={roomTags} disabled={!plan} onChange={(e) => set({ roomTags: e.target.checked })} /> Room name tags</label>
         </>
       )}
       {mode === '3d' && (

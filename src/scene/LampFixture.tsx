@@ -6,7 +6,7 @@ import { Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Lamp } from '../db/schema';
 import { kelvinToRGB } from '../lib/kelvin';
-import { CANDLE_FLAME, candleStyle, DOME_SIZE, LUNA_SIZE, puckFacing, UPDOWN_SIZE, type PuckFacing } from '../lib/lamps';
+import { CANDLE_FLAME, candleStyle, DOME_SIZE, LUNA_SIZE, puckFacing, UPDOWN_SIZE, trackHeads, TRACK_DROP, type PuckFacing } from '../lib/lamps';
 import { LunaLamp } from './LunaLamp';
 import { latheGeometry } from './partGeometry';
 import { GHOST_OPACITY, useGhost } from './ghost';
@@ -107,6 +107,36 @@ const point = (l: Lamp, c: THREE.Color, scale = 1) => (
   <pointLight intensity={l.intensity * scale} color={c} decay={2} castShadow={false} userData={{ wantsShadow: l.castShadow }} shadow-bias={-0.003} shadow-normalBias={0.03} />
 );
 
+/** A hanging shade round its light (at the origin): paper lantern, concrete, or metal with its bulb showing. */
+function pendantBody(f: 'pendant' | 'concrete' | 'paper', c: THREE.Color, glow: React.ReactNode) {
+  return (
+    <>
+      {f === 'paper' ? (
+        <>
+          {/* rice paper over a wire spiral: the body bulges a little between ribs, the paper shows its fibres and panel seams */}
+          <mesh geometry={lanternGeometry()} scale={[0.22, 0.42, 0.22]}>
+            <meshStandardMaterial color="#fbf8f2" map={paperTexture()} emissive={c} emissiveMap={paperTexture()} emissiveIntensity={0.9} roughness={1} transparent opacity={0.97} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.205, 0]}><cylinderGeometry args={[0.035, 0.035, 0.012, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+          <mesh position={[0, -0.205, 0]}><cylinderGeometry args={[0.05, 0.05, 0.01, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
+        </>
+      ) : f === 'concrete' ? (
+        <>
+          {/* a cast concrete shade: a narrow neck stepping out to a wider skirt, open below; a black cup where the cord goes in */}
+          <mesh geometry={latheGeometry(CONCRETE_SHADE, 2, 40)} position={[0, 0.075, 0]} scale={[0.055, 0.16, 0.055]} castShadow>
+            <meshStandardMaterial color="#9c9b97" roughness={1} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.158, 0]}><cylinderGeometry args={[0.009, 0.009, 0.006, 16]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
+          <mesh position={[0, 0.02, 0]}><sphereGeometry args={[0.026, 12, 10]} />{glow}</mesh>
+        </>
+      ) : (
+        <mesh position={[0, 0.06, 0]} castShadow><cylinderGeometry args={[0.05, 0.2, 0.18, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.45} metalness={0.4} /></mesh>
+      )}
+      {f === 'pendant' && <mesh position={[0, -0.01, 0]}><sphereGeometry args={[0.04, 12, 10]} />{glow}</mesh>}
+    </>
+  );
+}
+
 const noHit = () => null;
 
 /** How a puck (drawn shining down) is tipped about x to shine down, up, or out of a wall (its front, +z). */
@@ -153,7 +183,11 @@ export function lampBounds(l: Lamp): [[number, number, number], [number, number,
     case 'salt': { const h = y - mount; return [[0, 0.14 - h, 0], [0.17, 0.28, 0.17]]; }
     case 'luna': { const [w, h] = l.across ? [LUNA_SIZE[1], LUNA_SIZE[0]] : [LUNA_SIZE[0], LUNA_SIZE[1]]; return [[0, 0, 0], [w + 0.02, h + 0.02, LUNA_SIZE[2] + 0.02]]; }
     case 'strip': return [[0, 0, 0], [L + 0.02, 0.04, 0.04]];
-    case 'track': return [[0, -0.06, 0], [L + 0.04, 0.16, 0.12]];
+    case 'track': {
+      // down to the lowest pendant's shade
+      const low = Math.max(0.1, ...trackHeads(l).map((h) => (h.kind === 'spot' ? 0.1 : Math.max(0.05, h.drop ?? TRACK_DROP) + 0.25)));
+      return [[0, 0.01 - low / 2, 0], [L + 0.04, low + 0.04, trackHeads(l).some((h) => h.kind !== 'spot') ? 0.48 : 0.12]];
+    }
     case 'string': {
       // round the anchors and bulbs, from the first anchor
       const pts = [...anchorsOf(l), ...stringBulbs(l)];
@@ -260,28 +294,7 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           {point(l, c)}
           <mesh position={[0, cord / 2, 0]}><cylinderGeometry args={[0.005, 0.005, cord, 6]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
-          {f === 'paper' ? (
-            <>
-              {/* rice paper over a wire spiral: the body bulges a little between ribs, the paper shows its fibres and panel seams */}
-              <mesh geometry={lanternGeometry()} scale={[0.22, 0.42, 0.22]}>
-                <meshStandardMaterial color="#fbf8f2" map={paperTexture()} emissive={c} emissiveMap={paperTexture()} emissiveIntensity={0.9} roughness={1} transparent opacity={0.97} side={THREE.DoubleSide} />
-              </mesh>
-              <mesh position={[0, 0.205, 0]}><cylinderGeometry args={[0.035, 0.035, 0.012, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
-              <mesh position={[0, -0.205, 0]}><cylinderGeometry args={[0.05, 0.05, 0.01, 20, 1, true]} /><meshStandardMaterial color="#d8d4cc" side={THREE.DoubleSide} /></mesh>
-            </>
-          ) : f === 'concrete' ? (
-            <>
-              {/* a cast concrete shade: a narrow neck stepping out to a wider skirt, open below; a black cup where the cord goes in */}
-              <mesh geometry={latheGeometry(CONCRETE_SHADE, 2, 40)} position={[0, 0.075, 0]} scale={[0.055, 0.16, 0.055]} castShadow>
-                <meshStandardMaterial color="#9c9b97" roughness={1} side={THREE.DoubleSide} />
-              </mesh>
-              <mesh position={[0, 0.158, 0]}><cylinderGeometry args={[0.009, 0.009, 0.006, 16]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
-              <mesh position={[0, 0.02, 0]}><sphereGeometry args={[0.026, 12, 10]} />{glow}</mesh>
-            </>
-          ) : (
-            <mesh position={[0, 0.06, 0]} castShadow><cylinderGeometry args={[0.05, 0.2, 0.18, 28, 1, true]} /><meshStandardMaterial color={METAL} side={THREE.DoubleSide} roughness={0.45} metalness={0.4} /></mesh>
-          )}
-          {f === 'pendant' && <mesh position={[0, -0.01, 0]}><sphereGeometry args={[0.04, 12, 10]} />{glow}</mesh>}
+          {pendantBody(f, c, glow)}
           {selected && <Halo />}
         </group>
       );
@@ -369,21 +382,29 @@ function Fixture({ l, selected }: { l: Lamp; selected: boolean }) {
     }
     case 'string': return <StringLights key={key} l={l} c={c} selected={selected} />;
     case 'track': {
-      // a ceiling rail with spot heads along it, each tipped a little to one side or the other
-      const L = l.length ?? 1.5, n = Math.max(1, l.heads ?? Math.max(2, Math.round(L / 0.45)));
+      // a ceiling rail with what's hung on it: spots tipped to aim, and pendants on their cords, each lit
+      const L = l.length ?? 1.5, heads = trackHeads(l), spots = heads.filter((h) => h.kind === 'spot').length;
       return (
         <group key={key} position={l.position} rotation={[0, l.yaw ?? 0, 0]}>
           <mesh castShadow><boxGeometry args={[L, 0.022, 0.034]} /><meshStandardMaterial color={METAL} roughness={0.4} metalness={0.6} /></mesh>
-          {Array.from({ length: n }, (_, k) => {
-            const x = -L / 2 + (L * (k + 0.5)) / n, tilt = (k % 2 ? 1 : -1) * 0.22;
-            return (
+          {heads.map((h, k) => {
+            const x = Math.max(-L / 2, Math.min(L / 2, h.at)), share = { ...l, intensity: l.intensity * 0.75, castShadow: l.castShadow && k === 0 };
+            if (h.kind === 'spot') return (
               <group key={k} position={[x, -0.03, 0]}>
-                <mesh position={[0, 0, 0]}><cylinderGeometry args={[0.006, 0.006, 0.04, 8]} /><meshStandardMaterial color={METAL} /></mesh>
-                <group position={[0, -0.05, 0]} rotation={[tilt, 0, 0]}>
+                <mesh><cylinderGeometry args={[0.006, 0.006, 0.04, 8]} /><meshStandardMaterial color={METAL} /></mesh>
+                <group position={[0, -0.05, 0]} rotation={[((h.aim ?? 0) * Math.PI) / 180, 0, 0]}>
                   <mesh castShadow><cylinderGeometry args={[0.032, 0.036, 0.1, 20]} /><meshStandardMaterial color={METAL} roughness={0.35} metalness={0.6} /></mesh>
                   <mesh position={[0, -0.051, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.03, 20]} />{glow}</mesh>
-                  <Down l={{ ...l, intensity: l.intensity * 0.75, castShadow: l.castShadow && k === 0 }} c={c} angle={0.42} sel={false} />
+                  <Down l={share} c={c} angle={0.42} sel={false} />
                 </group>
+              </group>
+            );
+            const drop = Math.max(0.05, h.drop ?? TRACK_DROP);
+            return (
+              <group key={k} position={[x, -0.011 - drop, 0]}>
+                <mesh position={[0, drop / 2, 0]}><cylinderGeometry args={[0.005, 0.005, drop, 6]} /><meshStandardMaterial color="#1c1c1e" /></mesh>
+                {pendantBody(h.kind, c, glow)}
+                {point(share, c, spots ? 0.8 : 1)}
               </group>
             );
           })}

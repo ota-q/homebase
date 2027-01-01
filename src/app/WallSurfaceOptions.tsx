@@ -10,7 +10,7 @@ import { TileSize } from './TileSize';
 
 const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood', shiplap: 'Shiplap', plywood: 'Plywood', brick: 'Brick', stone: 'Stone', pegboard: 'Pegboard', cork: 'Cork' };
 /** A few colours for each facing; any other through the picker. */
-const COLOURS: Record<FacedKind, [string, string][]> = {
+export const COLOURS: Record<FacedKind, [string, string][]> = {
   concrete: [['Light', '#b9b7b1'], ['Mid', '#a19f9a'], ['Dark', '#6f6e6a'], ['Warm', '#b0a593']],
   tile: [['White', '#f1efe9'], ['Cream', '#ece3cf'], ['Sage', '#a9b79c'], ['Green', '#3f6b55'], ['Blue', '#3d5a7a'], ['Terracotta', '#b8664a'], ['Black', '#26282b']],
   wallpaper: [],
@@ -45,7 +45,8 @@ export function WallSurfaceOptions({ level, room, r, loop, edge }: { level: numb
 }
 
 /** Paint, concrete, tile, wallpaper or wood, and that facing's pattern, size, colour, grout or picture. */
-export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l: WallLook) => void }) {
+/** `colour` false leaves the material's colour to the card's own Colour section (pieces have one). */
+export function SurfacePicker({ look, onChange, colour = true }: { look: WallLook; onChange: (l: WallLook) => void; colour?: boolean }) {
   const [busy, setBusy] = useState('');
   const edit = (patch: Partial<WallLook>) => onChange({ ...look, ...patch });
   const kind = look.kind as FacedKind, def = look.kind === 'paint' ? undefined : WALL_LOOKS[kind];
@@ -69,7 +70,7 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
           <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : kind === 'shiplap' ? 'Board width' : kind === 'stone' ? 'Stone patch' : kind === 'brick' ? 'Brick length' : kind === 'pegboard' ? 'Hole spacing' : 'Panel'} value={look.size ?? def.size} min={0.01} onCommit={(v) => edit({ size: Math.max(0.01, Math.min(5, v)) })} />
         </div>
       )}
-      {def && COLOURS[kind].length > 0 && (
+      {colour && def && COLOURS[kind].length > 0 && (
         <>
           <div className="seglabel">Colour</div>
           <div className="swatches">

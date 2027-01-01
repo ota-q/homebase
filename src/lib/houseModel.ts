@@ -12,7 +12,7 @@ import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, 
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'hardware' | 'keyhole' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a prism: this footprint (x/z about c) from the bottom of its box to the top, in place of the box */ poly?: Pt[]; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
 
 /** One wall of a room, as drawn: from a to b along the room's outline, `out` the way out of the room, from y0 up to y1. */
 export interface WallEdge { key: string; a: Pt; b: Pt; out: Pt; y0: number; y1: number }
@@ -617,7 +617,14 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
     }
   });
   const ld = shape.landing;
-  if (ld) {
+  if (shape.winders) {
+    // pie-slice steps round the corner, each a step up: solid to the floor, or a tread alone
+    for (const wd of shape.winders) {
+      const top = yL + wd.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
+      const o = wd.poly[0], xs = wd.poly.map((q) => q[0]), zs = wd.poly.map((q) => q[1]);
+      out.push({ c: [o[0], top - t / 2, o[1]], s: [Math.max(...xs) - Math.min(...xs), t, Math.max(...zs) - Math.min(...zs)], ry: 0, poly: wd.poly.map((q) => [q[0] - o[0], q[1] - o[1]] as Pt), m });
+    }
+  } else if (ld) {
     const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
     out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m });
   }

@@ -575,7 +575,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const turn = (by: number) => useView.getState().updateLamp(l.id, turnLamp(l, lampTurn(l, planAngle) + by, planAngle, snap));
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, Math.hypot(size[0], size[2]) * 20)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
+      <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(size[0], size[2]) * 20)}><Tips>
         <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><WishToggle on={!!l.wish} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { wish: l.wish ? undefined : true })} /><b>{l.name}</b><TipButton /><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           {l.fixture === 'string' ? (
@@ -596,8 +596,47 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
         {!ceilingFixed(l) && !l.locked && <div className="row" style={{ marginTop: 6 }}><LampLift lamp={l} /></div>}
         {more && <div className="cardopts"><LampControls lamp={l} card /></div>}
         <Tip>{l.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : l.fixture === 'string' ? (placing ? 'Tap each spot it\'s fixed to, then Done' : 'Drag an orange anchor to move it; hold the string a moment, then drag to move it all') : 'Hold it a moment, then drag to slide it; arrow keys slide it, R turns it; Move puts it on a surface you tap'}</Tip>
-      </Tips></div>
+      </Tips></Card3D>
     </Html>
+  );
+}
+
+/**
+ * A card beside something in 3D. It sits to the right of its anchor, `gap` pixels out; when that would put any of it
+ * outside the 3D view (zoomed in close, or near an edge) it slides back in, clear of the side panel too.
+ */
+function Card3D({ leaving, gap, children }: { leaving?: boolean; gap: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const shift = useRef([0, 0]);
+  useEffect(() => {
+    let raf = 0;
+    const fit = () => {
+      raf = requestAnimationFrame(fit);
+      const el = ref.current, canvas = document.querySelector('canvas');
+      if (!el || !canvas) return;
+      const r = el.getBoundingClientRect(), v = canvas.getBoundingClientRect(), m = 10;
+      const side = document.getElementById('side'), s = side && side.offsetParent ? side.getBoundingClientRect() : undefined;
+      const left = Math.max(v.left, s && s.right < v.left + v.width / 2 ? s.right : v.left) + m, right = v.right - m, top = v.top + m, bottom = v.bottom - m;
+      // where the card would be without the shift
+      const x = r.left - shift.current[0], y = r.top - shift.current[1];
+      let dx = 0, dy = 0;
+      // past the right edge: put it on the anchor's left if it fits there, else slide it in
+      if (x + r.width > right) dx = x - 2 * gap - r.width >= left ? -(2 * gap + r.width) : right - (x + r.width);
+      if (x + dx < left) dx = left - x;
+      if (y + r.height > bottom) dy = bottom - (y + r.height);
+      if (y + dy < top) dy = top - y;
+      if (Math.abs(dx - shift.current[0]) > 0.5 || Math.abs(dy - shift.current[1]) > 0.5) {
+        shift.current = [dx, dy];
+        el.style.transform = `translate(${gap + dx}px, calc(-50% + ${dy}px))`;
+      }
+    };
+    raf = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(raf);
+  }, [gap]);
+  return (
+    <div ref={ref} className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${gap + shift.current[0]}px, calc(-50% + ${shift.current[1]}px))` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+      {children}
+    </div>
   );
 }
 
@@ -615,7 +654,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + laidSize(f)[1] * 0.75;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, r * 40)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
+      <Card3D leaving={leaving} gap={Math.max(28, r * 40)}><Tips>
         <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><WishToggle on={!!f.wish} name={f.name} onToggle={() => set({ wish: f.wish ? undefined : true })} /><b>{f.name}</b><TipButton /><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
@@ -641,7 +680,7 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
         </div>
         {more && <div className="cardopts"><PieceOptions piece={f} edit={set} compact /></div>}
         <Tip>{f.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : 'Hold it a moment, then drag to move it, or use the arrow keys'}</Tip>
-      </Tips></div>
+      </Tips></Card3D>
     </Html>
   );
 }
@@ -760,7 +799,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
   const swing = it.swing ?? DOOR_SWING;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
-      <div className={'card3d' + (leaving ? ' out' : '')} style={{ transform: `translate(${Math.max(28, it.width * 30)}px, -50%)` }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}><Tips>
+      <Card3D leaving={leaving} gap={Math.max(28, it.width * 30)}><Tips>
         <div className="row"><LockToggle locked={!!it.locked} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => change(updateItem(plan, level, id, { locked: it.locked ? undefined : true }))} /><b>{ITEM_DEFAULTS[it.kind].label}</b><TipButton /><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
         <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <NumberField label="Width" value={it.width} min={0.1} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
@@ -792,7 +831,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
           ? <Tip>It's the window over the door, as wide as the door and in line with it. Change its width to move it on its own (say, to the side of the door); drag it up to lift it off.</Tip>
           : it.locked ? <Tip>Locked: it stays where it is on its wall. Tap the padlock to move it again.</Tip>
           : <Tip>Drag it {it.kind === 'window' || it.kind === 'mirror' ? 'over the wall' : 'along the wall'}, or ← → to nudge it. It can't overlap a door or another window.</Tip>}
-      </Tips></div>
+      </Tips></Card3D>
     </Html>
   );
 }
@@ -821,7 +860,7 @@ function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
 
 export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const { scans, data } = useScans();
-  const cutaway = useView((s) => s.cutaway), walls = useView((s) => s.walls), grid = useView((s) => s.grid);
+  const cutaway = useView((s) => s.cutaway), walls = useView((s) => s.walls), grid = useView((s) => s.grid), roomTags = useView((s) => s.roomTags);
   const nearKeys = useNearWalls((s) => s.keys);
   const display = useView((s) => s.display);
   const plan = usePlan((s) => s.plan);
@@ -1165,7 +1204,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {plan && <StairLayer plan={plan} />}
         {plan && <WallPickLayer plan={plan} />}
         <NotesLayer cutaway={cutaway} />
-        {plan && <RoomNames plan={plan} cutaway={cutaway} />}
+        {plan && roomTags && <RoomNames plan={plan} cutaway={cutaway} />}
         {plan && grid && <PlanGrid plan={plan} cutaway={cutaway} />}
         {/* scans stay mounted when hidden, so they don't reload when switching views */}
         <group visible={showScans}>

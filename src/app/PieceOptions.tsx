@@ -21,7 +21,8 @@ import { NumberField } from './NumberField';
 import { rugOutline } from '../lib/rugMask';
 import { stickerCut } from '../lib/stickerCut';
 import { BOOK_STYLES, type BookStyle } from '../lib/furniture';
-import { SurfacePicker } from './WallSurfaceOptions';
+import { COLOURS, SurfacePicker } from './WallSurfaceOptions';
+import { WALL_LOOKS, type FacedKind } from '../scene/wallTextures';
 import { CATALOG, WORKTOPS, frontRowsOf, frontList, frontKinds, setHinge, rowSize, MAX_FRONT_ROWS, MAX_ROW_SIZE, type FrontRow, type Hinge, MAX_PITCH, MAX_ROLL, SPEAKER_SWIVEL, SPEAKER_TILT } from '../lib/furniture';
 import { PIECE_LIGHTS, pieceLight, type PieceLight } from '../lib/pieceLight';
 
@@ -253,11 +254,12 @@ function BoardOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   return (
     <>
       <div className="seglabel">Faced with</div>
-      <SurfacePicker look={look} onChange={(l) => edit({ surface: l.kind === 'paint' ? { kind: 'concrete', color: '#f2f1ec', pattern: 'smooth' } : l })} />
+      <SurfacePicker colour={false} look={look} onChange={(l) => edit({ surface: l.kind === 'paint' ? { kind: 'concrete', color: '#f2f1ec', pattern: 'smooth' } : l })} />
       <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
         <NumberField label="Frame" value={piece.frame ?? 0} min={0} onCommit={(v) => edit({ frame: Math.max(0, Math.min(0.1, v)) })} />
       </div>
-      <Tip>A flat board for the wall: cork for a bulletin board, pegboard, brick, tile or wood for a feature panel. The colour above is its frame and edges.</Tip>
+      {(piece.frame ?? 0) > 0 && <TrimColour label="Frame colour" piece={piece} edit={edit} />}
+      <Tip>A flat board for the wall: cork for a bulletin board, pegboard, brick, tile or wood for a feature panel. The colour above is its face.</Tip>
     </>
   );
 }
@@ -275,7 +277,8 @@ function CoverOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
         onPick={(k) => edit({ surface: k === 'yes' ? piece.surface ?? { kind: 'plywood' } : undefined })} />
       {on && (
         <>
-          <SurfacePicker look={piece.surface!} onChange={(l) => edit({ surface: l.kind === 'paint' ? undefined : l })} />
+          <SurfacePicker colour={false} look={piece.surface!} onChange={(l) => edit({ surface: l.kind === 'paint' ? undefined : l })} />
+          {furnitureParts(piece).some((q) => !q.surface) && <TrimColour label="Cushions and trim" piece={piece} edit={edit} />}
           <Tip>Covers the whole piece, at the material’s real size: plywood, shiplap, wallpaper (a picture you upload, tiled), stone, brick and the rest. Cushions, glass, screens and chrome keep their own look. Paint takes it off again.</Tip>
         </>
       )}
@@ -626,6 +629,9 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
   const onSeat = usePlan((st) => !!piece.on && SEATS.includes(st.plan?.furniture?.find((x) => x.id === piece.on)?.shape ?? ''));
   const onBed = usePlan((st) => !!piece.on && st.plan?.furniture?.find((x) => x.id === piece.on)?.shape === 'bed');
   const screen = piece.shape !== 'ledsign' && furnitureParts(piece).some((p) => p.screen), handles = piece.variant === 'beverage' ? undefined : HANDLED[piece.shape];
+  // a faced board or covered piece: the Colour section colours its material, the rest gets its own row
+  const facing = piece.surface ?? (piece.shape === 'board' ? { kind: 'cork' as const } : undefined);
+  const faced = facing && facing.kind !== 'paint' && piece.shape !== 'rug' && piece.shape !== 'throw' ? (facing.kind as FacedKind) : undefined;
   // an IKEA product is IKEA's own model in its own colours and materials: only its size and place change
   if (piece.ikea) return (
     <div className="pieceopts">
@@ -678,13 +684,28 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
           <Roll piece={piece} edit={edit} />
         </>
       )}
-      <div className="seglabel">Colour</div>
-      <div className="swatches">
-        {PAINTS.map(([name, c]) => (
-          <button key={c} className={'sw' + (piece.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (furniture)`} onClick={() => edit({ color: c })} />
-        ))}
-        <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
-      </div>
+      {faced ? (
+        COLOURS[faced].length > 0 && (
+          <>
+            <div className="seglabel">Colour</div>
+            <div className="swatches">
+              {COLOURS[faced].map(([name, c]) => <button key={c} className={'sw' + ((facing!.color ?? WALL_LOOKS[faced].color) === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (furniture)`} onClick={() => edit({ surface: { ...facing!, color: c } })} />)}
+              <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={facing!.color ?? WALL_LOOKS[faced].color} onChange={(e) => edit({ surface: { ...facing!, color: e.target.value } })} /></label>
+            </div>
+          </>
+        )
+      ) : (
+        <>
+          <div className="seglabel">Colour</div>
+          <div className="swatches">
+            {PAINTS.map(([name, c]) => (
+              <button key={c} className={'sw' + (piece.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (furniture)`} onClick={() => edit({ color: c })} />
+            ))}
+            <label className="sw custom" title="Any colour"><input type="color" aria-label="Furniture colour" value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
+          </div>
+        </>
+      )}
+      {!faced && <>
       <div className="seglabel">Finish{piece.finish || compact ? '' : ' (frame, legs, tops and doors)'}</div>
       <div className="swatches">
         <button className={'sw fin' + (!piece.finish ? ' active' : '')} style={{ background: piece.color }} title="Its colour" aria-label="No finish: its colour" onClick={() => edit({ finish: undefined })}>∅</button>
@@ -693,6 +714,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
       </div>
       {piece.finish && <Tip>{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</Tip>}
+      </>}
       {piece.shape !== 'board' && piece.shape !== 'rug' && piece.shape !== 'throw' && <CoverOptions piece={piece} edit={edit} />}
       {WORKTOPS.includes(piece.shape) && <Countertop piece={piece} edit={edit} />}
       {piece.shape === 'plant' && (
@@ -938,6 +960,19 @@ function NightLight({ piece, edit }: { piece: Furniture; edit: Edit }) {
 }
 
 /** A second colour: a plant's pot, or what hangs on a rail (cleared, they go back to their own mixed colours). */
+/** The colour of what a faced or covered piece's material doesn't cover: a board's frame, a covered sofa's cushions. */
+function TrimColour({ label, piece, edit }: { label: string; piece: Furniture; edit: Edit }) {
+  return (
+    <>
+      <div className="seglabel">{label}</div>
+      <div className="swatches">
+        {PAINTS.map(([name, c]) => <button key={c} className={'sw' + (piece.color === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} (${label.toLowerCase()})`} onClick={() => edit({ color: c })} />)}
+        <label className="sw custom" title="Any colour"><input type="color" aria-label={label} value={piece.color} onChange={(e) => edit({ color: e.target.value })} /></label>
+      </div>
+    </>
+  );
+}
+
 function SecondColour({ label, piece, edit, clear }: { label: string; piece: Furniture; edit: Edit; clear?: boolean }) {
   return (
     <>

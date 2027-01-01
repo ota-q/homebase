@@ -116,6 +116,8 @@ export interface Stair {
   turn?: 'left' | 'right';
   /** Steps before the landing (corner stairs); half way when unset. */
   landingAfter?: number;
+  /** Corner stairs: turn on three pie-slice steps (winders) instead of a square landing. */
+  winders?: boolean;
   finish?: StairFinish;
   /** Paint for the treads, instead of the finish's own colour. */
   color?: string;

@@ -3,10 +3,10 @@ import { Tip } from './Tips';
 import { formatHour } from '../lib/sun';
 import { useView } from '../store/useView';
 import { SiteControls } from './SiteControls';
-import { newId, type Lamp, type LampFixture } from '../db/schema';
+import { newId, type Lamp, type LampFixture, type TrackHead } from '../db/schema';
 import { pasteLamp } from '../lib/clipboard';
 import { Seg } from './PieceOptions';
-import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode, FLOOD_TILT, STAKE_TILT } from '../lib/lamps';
+import { ceilingFixed, facePuck, FIXTURES, puckFacing, type PuckFacing, LIGHT_COLORS, lampLift, lampTurn, liftLamp, placeLamp, SUNSET_PRESETS, SUNSET_TILT, sunsetColors, GALAXY_PRESETS, GALAXY_TILT, galaxyColors, CANDLES, CANDLE_FLAME, candleStyle, GLOW_START, turnLamp, LUNA_MODES, LUNA_CLOUD, lunaMode, FLOOD_TILT, STAKE_TILT, trackHeads, TRACK_KINDS, TRACK_DROP } from '../lib/lamps';
 import { NumberField } from './NumberField';
 import { levelAt } from '../lib/planEdit';
 import { usePlan } from '../store/usePlan';
@@ -138,13 +138,7 @@ export function LampControls({ lamp, card = false }: { lamp: Lamp; card?: boolea
           <output>{(lamp.length ?? 1.5).toFixed(1)} m</output>
         </div>
       )}
-      {fixture === 'track' && (
-        <div className="row">
-          <label htmlFor={'heads' + lamp.id}>Spots</label>
-          <input id={'heads' + lamp.id} type="range" min={1} max={8} step={1} value={lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))} onChange={(e) => up({ heads: +e.target.value })} />
-          <output>{lamp.heads ?? Math.max(2, Math.round((lamp.length ?? 1.5) / 0.45))}</output>
-        </div>
-      )}
+      {fixture === 'track' && <TrackControls lamp={lamp} up={up} />}
       {(fixture === 'candle' || fixture === 'salt' || fixture === 'mushroom' || fixture === 'updown' || fixture === 'blob') && <GlowControls lamp={lamp} up={up} />}
       {(fixture === 'stake' || fixture === 'flood') && (
         <div className="row">
@@ -244,6 +238,60 @@ function SunsetControls({ lamp, up, gradientOnly = false, luna = false }: { lamp
 }
 
 /** String lights: on or off, the bulbs, how far apart, how slack, the cable, and each anchor's height. */
+/**
+ * A track light's rail and what hangs on it: spots and pendants, as many as you like, each slid to its place along
+ * the rail (in cm from its left end), pendants on a cord as long as asked, spots aimed one way or the other.
+ */
+function TrackControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
+  const L = lamp.length ?? 1.5, heads = trackHeads(lamp);
+  const put = (track: TrackHead[]) => up({ track, heads: undefined });
+  const edit = (i: number, patch: Partial<TrackHead>) => put(heads.map((h, k) => (k === i ? { ...h, ...patch } : h)));
+  const add = (kind: TrackHead['kind']) => {
+    // into the widest gap along the rail
+    const xs = [-L / 2, ...heads.map((h) => h.at).sort((a, b) => a - b), L / 2];
+    let at = 0, gap = -1;
+    for (let k = 1; k < xs.length; k++) if (xs[k] - xs[k - 1] > gap) { gap = xs[k] - xs[k - 1]; at = (xs[k] + xs[k - 1]) / 2; }
+    put([...heads, { kind, at, ...(kind === 'spot' ? {} : { drop: TRACK_DROP }) }]);
+  };
+  return (
+    <>
+      <div className="seglabel">On the track</div>
+      {heads.map((h, i) => (
+        <div key={i} className="trackhead">
+          <div className="row">
+            <select aria-label={`Light ${i + 1}`} value={h.kind} onChange={(e) => { const kind = e.target.value as TrackHead['kind']; edit(i, { kind, drop: kind === 'spot' ? undefined : h.drop ?? TRACK_DROP, aim: kind === 'spot' ? h.aim : undefined }); }}>
+              {(Object.keys(TRACK_KINDS) as TrackHead['kind'][]).map((k) => <option key={k} value={k}>{TRACK_KINDS[k]}</option>)}
+            </select>
+            <button className="link" aria-label={`Take light ${i + 1} off the track`} disabled={heads.length < 2} onClick={() => put(heads.filter((_, k) => k !== i))}>×</button>
+          </div>
+          <div className="row">
+            <label htmlFor={`th${i}${lamp.id}`}>Along</label>
+            <input id={`th${i}${lamp.id}`} type="range" min={0} max={Math.round(L * 100)} step={1} value={Math.round((h.at + L / 2) * 100)} onChange={(e) => edit(i, { at: +e.target.value / 100 - L / 2 })} />
+            <output>{Math.round((h.at + L / 2) * 100)} cm</output>
+          </div>
+          {h.kind === 'spot' ? (
+            <div className="row">
+              <label htmlFor={`ta${i}${lamp.id}`}>Aim</label>
+              <input id={`ta${i}${lamp.id}`} type="range" min={-60} max={60} step={1} value={h.aim ?? 0} onChange={(e) => edit(i, { aim: +e.target.value })} />
+              <output>{h.aim ?? 0}°</output>
+            </div>
+          ) : (
+            <div className="row">
+              <label htmlFor={`td${i}${lamp.id}`}>Cord</label>
+              <input id={`td${i}${lamp.id}`} type="range" min={5} max={200} step={1} value={Math.round((h.drop ?? TRACK_DROP) * 100)} onChange={(e) => edit(i, { drop: +e.target.value / 100 })} />
+              <output>{Math.round((h.drop ?? TRACK_DROP) * 100)} cm</output>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="row" style={{ flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+        {(Object.keys(TRACK_KINDS) as TrackHead['kind'][]).map((k) => <button key={k} className="pill" onClick={() => add(k)}>+ {TRACK_KINDS[k]}</button>)}
+      </div>
+      <Tip>Hang spots and pendants on one rail, mixed as you like: each goes where you slide it. New ones go in the widest gap.</Tip>
+    </>
+  );
+}
+
 function StringControls({ lamp, up }: { lamp: Lamp; up: (patch: Partial<Lamp>) => void }) {
   const plan = usePlan((s) => s.plan), placing = useTool((s) => s.lampPlacing);
   const anchors = anchorsOf(lamp), floorY = (y: number) => (plan ? plan.levels[levelAt(plan, y - 0.3)]?.y ?? 0 : 0);

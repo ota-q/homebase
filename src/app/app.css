@@ -463,3 +463,6 @@ button.sticky.done { opacity: .55; text-decoration: line-through; }
 .notecard button { border: 1px solid rgba(0,0,0,.2); background: rgba(255,255,255,.45); color: #2a2410; border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer; }
 .notecard button.dot { width: 18px; height: 18px; padding: 0; border: 2px solid rgba(0,0,0,.15); }
 .notecard button.dot.on { border-color: #2a2410; }
+/* a light on a track: its kind, where it sits along the rail, its cord or aim */
+.trackhead { border-top: 1px solid var(--line-2); padding-top: 4px; margin-top: 4px; }
+.trackhead select { flex: 1; }

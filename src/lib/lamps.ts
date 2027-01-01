@@ -1,4 +1,4 @@
-import type { CandleStyle, Lamp, LampFixture, LunaMode } from '../db/schema';
+import type { CandleStyle, Lamp, LampFixture, LunaMode, TrackHead } from '../db/schema';
 import type { Floorplan, Pt } from './floorplan';
 import { roomCeiling, WALL } from './houseModel';
 import { inRoom, levelAt, nearestWall } from './planEdit';
@@ -28,7 +28,7 @@ export const FIXTURES: Record<LampFixture, { label: string; hint: string }> = {
   string: { label: 'String lights', hint: 'Tap each spot the string is fixed to (a wall, the ceiling, a railing or a hook), then Done' },
   stake: { label: 'Stake spotlight', hint: 'Tap the ground or a planter: a black spot on a spike, aimed up at the wall or plant nearest it' },
   flood: { label: 'Flood light', hint: 'Tap the ground to stand it, aimed at the nearest wall, or a wall to fix it there, shining out and down' },
-  track: { label: 'Track light', hint: 'A rail of spots on the ceiling over where you tap, along the walls' },
+  track: { label: 'Track light', hint: 'A rail on the ceiling over where you tap, with spots and pendants hung on it' },
 };
 
 /** Coloured light presets, besides white at a colour temperature. */
@@ -351,6 +351,16 @@ export function slideLamp(plan: Floorplan, l: Lamp, to: Pt): Pick<Lamp, 'positio
 const standing = (l: Pick<Lamp, 'mount' | 'position'>) => l.mount !== undefined && l.mount < l.position[1];
 
 /** Recessed in the ceiling or a rail on it: there's no height to choose. */
+/** What's on a track light: its own list, or `heads` spots spread evenly, tipped one way then the other. */
+export function trackHeads(l: Pick<Lamp, 'length' | 'heads' | 'track'>): TrackHead[] {
+  if (l.track) return l.track;
+  const L = l.length ?? 1.5, n = Math.max(1, l.heads ?? Math.max(2, Math.round(L / 0.45)));
+  return Array.from({ length: n }, (_, k) => ({ kind: 'spot' as const, at: -L / 2 + (L * (k + 0.5)) / n, aim: k % 2 ? 13 : -13 }));
+}
+export const TRACK_KINDS: Record<TrackHead['kind'], string> = { spot: 'Spot', concrete: 'Concrete pendant', pendant: 'Metal pendant', paper: 'Paper lantern' };
+/** A pendant's cord below the rail when it's hung, m. */
+export const TRACK_DROP = 0.6;
+
 export const ceilingFixed = (l: Pick<Lamp, 'fixture'>) => l.fixture === 'pot' || l.fixture === 'track' || l.fixture === 'string';
 
 function lampFloor(plan: Floorplan | undefined, l: Pick<Lamp, 'mount' | 'position'>) {

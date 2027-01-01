@@ -43,6 +43,17 @@ function roundPart(axis: 'x' | 'z', s: [number, number, number]) {
   return g;
 }
 
+/** A prism `h` high over a footprint (x/z), centred on its height; indexed like the boxes it's merged with. */
+function prismPart(poly: Pt[], h: number) {
+  const ccw = poly.reduce((a, p, i) => { const q = poly[(i + 1) % poly.length]; return a + p[0] * -q[1] - q[0] * -p[1]; }, 0) > 0;
+  const pts = (ccw ? poly : [...poly].reverse()).map(([x, z]) => new THREE.Vector2(x, -z));
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: h, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, -h / 2, 0);
+  g.setIndex([...Array(g.attributes.position.count).keys()]);
+  return g;
+}
+
 function shapeOf(outline: Pt[], holes: Pt[][]) {
   // the shape lies in x/y; it's turned flat below, which maps shape (x, y) to world (x, −y)
   const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -71,7 +82,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
     const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
-      const g = s.cyl ? roundPart(s.cyl, s.s) : new THREE.BoxGeometry(...s.s);
+      const g = s.poly ? prismPart(s.poly, s.s[1]) : s.cyl ? roundPart(s.cyl, s.s) : new THREE.BoxGeometry(...s.s);
       g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
       let key = s.m + '|' + (s.color ?? '');
       if (s.look) {

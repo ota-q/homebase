@@ -27,6 +27,16 @@ export interface Scan {
 
 export interface StoredBlob { id: Id; data: ArrayBuffer }
 
+/** A light on a track: a spot, or a pendant on its cord; `at` is along the rail from its middle (m). */
+export interface TrackHead {
+  kind: 'spot' | 'concrete' | 'pendant' | 'paper';
+  at: number;
+  /** pendants: cord length below the rail (m) */
+  drop?: number;
+  /** spots: how far it's aimed off straight down, degrees (+ to one side of the rail, − the other) */
+  aim?: number;
+}
+
 export interface Lamp {
   id: Id;
   roomId?: Id;
@@ -52,8 +62,10 @@ export interface Lamp {
   yaw?: number;
   /** Light strips and track lights: length, m. */
   length?: number;
-  /** Track lights: how many spot heads along it. */
+  /** Track lights: how many spot heads along it (when `track` isn't set). */
   heads?: number;
+  /** Track lights: what hangs on the rail, each where it is along it; `heads` spots, evenly, when unset. */
+  track?: TrackHead[];
   /** Sunset lamps: the three colours of the circle it throws, centre to edge (#rrggbb). */
   gradient?: [string, string, string];
   /** Sunset lamps on a stand: how far the head tips from straight up towards the way it faces, degrees. */

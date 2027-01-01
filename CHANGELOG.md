@@ -5,6 +5,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ## Unreleased
 
 ### Fixed
+- **Cards stay on screen**: a piece's, light's or door's card moves to the other side, or slides back in, rather than running off the edge of the view when you're zoomed in close. It keeps clear of the side panel too.
 - **Shelves, pictures and other wall pieces go on the wall you tap**, see-through or not. With see-through walls, a tap went straight through the wall to the floor behind it, so a wall piece could only be put down by tapping a floor.
 - **No more stray circles behind icons**: the highlighted icon in the side bar and the ⓘ on cards had a filled circle showing behind them (the app's general button look was leaking onto them). They're plain icons again.
 - **Copy and paste works for lights too**: pick a light, then Cmd/Ctrl+C and Cmd/Ctrl+V, and a copy appears a step along from it, aimed the same way; paste again for another step along. Its card also has **Duplicate**.
@@ -13,12 +14,17 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - **A blanket on a 3D model no longer tears at the corners** or lets the sofa show through it: it rests on a smooth surface following the model, a little clear of its cushions.
 
 ### Changed
+- **One Colour section per card**: a board or a covered piece shows its material's colours under **Colour**, and its frame (or cushions and trim) gets its own labelled row only when it has one. Before, a pegboard showed two sections both called Colour.
+- **High-pile rugs look thick and woolly**: the pile is now rounded clumps of yarn instead of sharp spikes.
 - **Wishlist pieces are now see-through yellow**, with sparkles twinkling on the piece itself (not round a box), and the little puffy star turning slowly over the middle of it. The Wishlist label is gone.
 - **No more fine print in the panels and cards**: the how-to notes under each tab, setting and piece's card are tucked behind an **ⓘ** beside the heading of the panel or card they belong to (or beside a piece's name on its card in 3D). Hover it to read them, or tap it on a phone. What still shows is what you need to act on: what to tap next, progress, errors and results. On the shared house, the bar at the top is one short line (**View only**), with the rest behind its ⓘ, and it no longer covers the panel on a phone.
 - **The app is called Homebase**: in the browser tab and when it's added to a home screen. The house at the top of the side bar is drawn as a logo, without a tile round it.
 - **Throw blankets go on anything you could lay one on**, not only pieces called a sofa, chair, bench or bed: your own 3D models (whatever they're filed as), tables, chests, ottomans, cushions. On a 3D model the blanket settles on the model's real shape (its seat, back and arms), not on a box round it. On a table or other piece with no back, **Over the back or top** spreads it over the top, folded to fit so it hangs a little over each edge. Not on rugs, other throws or things on a wall.
 
 ### Added
+- **Track lights take whatever you hang on them**: spots, concrete pendants, metal pendants and paper lanterns, mixed on one rail, as many as you like. Slide each along the rail; give pendants their cord length and aim each spot.
+- **Corner stairs on pie-slice steps**: a corner stair can turn on three diagonal steps (winders) instead of a square landing (**Corner → Pie-slice steps** in the stair's options).
+- **Room name tags can be turned off** (View tab, 3D: **Room name tags**).
 - **Projects tab**: your **wishlist** (every piece and light marked ☆, with Show to go to it and Got it to take it off the list) and **sticky notes**. Tap **+ Add a note**, then tap any spot in 3D (a wall, the floor, a piece) to stick a note there; write on it, pick its colour, tick it done or take it down. Notes show in the Projects tab, or in every tab if you like. **They're private**: they're kept only in this browser on this device, apart from the plan, so publishing the house, saving a preset or exporting one never takes them along, and the shared link can't see them.
 - **Shape the plain box**: cut either or both ends on a slant (from the top corner or the bottom one, as far in as you like) for a wedge, a ramp or a mitred end, and round its corners.
 - **Cover any piece in a material**: **Covered in** on a piece's card puts plywood, shiplap, wallpaper (a picture you upload, tiled), stone, brick, tile, concrete, wood, pegboard or cork over it at the material's real size on every face. Cushions, glass, screens and chrome keep their own look.
