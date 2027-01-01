@@ -8,13 +8,16 @@ import { NumberField } from './NumberField';
 import { smallImage } from './PieceOptions';
 import { TileSize } from './TileSize';
 
-const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood', brick: 'Brick', pegboard: 'Pegboard', cork: 'Cork' };
+const KINDS: Record<WallSurface, string> = { paint: 'Paint', concrete: 'Concrete', tile: 'Tile', wallpaper: 'Paper', wood: 'Wood', shiplap: 'Shiplap', plywood: 'Plywood', brick: 'Brick', stone: 'Stone', pegboard: 'Pegboard', cork: 'Cork' };
 /** A few colours for each facing; any other through the picker. */
 const COLOURS: Record<FacedKind, [string, string][]> = {
   concrete: [['Light', '#b9b7b1'], ['Mid', '#a19f9a'], ['Dark', '#6f6e6a'], ['Warm', '#b0a593']],
   tile: [['White', '#f1efe9'], ['Cream', '#ece3cf'], ['Sage', '#a9b79c'], ['Green', '#3f6b55'], ['Blue', '#3d5a7a'], ['Terracotta', '#b8664a'], ['Black', '#26282b']],
   wallpaper: [],
   wood: [['Oak', '#b08a62'], ['Ash', '#cdb592'], ['Walnut', '#6b4a34'], ['Black', '#2c2a28']],
+  shiplap: [['White', '#f1efe8'], ['Cream', '#ece3cf'], ['Sage', '#a9b79c'], ['Navy', '#2f3d55'], ['Black', '#2b2b2c'], ['Natural', '#c8a27a']],
+  plywood: [['Natural', '#c99a5b'], ['Pale', '#dcb985'], ['Dark', '#9c7140']],
+  stone: [['Grey', '#a9a398'], ['Sandstone', '#c4ad88'], ['Slate', '#6c6f72'], ['Warm', '#a58c72']],
   brick: [['Red', '#9c4f3a'], ['Brown', '#7a4a36'], ['Buff', '#c9a77f'], ['Painted white', '#ece9e2'], ['Painted black', '#2b2b2c']],
   pegboard: [['Hardboard', '#c9a77c'], ['White', '#f2f1ec'], ['Black', '#262729'], ['Sage', '#a9b79c'], ['Pink', '#e9b9b4']],
   cork: [['Natural', '#b8885a'], ['Light', '#d3ad80'], ['Dark', '#7d5535']],
@@ -63,7 +66,7 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
       {kind === 'tile' && <TileSize look={look} onChange={edit} />}
       {def && kind !== 'tile' && (
         <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
-          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : kind === 'brick' ? 'Brick length' : kind === 'pegboard' ? 'Hole spacing' : 'Panel'} value={look.size ?? def.size} min={0.01} onCommit={(v) => edit({ size: Math.max(0.01, Math.min(5, v)) })} />
+          <NumberField label={kind === 'wallpaper' ? 'Repeat width' : kind === 'wood' ? 'Board width' : kind === 'shiplap' ? 'Board width' : kind === 'stone' ? 'Stone patch' : kind === 'brick' ? 'Brick length' : kind === 'pegboard' ? 'Hole spacing' : 'Panel'} value={look.size ?? def.size} min={0.01} onCommit={(v) => edit({ size: Math.max(0.01, Math.min(5, v)) })} />
         </div>
       )}
       {def && COLOURS[kind].length > 0 && (
@@ -75,9 +78,9 @@ export function SurfacePicker({ look, onChange }: { look: WallLook; onChange: (l
           </div>
         </>
       )}
-      {(kind === 'tile' || kind === 'brick') && (
+      {(kind === 'tile' || kind === 'brick' || kind === 'stone' || kind === 'shiplap') && (
         <>
-          <div className="seglabel">{kind === 'brick' ? 'Mortar' : 'Grout'}</div>
+          <div className="seglabel">{kind === 'shiplap' ? 'Gaps' : kind === 'brick' || kind === 'stone' ? 'Mortar' : 'Grout'}</div>
           <div className="swatches">
             {GROUT.map(([name, c]) => <button key={c} className={'sw' + ((look.grout ?? GROUT[0][1]) === c ? ' active' : '')} style={{ background: c }} title={name} aria-label={`${name} ${kind === 'brick' ? 'mortar' : 'grout'}`} onClick={() => edit({ grout: c })} />)}
           </div>

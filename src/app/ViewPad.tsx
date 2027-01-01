@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { cameraRef, controlsRef } from '../scene/cameraRef';
+import { useTool } from '../store/useTool';
+import { useView } from '../store/useView';
 import { orbit, slide, zoom, type V3 } from '../lib/viewMove';
 
 /** What a held button does each second: slide (share of the view's distance), turn and tilt (radians), zoom (factor). */
@@ -51,9 +53,61 @@ const icon = (d: string) => <svg viewBox="0 0 16 16" width="14" height="14" aria
 
 /**
  * On-screen view controls over the 3D view: slide it up, down, left and right; turn it round; tilt it; zoom in and
- * out. They work whatever is on screen, when walls and furniture leave no empty space to drag.
+ * out. They work whatever is on screen, when walls and furniture leave no empty space to drag. The arrow keys
+ * slide the view too, while nothing is picked.
  */
+const KEY_MOVES: Record<string, [number, number]> = { ArrowUp: [0, S], ArrowDown: [0, -S], ArrowLeft: [-S, 0], ArrowRight: [S, 0] };
+
+/** Nothing is picked that the arrow keys would move instead (a piece, a light, stairs, a door or window, a wall). */
+function nothingPicked() {
+  const t = useTool.getState();
+  return !t.selected && !t.item && !t.stair && !t.wall && !useView.getState().selectedLamp;
+}
+
+/**
+ * The arrow keys slide the view like the pad's arrows while nothing is picked (with something picked they move
+ * that instead); held, they keep going, faster with Shift.
+ */
+function useArrowKeys() {
+  useEffect(() => {
+    const held = new Set<string>();
+    let raf = 0, last = 0, fast = false;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      let x = 0, y = 0;
+      held.forEach((k) => { x += KEY_MOVES[k][0]; y += KEY_MOVES[k][1]; });
+      const f = fast ? 2.5 : 1;
+      apply({ slide: [x * f, y * f] }, dt);
+      raf = held.size ? requestAnimationFrame(tick) : 0;
+    };
+    const down = (e: KeyboardEvent) => {
+      if (!KEY_MOVES[e.key] || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('input, textarea, select, [contenteditable], [role="slider"]')) return;
+      if (!nothingPicked()) return;
+      e.preventDefault();
+      fast = e.shiftKey;
+      if (held.has(e.key)) return; // the key's own repeats: the loop is already going
+      held.add(e.key);
+      if (!raf) {
+        // a first small step at once, so a tap does something
+        apply({ slide: [KEY_MOVES[e.key][0] * (fast ? 2.5 : 1), KEY_MOVES[e.key][1] * (fast ? 2.5 : 1)] }, 0.12);
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const up = (e: KeyboardEvent) => { held.delete(e.key); fast = e.shiftKey; };
+    const drop = () => held.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', drop);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', drop); cancelAnimationFrame(raf); };
+  }, []);
+}
+
 export function ViewPad() {
+  useArrowKeys();
   return (
     <div className="viewpad" role="group" aria-label="Move the view" onPointerDown={(e) => e.stopPropagation()}>
       <div className="dpad">

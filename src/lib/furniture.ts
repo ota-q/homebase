@@ -150,6 +150,10 @@ export interface Furniture {
   locked?: boolean;
   /** On the wishlist: not bought yet. Drawn see-through with sparkles round it and a tag over it. */
   wish?: boolean;
+  /** a plain box's ends cut on a slant, left then right, m: how far in the cut goes at the top (or, negative, at the bottom) */
+  wedge?: [number, number];
+  /** a plain box's corners rounded off, m */
+  corner?: number;
   screenOn?: boolean;
   /** A night light inside it (a glowing humidifier): its colour (#rrggbb); unset, it's off. */
   glow?: string;
@@ -874,12 +878,23 @@ export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
 export const powered = (f: Pick<Furniture, 'shape' | 'size'> & { variant?: Variant; light?: PieceLight; ikea?: string }) => f.shape === 'humidifier' || !!pieceLight(f) || furnitureParts(f).some((p) => p.screen || p.led || p.heat);
 
 /** Simple parts that read as the piece; `tone` darkens (<1) or lightens (>1) its colour. */
-type PartsOf = Pick<Furniture, 'shape' | 'size'> & { books?: number; variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[]; shelves?: ShelfLayout; frontRows?: FrontRow[]; hinges?: (Hinge | null)[] };
+type PartsOf = Pick<Furniture, 'shape' | 'size'> & { surface?: WallLook; books?: number; wedge?: [number, number]; corner?: number; variant?: Variant; frame?: number; seats?: number; name?: string; faucet?: FaucetStyle; handle?: HandleStyle; hang?: HangStyle; inches?: string; id?: string; pile?: Pile; tilt?: number; doors?: number; rows?: number; ikea?: string; hinge?: Hinge; opened?: FridgeDoor[]; art?: string; pitch?: number; swivel?: number; fronts?: Front[]; shelves?: ShelfLayout; frontRows?: FrontRow[]; hinges?: (Hinge | null)[] };
 export function furnitureParts(f: PartsOf): Part[] {
   // an IKEA product is drawn with its own model, filling its size
   if (f.ikea) return [];
-  const parts = laidFronts(shapeParts(f), f);
-  return anyFrontAjar(f) && TOP_HUNG.includes(f.shape) ? withFronts(parts, f.fronts!, hungOf(f), shelved(f.shape), f.shelves) : parts;
+  const laid = laidFronts(shapeParts(f), f);
+  const parts = anyFrontAjar(f) && TOP_HUNG.includes(f.shape) ? withFronts(laid, f.fronts!, hungOf(f), shelved(f.shape), f.shelves) : laid;
+  // covered in a material (plywood, wallpaper, shiplap…): every plain part takes it; a board only on its face
+  return f.surface && f.shape !== 'board' ? parts.map((p) => (coverable(p) ? { ...p, surface: true } : p)) : parts;
+}
+
+/**
+ * Whether a part takes the material a piece is covered in: its body, not its textiles, screens, pictures, glass,
+ * chrome, lights, leaves, pots or the frame kept in the piece's colour, nor curved shells (bowls, basins).
+ */
+export function coverable(p: Part): boolean {
+  return !(p.fabric || p.screen || p.art || p.mirror || p.glass || p.metal || p.lit || p.led || p.shine || p.heat || p.dark || p.lens
+    || p.cloth || p.soft || p.pot || p.color || p.base || p.blob || p.kind === 'lathe' || p.kind === 'torus');
 }
 
 /** The rows of a cabinet's fronts, as drawn: its own, or one row of its doors. */
@@ -1904,6 +1919,7 @@ function shapeParts(f: PartsOf): Part[] {
         { kind: 'cyl', c: [0, h * 0.93, 0], s: [w * 0.12, h * 0.07, w * 0.12], tone: 0.7 },
         { kind: 'cyl', c: [0, h * 0.965, 0], s: [w * 0.06, 0.004, w * 0.06], tone: 0.3, fog: true },
       ];
+    case 'box': return boxParts(f);
     default:
       return [box(0, h / 2, 0, w, h, d)];
   }
@@ -3552,4 +3568,57 @@ function bookParts(f: PartsOf & { color?: string }): Part[] {
     parts.push({ kind: 'plate', c: [cx, fh / 2, d / 2], s: [fw, fh, 0.0008], tone: 1, art: true });
   }
   return parts;
+}
+
+/**
+ * A plain box, as shaped on its card: its left and right ends cut on a slant (a wedge, a ramp, a trapezoid seen
+ * from the front) and its corners rounded. Square ends with rounded corners are a box with every edge rounded;
+ * cut ends make it an outline seen from the front, carried back through its depth, with that outline's corners rounded.
+ */
+export function boxParts(f: Pick<PartsOf, 'size' | 'wedge' | 'corner'>): Part[] {
+  const [w, h, d] = f.size, [L, R] = cuts(f), corner = Math.max(0, f.corner ?? 0);
+  if (!L && !R) return [{ kind: 'box', c: [0, h / 2, 0], s: [w, h, d], tone: 1, ...(corner > 0 ? { round: Math.min(corner, Math.min(w, h, d) / 2) } : {}) }];
+  const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+  let pts: [number, number][] = [
+    [x0 + Math.max(0, -L), y0], [x1 - Math.max(0, -R), y0], [x1 - Math.max(0, R), y1], [x0 + Math.max(0, L), y1],
+  ];
+  // two corners cut to meet make a point (a wedge): keep one of them
+  pts = pts.filter((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-4; });
+  if (corner > 0) pts = fillet(pts, corner);
+  return [{ kind: 'plate', c: [0, h / 2, 0], s: [w, h, d], tone: 1, outline: pts }];
+}
+
+/** A box's end cuts, each kept short of the other end (so the top or bottom never goes below nothing). */
+export function cuts(f: Pick<PartsOf, 'size' | 'wedge'>): [number, number] {
+  const w = f.size[0];
+  let [L, R] = f.wedge ?? [0, 0];
+  L = Math.max(-w, Math.min(w, L || 0)); R = Math.max(-w, Math.min(w, R || 0));
+  // the top (cut by positive ends) and the bottom (by negative ones) each keep a width of 0 or more
+  for (const sign of [1, -1]) {
+    const a = Math.max(0, sign * L), b = Math.max(0, sign * R);
+    if (a + b > w) { const k = w / (a + b); L = sign * L > 0 ? L * k : L; R = sign * R > 0 ? R * k : R; }
+  }
+  return [Math.round(L * 1e4) / 1e4, Math.round(R * 1e4) / 1e4];
+}
+
+/** A polygon with each corner rounded to radius `r` (less where its sides are too short for it). */
+export function fillet(pts: [number, number][], r: number, steps = 6): [number, number][] {
+  const n = pts.length, out: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+    const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const u = [(a[0] - p[0]) / la, (a[1] - p[1]) / la], v = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb];
+    const th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+    if (th < 1e-3 || th > Math.PI - 1e-3) { out.push(p); continue; }
+    const half = Math.tan(th / 2), t = Math.min(r / half, la / 2, lb / 2), rr = t * half;
+    const bis = [u[0] + v[0], u[1] + v[1]], bl = Math.hypot(bis[0], bis[1]);
+    const cx = p[0] + (bis[0] / bl) * (rr / Math.sin(th / 2)), cy = p[1] + (bis[1] / bl) * (rr / Math.sin(th / 2));
+    const s0 = [p[0] + u[0] * t, p[1] + u[1] * t], s1 = [p[0] + v[0] * t, p[1] + v[1] * t];
+    let a0 = Math.atan2(s0[1] - cy, s0[0] - cx), a1 = Math.atan2(s1[1] - cy, s1[0] - cx);
+    // the short way round
+    while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI;
+    while (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
+    for (let k = 0; k <= steps; k++) { const ang = a0 + ((a1 - a0) * k) / steps; out.push([cx + rr * Math.cos(ang), cy + rr * Math.sin(ang)]); }
+  }
+  return out;
 }

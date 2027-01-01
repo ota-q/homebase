@@ -59,7 +59,7 @@ export interface PlanRoom {
 /** Rectangular tiles: each row shifted half a tile (running bond, like bricks), or lined up in a grid. */
 export type TileLayout = 'brick' | 'grid';
 
-export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood' | 'brick' | 'pegboard' | 'cork';
+export type WallSurface = 'paint' | 'concrete' | 'tile' | 'wallpaper' | 'wood' | 'shiplap' | 'plywood' | 'brick' | 'stone' | 'pegboard' | 'cork';
 /**
  * A wall's facing. `pattern`: concrete smooth | board (board-formed); tile square | subway | hex | herringbone |
  * fish (fish scale); wood vertical | horizontal | slats. `size`: a tile's or board's width, or how wide one

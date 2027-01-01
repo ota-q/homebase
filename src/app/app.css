@@ -441,3 +441,25 @@ button.tipbtn:hover:not(:disabled), .card3d button.tipbtn:hover:not(:disabled), 
 @media (max-width: 900px) {
   body:has(#sharedbar) #side { top: calc(max(12px, env(safe-area-inset-top)) + 52px); max-height: calc(100dvh - 76px); }
 }
+
+/* Projects: the wishlist and notes lists */
+.plist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.plist li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.plist .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plist .pname small { color: var(--mute); }
+.plist .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.plist li.done .pname { text-decoration: line-through; color: var(--mute); }
+label.check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--mute); }
+/* a sticky note in 3D: a little square of paper, tilted, with the start of what it says */
+button.sticky { width: 72px; height: 60px; padding: 6px; white-space: normal; border: 0; border-radius: 2px; color: #2a2410; font: 600 10px/1.25 "Space Grotesk", system-ui, sans-serif; text-align: left; overflow: hidden; cursor: pointer;
+  box-shadow: 0 6px 12px rgba(0,0,0,.35), inset 0 -8px 10px rgba(0,0,0,.06); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; }
+button.sticky:hover { filter: brightness(1.06); }
+button.sticky.done { opacity: .55; text-decoration: line-through; }
+.notecard { width: 220px; padding: 10px; border-radius: 4px; color: #2a2410; box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 12px; }
+.notecard textarea { width: 100%; box-sizing: border-box; resize: vertical; border: 0; background: rgba(255,255,255,.35); border-radius: 3px; padding: 6px; font: 500 13px/1.35 "Space Grotesk", system-ui, sans-serif; color: #2a2410; }
+.notecard textarea:focus { outline: 2px solid rgba(0,0,0,.25); }
+.notecard .noterow { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.notecard .noterow label { display: flex; align-items: center; gap: 4px; color: #2a2410; }
+.notecard button { border: 1px solid rgba(0,0,0,.2); background: rgba(255,255,255,.45); color: #2a2410; border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer; }
+.notecard button.dot { width: 18px; height: 18px; padding: 0; border: 2px solid rgba(0,0,0,.15); }
+.notecard button.dot.on { border-color: #2a2410; }

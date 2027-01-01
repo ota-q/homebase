@@ -148,6 +148,24 @@ export interface HousePreset {
   site?: Site;
 }
 
+/**
+ * A sticky note left somewhere in the house (a home project, something to fix or buy). Kept only in this
+ * browser: never part of a preset, an export or the published house.
+ */
+export interface HomeNote {
+  id: Id;
+  text: string;
+  /** where it's stuck, in the scene (metres), and which way the surface there faced */
+  at: [number, number, number];
+  normal?: [number, number, number];
+  level: number;
+  /** the note's paper colour */
+  color: string;
+  done?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** A furniture piece saved to the catalogue by the user. */
 export type CatalogEntry = FurnitureType;
 

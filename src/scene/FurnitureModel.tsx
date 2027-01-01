@@ -9,7 +9,7 @@ import { finishTexture, roomEnv, useArt } from './finishTextures';
 import { useScreen } from './screenMedia';
 import { useLedSign } from './ledSign';
 import { usePixelFrame } from './pixelFrame';
-import { WishMark, WISH_OPACITY } from './WishMark';
+import { WishMark, WISH_OPACITY, WISH_TINT } from './WishMark';
 import { wallTexture } from './wallTextures';
 import { drapeGeometry, latheGeometry, outlineGeometry, plateGeometry, torusGeometry } from './partGeometry';
 import { Mist } from './Mist';
@@ -21,7 +21,7 @@ import { ProjectedPicture } from './ProjectedPicture';
 import { GHOST_OPACITY, useGhost } from './ghost';
 import { IkeaPiece } from './IkeaPiece';
 import { PieceLightRig } from './PieceLightRig';
-import { mergeParts, partGeometry, roundSteps, SHADOW_MIN } from './batchParts';
+import { mergeParts, metreUVs, partGeometry, roundSteps, SHADOW_MIN } from './batchParts';
 
 export function tint(color: string, tone: number) {
   const c = new THREE.Color(color);
@@ -84,7 +84,7 @@ function clothFor(f: Pick<Furniture, 'fabrics' | 'textile'>, p: Part, span: [num
 export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, ghost = false }: { f: Furniture; y: number; selected?: boolean; ghost?: boolean }) {
   const root = useRef<THREE.Group>(null);
   // against a see-through wall it fades with the wall; on the wishlist it's half there
-  useGhost(root, (ghost && !selected) || !!f.wish, ghost && !selected ? GHOST_OPACITY : WISH_OPACITY);
+  useGhost(root, (ghost && !selected) || !!f.wish, ghost && !selected ? GHOST_OPACITY : WISH_OPACITY, f.wish ? WISH_TINT : undefined);
   // where it stands doesn't change its shape: moving or turning it (a drag, every frame) keeps the parts it had
   const shape = useSameShape(f);
   // a throw blanket is drawn draped over the piece it lies on (see ThrowModel), not from parts
@@ -118,15 +118,8 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
   const pix = usePixelFrame(f.media, on && f.shape === 'pixelframe');
   const media = useScreen(f.media, on && f.shape !== 'ledsign' && f.shape !== 'pixelframe'), shown = f.shape === 'ledsign' ? led : f.shape === 'pixelframe' ? pix : media;
   // a board's face: its material (cork, pegboard, brick…) laid on at its real size
-  const faced = useMemo(() => {
-    const sp = parts.find((p) => p.surface);
-    if (!sp || !f.surface) return null;
-    const base = wallTexture(f.surface), map = base.map.clone();
-    map.repeat.set(sp.s[0] * base.map.repeat.x, sp.s[1] * base.map.repeat.y);
-    map.needsUpdate = true;
-    return { map, roughness: base.roughness };
-  }, [parts, f.surface]);
-  useEffect(() => () => faced?.map.dispose(), [faced]);
+  // covered in a material (a board's face, or a whole piece in plywood, shiplap, wallpaper…)
+  const cover = useMemo(() => (f.surface ? wallTexture(f.surface) : null), [f.surface]);
   // pillows take the sculpted pillow once it has loaded (and drop their lathe's piped seam, which it has its own of)
   const pillow = usePillow(parts.some((p) => p.model === 'pillow'));
   const projecting = f.shape === 'projector' && !!f.screenOn;
@@ -143,7 +136,16 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       const ownTop = !!p.worktop && !!f.top;
       const fin = ownTop ? topLook : look && takes[i] ? look : undefined, fmap = ownTop ? topMap : map, paint = ownTop ? f.top!.color ?? f.color : f.color;
       // their own looks: textiles, screens, pictures, mirrors and glass stay as they are
-      if (p.fabric || p.screen || p.art || p.mirror || p.glass || p.surface || fin?.kind === 'glass') return;
+      if (p.fabric || p.screen || p.art || p.mirror || p.glass || fin?.kind === 'glass') return;
+      if (p.surface && cover) {
+        // the material's texture runs in metres over every face (see metreUVs), in its own colours
+        const k = `cover|${cover.map.uuid}`;
+        let grp = groups.get(k);
+        if (!grp) groups.set(k, grp = { params: { map: cover.map, roughness: cover.roughness }, glow: true, cast: true, list: [] });
+        grp.list.push({ g: metreUVs(partGeometry(p, pillow)), color: new THREE.Color(1, 1, 1) });
+        done.add(i);
+        return;
+      }
       const flat = p.kind === 'plate' || p.kind === 'lathe' || p.kind === 'torus';
       let color = p.pot && f.pot ? tint(f.pot, p.tone) : p.color ? tint(p.color, p.tone) : fin ? tint(fin.kind === 'metal' && !fin.grain ? fin.base : '#ffffff', Math.max(0.75, p.tone)) : tint(paint, p.tone);
       let key: string, params: THREE.MeshStandardMaterialParameters, glow = true;
@@ -193,7 +195,7 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       material: 'sheen' in g.params ? new THREE.MeshPhysicalMaterial({ ...(g.params as THREE.MeshPhysicalMaterialParameters), color: '#ffffff', vertexColors: true }) : new THREE.MeshStandardMaterial({ ...g.params, color: '#ffffff', vertexColors: true }),
     }));
     return { done, meshes };
-  }, [parts, f.shape, f.color, f.top, topLook, topMap, f.pot, f.screenOn, f.glow, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow]);
+  }, [parts, f.shape, f.color, f.top, topLook, topMap, f.pot, f.screenOn, f.glow, f.textile, f.fabrics, look, takes, map, env, ledOn, projecting, pillow, cover]);
   useEffect(() => () => batch.meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [batch]);
   // picked: the plain parts glow warm like the rest
   useEffect(() => {
@@ -205,13 +207,13 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
       <group position={tilt.pivot} rotation={[tilt.angle, 0, 0]}><group position={[-tilt.pivot[0], -tilt.pivot[1], -tilt.pivot[2]]}>
       {/* a selected piece glows warm inside a bright box, so it's plain which one the card is about */}
       {selected && (
-        <mesh position={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]} raycast={() => null}>
+        <mesh position={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]} raycast={() => null} userData={{ noGhost: true }}>
           <boxGeometry args={[box.max[0] - box.min[0] + 0.04, box.max[1] - box.min[1] + 0.04, box.max[2] - box.min[2] + 0.04]} />
           <meshBasicMaterial color="#ffb45c" transparent opacity={0.08} depthWrite={false} />
           <Edges color="#ffc27a" raycast={() => null} />
         </mesh>
       )}
-      {f.wish && <WishMark min={box.min as number[]} max={box.max as number[]} />}
+      {f.wish && <WishMark min={box.min as number[]} max={box.max as number[]} target={root} />}
       {/* laid on its side or back: the piece turned, and set back on the floor in the middle of its footprint */}
       <group position={lay.rollOffset} rotation={[0, 0, lay.roll]}>
       <group position={lay.offset} rotation={lieRotation(lay.lie)}>
@@ -262,7 +264,6 @@ export const FurniturePiece = memo(function FurniturePiece({ f, y, selected, gho
             : p.shade && f.screenOn ? <meshStandardMaterial color={tint(f.color, p.tone)} roughness={0.9} side={lit.side} emissive="#ffd8a0" emissiveIntensity={0.85} />
             : p.lens && projecting ? <meshStandardMaterial color="#2a2620" emissive="#fff1d6" emissiveIntensity={2.2} roughness={0.2} toneMapped={false} />
             : p.dark ? <meshStandardMaterial color="#1b1d21" roughness={0.12} metalness={0.2} envMap={env} envMapIntensity={0.6} {...lit} />
-            : p.surface && faced ? <meshStandardMaterial key={faced.map.uuid} map={faced.map} roughness={faced.roughness} {...lit} />
               : null;
         if (p.fabric) {
           // a textile: its own colour, a pattern woven in, and a picture on its face if one was uploaded

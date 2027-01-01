@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { LockToggle, WishToggle } from '../app/LockToggle';
+import { NotesLayer } from './StickyNotes';
+import { useNotes } from '../store/useNotes';
 import { Tip, TipButton, Tips } from '../app/Tips';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -855,7 +857,9 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 6) return;
-    const hits = e.intersections.filter((h) => h.point.y <= cutaway && isShown(h.object) && !throughGhost(h.object, tool));
+    // a shelf or picture waiting to go up lands on a see-through wall too (other taps go through it)
+    const mounting = (tool === 'furniture' && MOUNTED.includes(armedType(useTool.getState().armed)?.shape ?? 'box')) || (tool === 'projects' && useNotes.getState().noting);
+    const hits = e.intersections.filter((h) => h.point.y <= cutaway && isShown(h.object) && (!throughGhost(h.object, tool) || (mounting && h.object.userData.material === 'wall')));
     // something on or in a 3D model (pillows on a bed, a blanket on a sofa) is picked through the model's tap box;
     // a piece being placed still lands on what's hit first
     const hit = useTool.getState().armed ? hits[0] : inBox(hits);
@@ -961,6 +965,19 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       if (t.wallKind) return putIn(plan, wl, { level: wl, room, loop: e2.loop }, e2.edge, Math.round(d * 100) / 100, t.wallKind);
       return t.set({ wall: { level: wl, room, loop: e2.loop, edge: e2.edge, d: Math.round(d * 100) / 100 }, item: undefined, selected: undefined, stair: undefined });
     }
+    if (tool === 'projects' && useNotes.getState().noting) {
+      // a note goes where the tap lands, a couple of cm off the surface, facing out from it
+      if (!hit || !plan) return;
+      const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+      if (n.dot(e.ray.direction) > 0) n.negate();
+      const at = hit.point.clone().addScaledVector(n, 0.02), r = (v: number) => Math.round(v * 1000) / 1000;
+      // on a wall it belongs to the floor below; on a floor, to that floor
+      const level = levelAt(plan, Math.abs(n.y) < 0.7 ? at.y - 0.31 : at.y);
+      useNotes.getState().add({ at: [r(at.x), r(at.y), r(at.z)], normal: [r(n.x), r(n.y), r(n.z)], level });
+      onMessage('Note stuck on. Write on it; tap anywhere else to put it away.');
+      return;
+    }
+    if (tool === 'projects') useNotes.getState().set({ open: undefined });
     if (picks(tool) && tool !== 'furniture') {
       // tapping a piece picks it (to turn or delete it), and so does tapping a door or window;
       // tapping anything else lets it go
@@ -1045,17 +1062,29 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       const type = armedType(t.armed);
       if (!type) return t.set({ selected: undefined, stair: undefined, item: undefined });
       // tapped a wall rather than a floor: back the piece onto it, facing the room you're looking from
-      const at = hit.point.clone();
-      let facing: number | undefined;
-      if (hit.face) {
-        const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const onWall = (h: THREE.Intersection) => {
+        if (!h.face) return undefined;
+        const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
         if (n.dot(e.ray.direction) > 0) n.negate();
-        if (Math.abs(n.y) < 0.7) {
-          n.setY(0).normalize();
-          at.addScaledVector(n, type.size[2] / 2 + 0.02);
-          facing = Math.atan2(n.x, n.z); // the piece's front (+z) along n
+        if (Math.abs(n.y) >= 0.7) return undefined;
+        n.setY(0).normalize();
+        return { at: h.point.clone().addScaledVector(n, type.size[2] / 2 + 0.02), facing: Math.atan2(n.x, n.z) }; // the piece's front (+z) along n
+      };
+      // a piece that hangs on a wall goes on the first wall along the tap that has a room on this side, even one
+      // that's see-through (those are skipped for other taps, which go on to the floor behind them)
+      let wallSpot: { at: THREE.Vector3; facing: number } | undefined;
+      if (MOUNTED.includes(type.shape)) {
+        for (const h of e.intersections) {
+          if (h.point.y > cutaway || !isShown(h.object) || h.object.userData.material !== 'wall') continue; // see-through ones too
+          const w = onWall(h);
+          if (!w) continue;
+          const lv = levelAt(plan, w.at.y - 0.31);
+          if (placeInRoom(plan, placeFurniture(type, lv, [w.at.x, w.at.z], w.facing))) { wallSpot = w; break; }
         }
       }
+      const spot = wallSpot ?? onWall(hit);
+      const at = spot?.at ?? hit.point.clone();
+      const facing: number | undefined = spot?.facing;
       const level = levelAt(plan, facing !== undefined ? at.y - 0.31 : at.y);
       // square to the main walls (three turns the other way to the plan)
       let f = placeFurniture(type, level, [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], facing ?? -plan.angle);
@@ -1116,6 +1145,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
       onPointerMissed={(e) => {
         if (e.type !== 'click') return;
         useTool.getState().set({ selected: undefined, stair: undefined, item: undefined, wall: undefined, lampPlacing: false });
+        if (useNotes.getState().open) useNotes.getState().set({ open: undefined });
         if (useTool.getState().tool === 'furniture') useView.getState().set({ selectedLamp: undefined });
       }}
     >
@@ -1134,6 +1164,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
         {tool === 'furniture' && <LampLayer />}
         {plan && <StairLayer plan={plan} />}
         {plan && <WallPickLayer plan={plan} />}
+        <NotesLayer cutaway={cutaway} />
         {plan && <RoomNames plan={plan} cutaway={cutaway} />}
         {plan && grid && <PlanGrid plan={plan} cutaway={cutaway} />}
         {/* scans stay mounted when hidden, so they don't reload when switching views */}

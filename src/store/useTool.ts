@@ -9,8 +9,8 @@ import type { WallItemKind } from '../lib/openings';
  * The tab picked on the rail. In View, dragging turns the 3D view; with the others, one finger (or the
  * left button) does the tab's job and two fingers (or the right button and wheel) still pan and zoom.
  */
-export type Tool = 'upload' | 'view' | 'walls' | 'floors' | 'furniture' | 'settings';
-export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 'settings'];
+export type Tool = 'upload' | 'view' | 'walls' | 'floors' | 'furniture' | 'projects' | 'settings';
+export const TOOLS: Tool[] = ['upload', 'view', 'walls', 'floors', 'furniture', 'projects', 'settings'];
 
 /** A wall picked in the Walls tab: one room's wall (edge of its outline, or of a hole), and where on it. */
 export interface WallSel { level: number; room: number; loop: number; edge: number; d: number }

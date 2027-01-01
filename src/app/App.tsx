@@ -16,6 +16,7 @@ import { ViewPanel } from './panels/ViewPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
 import { FloorsPanel } from './panels/FloorsPanel';
 import { SettingsPanel } from './panels/SettingsPanel';
+import { ProjectsPanel } from './panels/ProjectsPanel';
 import { DevMode } from './DevMode';
 import { useEditKeys } from './useEditKeys';
 import { Rendering } from './Rendering';
@@ -122,6 +123,7 @@ export function App() {
           {tool === 'walls' && <WallsPanel />}
           {tool === 'floors' && <FloorsPanel />}
           {tool === 'furniture' && <FurniturePanel />}
+          {tool === 'projects' && <ProjectsPanel />}
           {tool === 'settings' && <SettingsPanel />}
           </Tips>
         </aside>

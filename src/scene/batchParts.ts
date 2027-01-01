@@ -39,6 +39,30 @@ export function partGeometry(p: Part, pillow?: THREE.BufferGeometry | null, body
   return g;
 }
 
+/**
+ * Gives a part's shape texture coordinates in metres, each face's from the plane it mostly faces (a top from
+ * above, a side from the side), so a material laid over it (shiplap, plywood, wallpaper) keeps its true size on
+ * every face. Positions are the piece's own, so faces that meet carry on from one another.
+ */
+export function metreUVs(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const n = g.index ? g.toNonIndexed() : g;
+  if (n !== g) g.dispose();
+  if (!n.attributes.normal) n.computeVertexNormals();
+  const pos = n.attributes.position, nor = n.attributes.normal, uv = new Float32Array(pos.count * 2);
+  // each triangle goes by its corners' average facing, so a face isn't split between two projections
+  for (let t = 0; t + 2 < pos.count; t += 3) {
+    let ax = 0, ay = 0, az = 0;
+    for (let k = 0; k < 3; k++) { ax += Math.abs(nor.getX(t + k)); ay += Math.abs(nor.getY(t + k)); az += Math.abs(nor.getZ(t + k)); }
+    for (let k = t; k < t + 3; k++) {
+      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
+      const [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y];
+      uv[k * 2] = u; uv[k * 2 + 1] = v;
+    }
+  }
+  n.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return n;
+}
+
 /** Shapes of one look, each in its colour, as one mesh's geometry (position, normal, uv, colour; no index). */
 export function mergeParts(list: { g: THREE.BufferGeometry; color: THREE.Color }[]): THREE.BufferGeometry {
   const ready = list.map(({ g, color }) => {

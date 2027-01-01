@@ -1,10 +1,12 @@
-import { Billboard } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 import * as THREE from 'three';
 
 /** How much of a wishlist piece shows: enough to judge it in the room, faint enough to read as not bought yet. */
-export const WISH_OPACITY = 0.45;
+export const WISH_OPACITY = 0.5;
+/** The yellow a wishlist piece is tinted. */
+export const WISH_TINT = '#ffd23f';
 const GOLD = '#ffd45e';
 const noHit = () => null;
 
@@ -30,24 +32,6 @@ function sparkle(): THREE.Texture {
   return sparkleTex;
 }
 
-let labelTex: THREE.Texture | null = null;
-/** The tag: a soft rounded pill that says Wishlist. */
-function label(): THREE.Texture {
-  if (labelTex) return labelTex;
-  const W = 256, H = 72, cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const g = cv.getContext('2d')!;
-  g.fillStyle = 'rgba(24,20,30,0.86)';
-  g.beginPath(); g.roundRect(2, 2, W - 4, H - 4, (H - 4) / 2); g.fill();
-  g.strokeStyle = GOLD; g.lineWidth = 3; g.stroke();
-  g.fillStyle = '#fff4d6'; g.font = '600 34px "Space Grotesk", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('Wishlist', W / 2 + 22, H / 2 + 2);
-  labelTex = new THREE.CanvasTexture(cv);
-  labelTex.colorSpace = THREE.SRGBColorSpace;
-  labelTex.anisotropy = 4;
-  return labelTex;
-}
-
 let starGeo: THREE.BufferGeometry | null = null;
 /** A puffy five-pointed star: extruded with a deep round bevel, like a stuffed one. */
 function star(): THREE.BufferGeometry {
@@ -64,66 +48,88 @@ function star(): THREE.BufferGeometry {
   return starGeo;
 }
 
-/** Points spread along the edges of a box (its top and bottom outlines and its four uprights), each with a phase. */
-function edgePoints(min: number[], max: number[], n: number): { at: [number, number, number]; phase: number; size: number }[] {
-  const [x0, y0, z0] = min, [x1, y1, z1] = max;
-  const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  const edges: [number[], number[]][] = [];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i], b = corners[(i + 1) % 4];
-    edges.push([[a[0], y0, a[1]], [b[0], y0, b[1]]], [[a[0], y1, a[1]], [b[0], y1, b[1]]], [[a[0], y0, a[1]], [a[0], y1, a[1]]]);
-  }
-  const len = edges.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), total = len.reduce((s, l) => s + l, 0) || 1;
-  let seed = 7;
+type Spark = { at: [number, number, number]; phase: number; size: number };
+
+/** A few dozen points scattered over the piece's own surfaces, in `frame`'s space (bigger parts get more). */
+function surfacePoints(root: THREE.Object3D, frame: THREE.Object3D, n: number): Spark[] {
+  const meshes: { m: THREE.Mesh; w: number }[] = [];
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  const visit = (o: THREE.Object3D) => {
+    if (o.userData.noGhost || !o.visible) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && m.geometry?.attributes.position && !(o as THREE.Sprite).isSprite) {
+      box.setFromObject(m).getSize(size);
+      const w = size.x * size.y + size.y * size.z + size.x * size.z;
+      if (w > 0 && m.geometry.attributes.position.count >= 3) meshes.push({ m, w });
+    }
+    o.children.forEach(visit);
+  };
+  visit(root);
+  if (!meshes.length) return [];
+  let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  return Array.from({ length: n }, (_, i) => {
-    let t = ((i + rnd() * 0.8) / n) * total, e = 0;
-    while (e < edges.length - 1 && t > len[e]) { t -= len[e]; e++; }
-    const [a, b] = edges[e], k = len[e] ? t / len[e] : 0;
-    return { at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], phase: rnd() * Math.PI * 2, size: 0.6 + rnd() * 0.6 };
-  });
+  const total = meshes.reduce((t, x) => t + x.w, 0), out: Spark[] = [], p = new THREE.Vector3();
+  root.updateWorldMatrix(true, true);
+  const into = new THREE.Matrix4().copy(frame.matrixWorld).invert();
+  for (const { m, w } of meshes) {
+    const k = Math.max(w === Math.max(...meshes.map((x) => x.w)) ? 1 : 0, Math.round((n * w) / total));
+    if (!k) continue;
+    let sampler: MeshSurfaceSampler;
+    try { sampler = new MeshSurfaceSampler(m); (sampler as unknown as { randomFunction: () => number }).randomFunction = rnd; sampler.build(); } catch { continue; }
+    for (let i = 0; i < k; i++) {
+      sampler.sample(p);
+      p.applyMatrix4(m.matrixWorld).applyMatrix4(into);
+      out.push({ at: [p.x, p.y, p.z], phase: rnd() * Math.PI * 2, size: 0.6 + rnd() * 0.7 });
+    }
+  }
+  return out;
 }
 
 /**
- * Marks a piece on the wishlist (not bought yet): a gold outline twinkling with sparkles round it, and a tag
- * floating over it with a small puffy star that slowly turns. `min` and `max` are its box, in its own frame.
+ * Marks a piece on the wishlist (not bought yet): sparkles twinkling on the piece itself, and a small puffy star
+ * floating over the middle of it, slowly turning. `min` and `max` are its box, in its own frame; `target` is the
+ * piece, whose surfaces the sparkles are scattered over (its parts can load late, so they're looked for again).
  */
-export function WishMark({ min, max }: { min: number[]; max: number[] }) {
-  const pad = 0.015, lo = [min[0] - pad, min[1], min[2] - pad], hi = [max[0] + pad, max[1] + pad, max[2] + pad];
-  const span = Math.max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]);
-  const pts = useMemo(() => edgePoints(lo, hi, Math.round(Math.min(60, Math.max(14, span * 30)))), [lo.join(), hi.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spark = useMemo(() => new THREE.SpriteMaterial({ map: sparkle(), color: '#fff6dc', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), []);
+export function WishMark({ min, max, target }: { min: number[]; max: number[]; target: RefObject<THREE.Object3D | null> }) {
+  const span = Math.max(max[0] - min[0], max[2] - min[2], max[1] - min[1]);
+  const [pts, setPts] = useState<Spark[]>([]);
+  const frame = useRef<THREE.Group>(null);
+  const spark = useMemo(() => new THREE.SpriteMaterial({ map: sparkle(), color: '#fff6dc', transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false }), []);
   const sprites = useRef<(THREE.Sprite | null)[]>([]);
-  const starRef = useRef<THREE.Mesh>(null);
-  const edgeGeo = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])), [lo.join(), hi.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const base = Math.min(0.06, Math.max(0.025, span * 0.04));
+  const starRef = useRef<THREE.Group>(null);
+  const seen = useRef({ meshes: -1, tries: 0 });
+  const base = Math.min(0.08, Math.max(0.04, span * 0.06));
   useFrame((st, dt) => {
     const t = st.clock.elapsedTime;
+    // (re)scatter the sparkles while the piece's parts are still arriving, then leave them be
+    const s0 = seen.current;
+    if (target.current && frame.current && s0.tries < 40 && Math.round(t * 60) % 20 === 0) {
+      let meshes = 0;
+      target.current.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes++; });
+      if (meshes !== s0.meshes) { s0.meshes = meshes; setPts(surfacePoints(target.current, frame.current, Math.round(Math.min(70, Math.max(18, span * 40))))); }
+      s0.tries++;
+    }
     pts.forEach((p, i) => {
       const s = sprites.current[i];
       if (!s) return;
       // each one flares and fades on its own beat
-      const k = Math.max(0, Math.sin(t * 2.2 + p.phase)) ** 3;
-      s.scale.setScalar(base * p.size * (0.25 + 0.95 * k));
+      const k = Math.max(0, Math.sin(t * 2.2 + p.phase)) ** 4;
+      s.scale.setScalar(base * p.size * (0.15 + 1.1 * k));
     });
-    if (starRef.current) starRef.current.rotation.y += dt * 0.9;
+    if (starRef.current) {
+      starRef.current.rotation.y += dt * 0.9;
+      starRef.current.position.y = max[1] + 0.09 + Math.sin(t * 1.4) * 0.01; // and bobs a little
+    }
   });
-  const top = hi[1] + 0.1;
+  const star3 = Math.min(2, Math.max(1.3, span * 1.5));
   return (
-    <group userData={{ noGhost: true }}>
-      <lineSegments geometry={edgeGeo} position={[(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]} raycast={noHit}>
-        <lineBasicMaterial color={GOLD} transparent opacity={0.75} toneMapped={false} />
-      </lineSegments>
-      {pts.map((p, i) => <sprite key={i} ref={(s) => { sprites.current[i] = s; }} position={p.at} material={spark} raycast={noHit} />)}
-      <Billboard position={[(lo[0] + hi[0]) / 2, top, (lo[2] + hi[2]) / 2]}>
-        <mesh raycast={noHit} renderOrder={2}>
-          <planeGeometry args={[0.2, 0.056]} />
-          <meshBasicMaterial map={label()} transparent depthWrite={false} toneMapped={false} />
-        </mesh>
-        <mesh ref={starRef} geometry={star()} position={[-0.068, 0.002, 0.02]} raycast={noHit} renderOrder={3}>
+    <group ref={frame} userData={{ noGhost: true }}>
+      {pts.map((p, i) => <sprite key={i} ref={(s) => { sprites.current[i] = s; }} position={p.at} material={spark} raycast={noHit} renderOrder={4} />)}
+      <group ref={starRef} position={[(min[0] + max[0]) / 2, max[1] + 0.09, (min[2] + max[2]) / 2]} scale={star3}>
+        <mesh geometry={star()} raycast={noHit} renderOrder={3}>
           <meshStandardMaterial color={GOLD} emissive="#ffae00" emissiveIntensity={0.55} roughness={0.35} metalness={0.1} />
         </mesh>
-      </Billboard>
+      </group>
     </group>
   );
 }

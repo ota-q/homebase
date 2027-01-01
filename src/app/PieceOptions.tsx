@@ -262,6 +262,70 @@ function BoardOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
   );
 }
 
+/**
+ * A piece covered in a material, as a wall can be: plywood, shiplap, wallpaper (a picture tiled over it), stone,
+ * brick, tile, concrete, wood, pegboard or cork, at its real size over every face. Its textiles, glass, screens
+ * and chrome stay as they are.
+ */
+function CoverOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const on = !!piece.surface;
+  return (
+    <>
+      <Seg<string> label="Covered in" value={on ? 'yes' : 'no'} options={{ no: 'Its finish', yes: 'A material' }}
+        onPick={(k) => edit({ surface: k === 'yes' ? piece.surface ?? { kind: 'plywood' } : undefined })} />
+      {on && (
+        <>
+          <SurfacePicker look={piece.surface!} onChange={(l) => edit({ surface: l.kind === 'paint' ? undefined : l })} />
+          <Tip>Covers the whole piece, at the material’s real size: plywood, shiplap, wallpaper (a picture you upload, tiled), stone, brick and the rest. Cushions, glass, screens and chrome keep their own look. Paint takes it off again.</Tip>
+        </>
+      )}
+    </>
+  );
+}
+
+type EndCut = 'square' | 'top' | 'bottom';
+/**
+ * A plain box's shape: each end square or cut on a slant (from the top or the bottom corner, as far in as asked),
+ * and its corners square or rounded.
+ */
+function BoxShapeOptions({ piece, edit }: { piece: Furniture; edit: Edit }) {
+  const [L, R] = piece.wedge ?? [0, 0], w = piece.size[0], h = piece.size[1];
+  const kindOf = (v: number): EndCut => (v > 0 ? 'top' : v < 0 ? 'bottom' : 'square');
+  const setEnd = (i: 0 | 1, v: number) => {
+    const next: [number, number] = i ? [L, v] : [v, R];
+    edit({ wedge: next[0] || next[1] ? next : undefined });
+  };
+  const end = (i: 0 | 1, label: string) => {
+    const v = i ? R : L, k = kindOf(v), run = Math.abs(v) || Math.min(h, w / 2);
+    return (
+      <>
+        <Seg<EndCut> label={label} value={k} options={{ square: 'Square', top: 'Cut at top', bottom: 'Cut at bottom' }}
+          onPick={(x) => setEnd(i, x === 'square' ? 0 : (x === 'top' ? 1 : -1) * run)} />
+        {k !== 'square' && (
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <NumberField label="Cut in" value={Math.abs(v)} min={0.01} onCommit={(x) => setEnd(i, Math.sign(v) * Math.max(0.01, Math.min(w, x)))} />
+          </div>
+        )}
+      </>
+    );
+  };
+  const corner = piece.corner ?? 0;
+  return (
+    <>
+      {end(0, 'Left end')}
+      {end(1, 'Right end')}
+      <Seg<string> label="Corners" value={corner > 0 ? 'round' : 'square'} options={{ square: 'Square', round: 'Rounded' }}
+        onPick={(x) => edit({ corner: x === 'round' ? Math.round(Math.min(0.05, Math.min(...piece.size) / 4) * 1000) / 1000 || 0.01 : undefined })} />
+      {corner > 0 && (
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <NumberField label="Corner radius" value={corner} min={0.002} onCommit={(x) => edit({ corner: Math.max(0.002, Math.min(Math.min(...piece.size) / 2, x)) })} />
+        </div>
+      )}
+      <Tip>Cut an end on a slant for a wedge, a ramp or a mitred end: from the top corner or the bottom one, as far in as you like. Cut one end all the way across for a wedge. Rounded corners soften every edge (with cut ends, the corners of the shape seen from the front).</Tip>
+    </>
+  );
+}
+
 /** Tip a piece forward or back: a slider like Turn's, right under how it stands. A wall speaker tips on its bracket. */
 function Tilt({ piece, edit }: { piece: Furniture; edit: Edit; compact?: boolean }) {
   const own = piece.shape === 'speaker', max = own ? SPEAKER_TILT : MAX_PITCH, deg = Math.round(piece.pitch ?? 0);
@@ -629,6 +693,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
         ))}
       </div>
       {piece.finish && <Tip>{FINISHES[piece.finish].label}. Cushions and upholstery keep the colour above.</Tip>}
+      {piece.shape !== 'board' && piece.shape !== 'rug' && piece.shape !== 'throw' && <CoverOptions piece={piece} edit={edit} />}
       {WORKTOPS.includes(piece.shape) && <Countertop piece={piece} edit={edit} />}
       {piece.shape === 'plant' && (
         <>
@@ -661,6 +726,7 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       {piece.shape === 'sticker' && <StickerOptions piece={piece} edit={edit} />}
       {piece.shape === 'book' && <BookOptions piece={piece} edit={edit} />}
       {piece.shape === 'board' && <BoardOptions piece={piece} edit={edit} />}
+      {piece.shape === 'box' && <BoxShapeOptions piece={piece} edit={edit} />}
       {(piece.shape === 'tablet' || piece.shape === 'handheld') && (
         <Seg<string> label={piece.shape === 'tablet' ? 'Sits' : 'Where'} value={piece.variant === 'flat' ? 'flat' : piece.shape === 'tablet' ? 'stand' : 'dock'}
           options={piece.shape === 'tablet' ? { stand: 'On a stand', flat: 'Lying flat' } : { dock: 'In its dock', flat: 'Lying flat' }}
