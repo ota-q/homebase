@@ -20,6 +20,7 @@ import { levelName } from '../../lib/planSvg';
 import { stepCount } from '../../lib/stairs';
 import { StairOptions, StairSize } from '../StairOptions';
 import { LockToggle } from '../LockToggle';
+import { Marquee } from '../Marquee';
 import { PieceOptions } from '../PieceOptions';
 import { addLampKind, FIXTURE_KINDS, LightsList, SelectedLamp } from '../LightingPanel';
 import { LampThumb } from '../LampThumb';
@@ -192,8 +193,8 @@ export function FurniturePanel() {
           <ul className="list stylelist">
             {plan.levels.flatMap((l, li) => (l.stairs ?? []).map((x, k) => (
               <li key={x.id}>
-                <button className="link" onClick={() => set({ stair: { level: li, id: x.id }, selected: undefined, armed: undefined })}>
-                  Stairs {k + 1}{plan.levels.length > 1 ? ` · ${levelName(plan, li).split(' (')[0]}` : ''}{x.turn ? ' · corner' : ''}{x.auto ? ' · from the scans' : ''}
+                <button className="link grow" onClick={() => set({ stair: { level: li, id: x.id }, selected: undefined, armed: undefined })}>
+                  <Marquee>Stairs {k + 1}{plan.levels.length > 1 ? ` · ${levelName(plan, li).split(' (')[0]}` : ''}{x.turn ? ' · corner' : ''}{x.auto ? ' · from the scans' : ''}</Marquee>
                 </button>
                 <button className="link" aria-label={`Delete stairs ${k + 1}`} onClick={() => { change(deleteStair(plan, li, x.id) as Plan); if (stair?.id === x.id) set({ stair: undefined }); }}>Delete</button>
               </li>
@@ -208,7 +209,7 @@ export function FurniturePanel() {
           <ul className="list stylelist">
             {[...plan.furniture].sort((a, b) => byName(a.name, b.name)).map((f) => (
               <li key={f.id}>
-                <button className="link" onClick={() => set({ selected: f.id, armed: undefined })}>{f.name}</button>
+                <button className="link grow" onClick={() => set({ selected: f.id, armed: undefined })}><Marquee>{f.name}</Marquee></button>
                 <input type="color" aria-label={`${f.name} colour`} value={f.color} onChange={(e) => change({ ...plan, furniture: plan.furniture!.map((x) => (x.id === f.id ? { ...x, color: e.target.value } : x)) })} />
               </li>
             ))}

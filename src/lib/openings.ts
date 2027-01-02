@@ -35,6 +35,8 @@ export interface WallItem {
   auto?: boolean;
   /** Locked in place: it can't be dragged or nudged along its wall (its size and look can still change). */
   locked?: boolean;
+  /** Doors: on the wishlist (not bought yet), drawn see-through yellow with sparkles, like a wishlist piece. */
+  wish?: boolean;
   /** Doors: hinges at the far end of the opening (a barn door slides the other way; a slider's other panel moves). */
   hingeEnd?: boolean;
   /** Doors swing (or a barn door hangs) on the far side of the wall, away from this room. */

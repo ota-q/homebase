@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Fold } from './Fold';
 import { Tip } from './Tips';
 import { db } from '../db/db';
 import { newId } from '../db/schema';
@@ -56,8 +57,8 @@ export function OwnModelUpload() {
     setMsg((ok + bad).trim());
   };
   return (
+    <Fold id="ownmodel" title="Your own 3D models" force={busy || !!msg}>
     <div className="ownmodel">
-      <div className="seglabel">Your own 3D model</div>
       <div className="btnrow">
         <label className={'pill filepick' + (busy ? ' busy' : '')}>
           {busy ? 'Reading…' : 'Upload .glb files'}
@@ -67,6 +68,7 @@ export function OwnModelUpload() {
       <LibraryStatus />
       {msg ? <p className="note">{msg}</p> : <Tip>{'A model of a piece of furniture (from a 3D scan app, a maker\'s site or a model library). Pick several at once if you like. Each goes in your private library (every browser with your GitHub token gets it) or, without one, is kept in this browser, and is added to the catalogue below, at the size the file gives; one with parts named or made to glow (a bulb, LEDs) comes in lit. Any model can give light: Gives light on its card.'}</Tip>}
     </div>
+    </Fold>
   );
 }
 

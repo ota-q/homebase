@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { LockToggle, WishToggle } from '../app/LockToggle';
+import { LockToggle, NoteToggle, WishToggle } from '../app/LockToggle';
+import { useThingNote } from './StickyNotes';
 import { NotesLayer } from './StickyNotes';
 import { useNotes } from '../store/useNotes';
 import { Tip, TipButton, Tips } from '../app/Tips';
@@ -533,11 +534,12 @@ function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st
   const set = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch));
   const [more, setMore] = useState(false);
   const n = stepCount(st.rise), L = (m: number) => fmtLen(m, units);
+  const note = useThingNote('stair', st.id, [st.at[0], (plan.levels[level]?.y ?? 0) + st.rise * 0.6, st.at[1]], level);
   const y = (plan.levels[level]?.y ?? 0) + st.rise * 0.75;
   return (
     <Html position={[st.at[0], y, st.at[1]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(st.width, st.length) * 20)}><Tips>
-        <div className="row"><LockToggle locked={!!st.locked} name="the stairs" onToggle={() => set({ locked: st.locked ? undefined : true })} /><b>Stairs</b><TipButton /><span className="mute">{n} steps</span></div>
+        <div className="row"><LockToggle locked={!!st.locked} name="the stairs" onToggle={() => set({ locked: st.locked ? undefined : true })} /><NoteToggle on={note.has} name="the stairs" onToggle={note.toggle} /><b>Stairs</b><TipButton /><span className="mute">{n} steps</span></div>
         <dl>
           <dt>Size</dt><dd>{L(st.width)} × {L(st.length)} · climbs {L(st.rise)}</dd>
           <dt>Each step</dt><dd>{L(st.rise / n)} up</dd>
@@ -602,10 +604,12 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const [c, size] = lampBounds(l), k = l.scale ?? 1, base = l.mount ?? l.position[1];
   const planAngle = usePlan((s) => s.plan?.angle ?? 0), snap = useView((s) => s.snap) || 15;
   const turn = (by: number) => useView.getState().updateLamp(l.id, turnLamp(l, lampTurn(l, planAngle) + by, planAngle, snap));
+  const plan = usePlan((s) => s.plan);
+  const note = useThingNote('lamp', l.id, [l.position[0], l.position[1] + 0.2, l.position[2]], plan ? levelAt(plan, l.position[1]) : 0);
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(size[0], size[2]) * 20)}><Tips>
-        <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><WishToggle on={!!l.wish} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { wish: l.wish ? undefined : true })} /><b>{l.name}</b><TipButton /><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
+        <div className="row"><LockToggle locked={!!l.locked} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { locked: l.locked ? undefined : true })} /><WishToggle on={!!l.wish} name={l.name} onToggle={() => useView.getState().updateLamp(l.id, { wish: l.wish ? undefined : true })} /><NoteToggle on={note.has} name={l.name} onToggle={note.toggle} /><b>{l.name}</b><TipButton /><span className="mute">{l.group ? `${l.group} · ` : ''}{FIXTURES[l.fixture ?? 'bulb'].label}{l.fixture === 'string' ? '' : ` · ${lampTurn(l, planAngle)}°`}</span></div>
         <div className="row" style={{ marginTop: 6 }}>
           {l.fixture === 'string' ? (
             <>
@@ -678,13 +682,14 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   const turn = (by: number) => set({ angle: angleFor(turnOf(f, plan.angle) + by, plan.angle, snap) });
   const gap = wallGap(plan, f), L = (m: number) => fmtLen(m, units);
   const [more, setMore] = useState(false);
+  const note = useThingNote('piece', f.id, [f.at[0], (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] + 0.08, f.at[1]], f.level);
   // beside the piece, a little above its middle, so the card doesn't hide it
   const r = Math.hypot(f.size[0], f.size[2]) / 2;
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + laidSize(f)[1] * 0.75;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, r * 40)}><Tips>
-        <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><WishToggle on={!!f.wish} name={f.name} onToggle={() => set({ wish: f.wish ? undefined : true })} /><b>{f.name}</b><TipButton /><span className="mute">{turnOf(f, plan.angle)}°</span></div>
+        <div className="row"><LockToggle locked={!!f.locked} name={f.name} onToggle={() => set({ locked: f.locked ? undefined : true })} /><WishToggle on={!!f.wish} name={f.name} onToggle={() => set({ wish: f.wish ? undefined : true })} /><NoteToggle on={note.has} name={f.name} onToggle={note.toggle} /><b>{f.name}</b><TipButton /><span className="mute">{turnOf(f, plan.angle)}°</span></div>
         <dl>
           <dt>Size</dt><dd>{L(laidSize(f)[0])} × {L(laidSize(f)[2])} · {L(laidSize(f)[1])} high</dd>
           <dt>Off the floor</dt><dd>{L(f.lift ?? 0)}</dd>
@@ -822,14 +827,15 @@ function WallPickLayer({ plan }: { plan: Plan }) {
 function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number; id: string; at: [number, number, number]; leaving?: boolean }) {
   const change = usePlan((s) => s.change), tool = useTool((s) => s.tool);
   const f = findItem(plan, level, id);
+  const note = useThingNote('item', id, at, level);
   if (!f) return null;
-  const it = f.item;
+  const it = f.item, door = it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding';
   const up = (patch: Parameters<typeof updateItem>[3]) => change(updateItem(plan, level, id, { ...patch, auto: false }));
   const swing = it.swing ?? DOOR_SWING;
   return (
     <Html position={at} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, it.width * 30)}><Tips>
-        <div className="row"><LockToggle locked={!!it.locked} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => change(updateItem(plan, level, id, { locked: it.locked ? undefined : true }))} /><b>{ITEM_DEFAULTS[it.kind].label}</b><TipButton /><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
+        <div className="row"><LockToggle locked={!!it.locked} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => change(updateItem(plan, level, id, { locked: it.locked ? undefined : true }))} />{door && <WishToggle on={!!it.wish} name={ITEM_DEFAULTS[it.kind].label} onToggle={() => change(updateItem(plan, level, id, { wish: it.wish ? undefined : true }))} />}<NoteToggle on={note.has} name={ITEM_DEFAULTS[it.kind].label.toLowerCase()} onToggle={note.toggle} /><b>{ITEM_DEFAULTS[it.kind].label}</b><TipButton /><span className="mute">{plan.levels[level].rooms[f.room]?.name ?? ''}</span></div>
         <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <NumberField label="Width" value={it.width} min={0.1} onCommit={(v) => up({ width: Math.max(0.1, v) })} />
           <NumberField label="Height" value={it.height} min={0.1} onCommit={(v) => up({ height: Math.max(0.1, v) })} />

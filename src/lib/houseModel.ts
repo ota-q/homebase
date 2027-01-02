@@ -12,7 +12,7 @@ import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, 
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'hardware' | 'keyhole' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a prism: this footprint (x/z about c) from the bottom of its box to the top, in place of the box */ poly?: Pt[]; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; /** its edges rounded off this much, m */ round?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a prism: this footprint (x/z about c) from the bottom of its box to the top, in place of the box */ poly?: Pt[]; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; /** its edges rounded off this much, m */ round?: number; /** part of a door on the wishlist: the door's id */ wish?: string; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
 
 /** One wall of a room, as drawn: from a to b along the room's outline, `out` the way out of the room, from y0 up to y1. */
 export interface WallEdge { key: string; a: Pt; b: Pt; out: Pt; y0: number; y1: number }
@@ -278,6 +278,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       const face = m === 'mirror' ? ((-ox * -uz + -oz * ux) >= 0 ? 1 : -1) : undefined;
       out.push({ c: [a[0] + ux * t + ox * o, yL + (y0 + y1) / 2, a[1] + uz * t + oz * o], s: [t1 - t0, y1 - y0, depth], ry, m, ...(c ? { color: c } : {}), ...(look && look.kind !== 'paint' ? { look } : {}), ...(face ? { face } : {}), ...(skin ? { edge: skin.key } : edge && (m === 'wall' || m === 'trim') ? { edge } : {}) });
     };
+    let wishing: string | undefined;
     // a leaf turned about a vertical hinge on this wall (an open door)
     const leaf: LeafFn = (th, dir, side, ang, w0, w1, y0, y1, depth, m, color, off = 0, cyl) => {
       const sgn = side > WALL / 2 ? 1 : -1; // swings to the outside or into the room
@@ -288,7 +289,7 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
       // the leaf's local +z (through it) is (−lz, lx) in the world; `off` moves a part out through the leaf's outer face
       // (the one away from the room when it's shut), whichever way it has swung
       const out1 = off * dir * (-uz * ox + ux * oz);
-      out.push({ c: [hx + lx * mid - lz * out1, yL + (y0 + y1) / 2, hz + lz * mid + lx * out1], s: [w1 - w0, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}), ...(cyl ? { cyl } : {}) });
+      out.push({ c: [hx + lx * mid - lz * out1, yL + (y0 + y1) / 2, hz + lz * mid + lx * out1], s: [w1 - w0, y1 - y0, depth], ry: Math.atan2(-lz, lx), m, ...(c ? { color: c } : {}), ...(cyl ? { cyl } : {}), ...(wishing ? { wish: wishing } : {}) });
     };
     // runs a hair past both ends so neighbouring walls overlap: no seam at the corners
     // at an outside corner both walls reach round it, one 1.5 mm and the other 3 mm short of the full
@@ -319,7 +320,9 @@ function walls(loop: Pt[], heights: number[], items: WallItem[], yL: number, bel
         if (paints.indoor && y0 < 0.01 && H >= 1.3 && q - p > 0.05) box(Math.max(p, 0), Math.min(q, L), 0, Math.min(SKIRT, y1), 'trim', -SKIRT_D, SKIRT_D);
       }
     }
-    for (const it of onEdge) itemSolids(it, box, leaf, paints.indoor);
+    // a door on the wishlist: its leaf and handle are marked, to be drawn as not bought yet
+    for (const it of onEdge) { wishing = it.wish ? it.id : undefined; itemSolids(it, box, leaf, paints.indoor); }
+    wishing = undefined;
   });
 }
 

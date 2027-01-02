@@ -63,6 +63,8 @@ body { background: var(--bg); color: var(--ink); font: 400 14px/1.5 "Source Sans
   width: min(var(--side-w, 350px), calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; scrollbar-width: none;
 }
 #side::-webkit-scrollbar { display: none; }
+/* the panel only scrolls up and down: a sideways swipe never slides its contents off */
+#side { overflow-x: hidden; overscroll-behavior-x: none; }
 /* auto-hide: faded while the mouse is away from the sidebar, then tucked away (the rail brings it back) */
 #side { transition: opacity .45s ease, transform .45s ease, visibility 0s; }
 #side.dim { opacity: .35; }
@@ -161,7 +163,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .tile .swatch { width: 14px; height: 14px; border-radius: 4px; grid-row: span 2; margin-top: 2px; border: 1px solid rgba(255,255,255,.15); }
 .tile small { font-size: 11px; }
 .tile .del { position: absolute; right: 6px; top: 2px; color: var(--mute); font-size: 15px; }
-.list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.list { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .list li { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--panel); }
 table.sizes { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.sizes th { font: 500 9px/1 "Space Grotesk", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); text-align: left; padding: 0 3px 6px; }
@@ -305,6 +307,7 @@ input.deg { width: 58px; text-align: right; }
 .fixtures button.active { background: var(--ink); color: var(--bg); }
 .stylelist li { display: flex; align-items: center; gap: 8px; }
 .stylelist li > span:first-child { flex: 1; min-width: 0; }
+.stylelist li > .grow { flex: 1; min-width: 0; text-align: left; }
 .stylelist input[type=color] { width: 34px; height: 26px; padding: 0; border-radius: 6px; }
 .stylelist .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); }
 /* over the plan or elevation, the panel is solid so both stay readable */
@@ -360,6 +363,8 @@ button.lock { padding: 2px 6px; margin-right: 6px; display: inline-flex; align-i
 button.lock[aria-pressed="true"] { color: #1a1208; background: #ffc27a; border-color: #ffc27a; }
 button.wish { padding: 2px 6px; margin-right: 6px; display: inline-flex; align-items: center; color: var(--mute); }
 button.wish[aria-pressed="true"] { color: #2a1e00; background: #ffd45e; border-color: #ffd45e; }
+button.notetoggle { padding: 2px 6px; margin-right: 6px; display: inline-flex; align-items: center; color: var(--mute); }
+button.notetoggle[aria-pressed="true"] { color: #2a2410; background: #ffe680; border-color: #ffe680; --panel: #ffe680; }
 .numfield .scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 .numfield > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
 .numfield em { font-style: normal; color: var(--mute); font-size: 12px; }
@@ -443,7 +448,7 @@ button.tipbtn:hover:not(:disabled), .card3d button.tipbtn:hover:not(:disabled), 
 }
 
 /* Projects: the wishlist and notes lists */
-.plist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.plist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .plist li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .plist .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plist .pname small { color: var(--mute); }
@@ -487,3 +492,12 @@ button.sticky.done { opacity: .55; text-decoration: line-through; }
 .sidegrip::after { content: ''; position: absolute; left: 4px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: #fff; opacity: 0; box-shadow: 0 0 8px 2px rgba(255, 255, 255, .8); transition: opacity .15s ease; }
 .sidegrip:hover::after, .sidegrip.on::after { opacity: 1; }
 body.resizing, body.resizing * { cursor: ew-resize !important; user-select: none; }
+/* one line of text that slides to show the rest when it's too long (see Marquee) */
+.marquee { display: block; overflow: hidden; white-space: nowrap; min-width: 0; }
+.marquee.over { text-overflow: ellipsis; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.marquee .mq { display: inline-block; }
+:is(li, .row, button, a):is(:hover, :focus-within) > .marquee.over, .marquee.over:hover { -webkit-mask-image: none; mask-image: none; }
+:is(li, .row, button, a):is(:hover, :focus-within) > .marquee.over .mq, .marquee.over:hover .mq { animation: mq var(--mq-t, 4s) ease-in-out 0.4s infinite alternate; }
+@keyframes mq { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--mq-d, 0)); } }
+@media (prefers-reduced-motion: reduce) { .marquee.over .mq { animation: none !important; } .marquee.over { white-space: normal; -webkit-mask-image: none; mask-image: none; } }
+details.sectfold { margin-top: 10px; }

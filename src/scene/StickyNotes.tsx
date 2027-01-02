@@ -4,6 +4,39 @@ import type { HomeNote } from '../db/schema';
 import { VIEW_ONLY } from '../lib/shareHouse';
 import { NOTE_COLOURS, useNotes } from '../store/useNotes';
 import { useTool } from '../store/useTool';
+import { usePlan } from '../store/usePlan';
+import { useView } from '../store/useView';
+import type { House } from '../store/usePlan';
+import type { Lamp } from '../db/schema';
+
+/** Where a note is now: on top of the piece or by the light it's stuck to (they move), else where it was stuck. */
+export function noteAt(n: HomeNote, plan: House | null | undefined, lamps: Lamp[]): [number, number, number] {
+  if (n.on?.kind === 'piece') {
+    const f = plan?.furniture?.find((x) => x.id === n.on!.id);
+    if (f) return [f.at[0], (plan!.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + f.size[1] + 0.08, f.at[1]];
+  }
+  if (n.on?.kind === 'lamp') {
+    const l = lamps.find((x) => x.id === n.on!.id);
+    if (l) return [l.position[0], l.position[1] + 0.2, l.position[2]];
+  }
+  return n.at;
+}
+
+/**
+ * A thing's note, for the note button on its card: whether it has one, and the button's tap: sticks a new note
+ * on it at `spot` and opens it, or opens the one it has.
+ */
+export function useThingNote(kind: NonNullable<HomeNote['on']>['kind'], id: string, spot: [number, number, number], level: number) {
+  const { notes, load } = useNotes();
+  useEffect(() => { void load(); }, [load]);
+  const note = notes.find((n) => n.on?.kind === kind && n.on.id === id);
+  const toggle = () => {
+    const s = useNotes.getState();
+    if (note) s.set({ open: s.open === note.id ? undefined : note.id });
+    else s.add({ at: spot, level, on: { kind, id } });
+  };
+  return { has: !!note, toggle };
+}
 
 /**
  * Sticky notes round the house, in the Projects tab (or every tab, if asked): each a little square of coloured
@@ -12,13 +45,16 @@ import { useTool } from '../store/useTool';
  */
 export function NotesLayer({ cutaway }: { cutaway: number }) {
   const tool = useTool((s) => s.tool);
-  const { notes, everywhere, load } = useNotes();
+  const { notes, everywhere, open, load } = useNotes();
+  const plan = usePlan((s) => s.plan), lamps = useView((s) => s.lamps);
   useEffect(() => { void load(); }, [load]);
-  if (VIEW_ONLY || (tool !== 'projects' && !everywhere)) return null;
-  return <>{notes.filter((n) => n.at[1] <= cutaway + 0.3).map((n) => <Sticky key={n.id} n={n} />)}</>;
+  if (VIEW_ONLY) return null;
+  // in Projects (or every tab, if asked); elsewhere only the one open, say from a card's note button
+  const all = tool === 'projects' || everywhere;
+  return <>{notes.filter((n) => all || n.id === open).map((n) => ({ n, at: noteAt(n, plan, lamps) })).filter(({ at }) => at[1] <= cutaway + 0.3).map(({ n, at }) => <Sticky key={n.id} n={n} at={at} />)}</>;
 }
 
-function Sticky({ n }: { n: HomeNote }) {
+function Sticky({ n, at }: { n: HomeNote; at: [number, number, number] }) {
   const open = useNotes((s) => s.open === n.id), { set, update, remove } = useNotes.getState();
   const text = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -32,7 +68,7 @@ function Sticky({ n }: { n: HomeNote }) {
   // a slight tilt of its own, the same each time
   const tilt = ((n.id.charCodeAt(0) + n.id.charCodeAt(n.id.length - 1)) % 7) - 3;
   return (
-    <Html position={n.at} center zIndexRange={open ? [40, 30] : [15, 0]}>
+    <Html position={at} center zIndexRange={open ? [40, 30] : [15, 0]}>
       {open ? (
         <div className="notecard" style={{ background: n.color }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <textarea ref={text} autoFocus aria-label="Note" placeholder="What needs doing here?" value={n.text} rows={4} onChange={(e) => update(n.id, { text: e.target.value })} />

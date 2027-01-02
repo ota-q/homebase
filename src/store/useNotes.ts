@@ -16,7 +16,7 @@ interface NotesState {
   /** notes show in every tab (otherwise only in Projects) */
   everywhere: boolean;
   load: () => Promise<void>;
-  add: (n: Pick<HomeNote, 'at' | 'normal' | 'level'> & Partial<Pick<HomeNote, 'text' | 'color'>>) => string;
+  add: (n: Pick<HomeNote, 'at' | 'normal' | 'level'> & Partial<Pick<HomeNote, 'text' | 'color' | 'on'>>) => string;
   update: (id: string, patch: Partial<Omit<HomeNote, 'id' | 'createdAt'>>) => void;
   remove: (id: string) => void;
   set: (patch: Partial<Pick<NotesState, 'open' | 'noting' | 'everywhere'>>) => void;
@@ -41,7 +41,7 @@ export const useNotes = create<NotesState>()((set, get) => ({
   },
   add: (n) => {
     const now = Date.now();
-    const note: HomeNote = { id: newId(), text: n.text ?? '', color: n.color ?? NOTE_COLOURS[0][1], at: n.at, normal: n.normal, level: n.level, createdAt: now, updatedAt: now };
+    const note: HomeNote = { id: newId(), text: n.text ?? '', color: n.color ?? NOTE_COLOURS[0][1], at: n.at, normal: n.normal, level: n.level, ...(n.on ? { on: n.on } : {}), createdAt: now, updatedAt: now };
     set({ notes: [...get().notes, note], open: note.id, noting: false });
     void db.notes.put(note);
     return note.id;

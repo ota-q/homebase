@@ -1,4 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useGhost } from './ghost';
+import { WishMark, WISH_OPACITY, WISH_TINT } from './WishMark';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { MirrorGlass } from './MirrorGlass';
@@ -83,10 +85,11 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
   const nearKey = near ? near.join(',') : undefined;
   // metal (door frames, rails, stair steel) needs a room to reflect, or it renders near-black
   const gl = useThree((t) => t.gl), env = useMemo(() => roomEnv(gl), [gl]);
-  const { parts, surfaces, mirrors } = useMemo(() => {
+  const { parts, surfaces, mirrors, wished } = useMemo(() => {
     const { solids, surfaces } = houseModel(plan);
     // one mesh per look: material and paint
     const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
+    const wishes = new Map<string, Map<string, THREE.BufferGeometry[]>>();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
       const g = s.poly ? prismPart(s.poly, s.s[1]) : s.cyl ? roundPart(s.cyl, s.s) : s.round ? roundedPart(s.s, s.round) : new THREE.BoxGeometry(...s.s);
@@ -104,6 +107,8 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
         }
       }
       g.userData.edge = s.edge;
+      // a wishlist door's leaf is drawn apart, see-through and sparkling
+      if (s.wish) { const w = wishes.get(s.wish) ?? new Map<string, THREE.BufferGeometry[]>(); w.set(key, [...(w.get(key) ?? []), g]); wishes.set(s.wish, w); continue; }
       byMat.set(key, [...(byMat.get(key) ?? []), g]);
     }
     const parts = [...byMat].map(([mat, gs]) => {
@@ -119,12 +124,14 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
     });
     // mirrors hung on walls: real reflecting glass on the face toward the room
     const mirrors = solids.filter((x) => x.m === 'mirror' && x.face && !x.rz);
-    return { parts, surfaces: surf, mirrors };
+    const wished = [...wishes].map(([id, w]) => ({ id, parts: [...w].map(([mat, gs]) => ({ mat, m: mat.split('|')[0] as Material, color: mat.split('|')[1] || undefined, geometry: mergeGeometries(gs, false) })) }));
+    return { parts, surfaces: surf, mirrors, wished };
   }, [plan]);
   useEffect(() => () => {
     parts.forEach((x) => x.gs.forEach((g) => g.dispose()));
     surfaces.forEach((x) => { x.geometry.dispose(); x.top.dispose(); });
-  }, [parts, surfaces]);
+    wished.forEach((w) => w.parts.forEach((x) => x.geometry.dispose()));
+  }, [parts, surfaces, wished]);
   // one mesh per look, and per faded or not: see-through fades every wall, Nearest only those on the near side
   const meshes = useMemo(() => {
     const fades = new Set(nearKey ? nearKey.split(',') : []);
@@ -205,11 +212,37 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
           </mesh>
         );
       })}
+      {wished.map((w) => <WishDoor key={w.id} parts={w.parts} env={env} />)}
       {!faded && mirrors.map((x, i) => {
         // just in front of the glass, on the room's side; turned round when the room is on its back
         const o = (x.s[2] / 2 + 0.0015) * x.face!, sin = Math.sin(x.ry), cos = Math.cos(x.ry);
         return <MirrorGlass key={'mg' + i} w={x.s[0]} h={x.s[1]} position={[x.c[0] + sin * o, x.c[1], x.c[2] + cos * o]} rotation={[0, x.ry + (x.face! < 0 ? Math.PI : 0), 0]} />;
       })}
+    </group>
+  );
+}
+
+/** A door on the wishlist: its leaf and handle, see-through yellow with sparkles on it and a star over it. */
+function WishDoor({ parts, env }: { parts: { mat: string; m: Material; color?: string; geometry: THREE.BufferGeometry }[]; env: THREE.Texture }) {
+  const ref = useRef<THREE.Group>(null);
+  useGhost(ref, true, WISH_OPACITY, WISH_TINT);
+  const box = useMemo(() => {
+    const b = new THREE.Box3();
+    for (const p of parts) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); }
+    return b;
+  }, [parts]);
+  return (
+    <group ref={ref}>
+      {parts.map((p) => {
+        const grain = p.m === 'doorWood' ? finishTexture('oak') : null;
+        const look = { ...LOOK[p.m], ...(grain ? { map: grain, color: p.color || '#ffffff' } : p.color ? { color: p.color } : {}) };
+        return (
+          <mesh key={p.mat} geometry={p.geometry} castShadow userData={{ material: p.m }}>
+            <meshStandardMaterial dispose={grain ? null : undefined} {...look} {...((LOOK[p.m].metalness ?? 0) >= 0.4 ? { envMap: env } : {})} />
+          </mesh>
+        );
+      })}
+      <WishMark min={box.min.toArray()} max={box.max.toArray()} target={ref} />
     </group>
   );
 }

@@ -2,15 +2,19 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
-## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges; metal that follows the light
+## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges; notes from cards; doors on the wishlist; a shorter, steadier side panel
 
 ### Added
 
 - **A card for stairs.** Tap a flight in 3D for a card like a piece of furniture's: its size and steps, turn and flip, Delete, and **Edit** for everything else (width, length, how high it climbs, shape, style, finish, railing and colours).
 - **Lock stairs in place.** The padlock on the stairs' card (in 3D, in the Furniture tab and on the plan) keeps them where they are: they can't be dragged, nudged with the arrow keys, turned, resized or deleted with the Delete key. Their look can still change.
+- **Sticky notes from a card.** Next to the ☆ on a piece's, a light's, a door's or the stairs' card, a note button sticks a note on that thing and opens it for writing; once it has one, the button is filled in and opens it again. A note on a piece or a light moves with it. The Projects tab says what each note is on.
+- **Doors on the wishlist.** Doors, sliding doors and barn doors have a ☆ on their card too: the door turns see-through yellow with sparkles, like a wishlist piece, and is listed in Projects with Show and Got it.
 
 ### Changed
 
+- **A shorter Furniture tab.** "Add from a product link" (with the API key) and "Your own 3D models" are folded away under their headings until you open them; each stays as you left it.
+- **The side panel no longer slides sideways.** Swiping left over it did nothing useful and pushed long names out of view; now it only scrolls up and down. A name too long for its row is cut off, and slides along to show the rest while the pointer is over it (Projects lists, and the Furniture tab's Placed and Stairs lists).
 - **Softer stairs.** Treads have rounded edges, their noses just over the step below, and the handrails are rounded: the wooden one has softened edges, the metal one is round.
 - **Metal that follows the light.** Door handles, metal doors, rails, chrome, faucets, cabinet pulls and glass no longer shine by themselves in a dark room. Their reflection is turned down with the daylight, so at night they're as dark as the room, lit only by lamps.
 - **Bars stand on a board.** On solid stairs, the bars of a Bars or Wood & bars railing now stand on a board up the side of the steps, in the stairs' own finish, every bar the same length, instead of each standing on the corner of a step. On open stairs they stand on the stringer.

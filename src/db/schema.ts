@@ -173,6 +173,8 @@ export interface HomeNote {
   level: number;
   /** the note's paper colour */
   color: string;
+  /** stuck to a thing (from its card): a piece or a light it moves with, or a door or stairs */
+  on?: { kind: 'piece' | 'lamp' | 'item' | 'stair'; id: string };
   done?: boolean;
   createdAt: number;
   updatedAt: number;

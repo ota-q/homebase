@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Fold } from './Fold';
 import { Tip } from './Tips';
 import type { Shape } from '../lib/furniture';
 import { SHAPES } from '../lib/furniture';
@@ -65,8 +66,8 @@ export function ProductImport() {
   };
 
   return (
+    <Fold id="product" title="Add from a product link" force={busy || !!found || !!msg}>
     <div className="prodimport">
-      <div className="seglabel">From a product link</div>
       <div className="row">
         <input type="url" inputMode="url" placeholder="https://… product page" aria-label="Product link" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void lookUp()} />
         <button className="pill primary" disabled={busy || !url} onClick={() => void lookUp()}>{busy ? 'Reading…' : 'Get size'}</button>
@@ -116,5 +117,6 @@ export function ProductImport() {
         </div>
       )}
     </div>
+    </Fold>
   );
 }

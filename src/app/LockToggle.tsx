@@ -20,3 +20,15 @@ export function WishToggle({ on, name, onToggle }: { on: boolean; name: string; 
     </button>
   );
 }
+
+/** A sticky-note toggle for a card: sticks a note on the thing (for a job to do there), or opens the one it has. */
+export function NoteToggle({ on, name, onToggle }: { on: boolean; name: string; onToggle: () => void }) {
+  return (
+    <button className="notetoggle" aria-pressed={on} aria-label={on ? `Open the note on ${name}` : `Stick a note on ${name}`} title={on ? 'Open its note' : 'Stick a note on it (a job to do)'} onClick={onToggle}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2.5 2.5h11v7l-4 4h-7z" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M13.5 9.5h-4v4" fill="none" stroke={on ? 'var(--panel, #15171b)' : 'currentColor'} strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
