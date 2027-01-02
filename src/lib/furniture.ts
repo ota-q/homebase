@@ -644,7 +644,7 @@ export const CATALOG: FurnitureType[] = [
   { id: 'wallrail', name: 'Wall rail', shape: 'wallrail', size: [0.9, 1.0, 0.3], color: '#2f3237', lift: 0.95, hang: 'clothes' },
   { id: 'towelrail', name: 'Towel rail', shape: 'wallrail', size: [0.6, 0.55, 0.14], color: '#c9cbce', lift: 0.75, hang: 'towels' },
   { id: 'plantrail', name: 'Rail of hanging plants', shape: 'wallrail', size: [1.05, 0.75, 0.3], color: '#2f3237', lift: 1.35, hang: 'plants', variant: 'mixed' },
-  { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da', faucet: 'curved' },
+  { id: 'sink', name: 'Kitchen sink', shape: 'sink', size: [0.8, 0.9, 0.62], color: '#e4e1da' },
   { id: 'fridge', name: 'Fridge', shape: 'fridge', size: [0.7, 1.85, 0.7], color: '#cfd1d4' },
   { id: 'fridgepanel', name: 'Fridge and freezer, behind cabinet doors', shape: 'fridge', variant: 'panel', size: [0.6, 2.1, 0.6], color: '#e4e1da' },
   { id: 'minifridge', name: 'Mini fridge, glass door, stocked', shape: 'fridge', variant: 'beverage', size: [0.48, 0.84, 0.5], color: '#202124', screenOn: true },
@@ -654,7 +654,6 @@ export const CATALOG: FurnitureType[] = [
   { id: 'vanity', name: 'Bathroom sink', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb' },
   { id: 'basin', name: 'Countertop sink', shape: 'basin', size: [0.5, 0.3, 0.42], color: '#f3f2ef', lift: 0.9 },
   { id: 'projector', name: 'Projector', shape: 'projector', size: [0.14, 0.2, 0.2], color: '#dcdddf' },
-  { id: 'vanitycurved', name: 'Bathroom sink, curved tap', shape: 'vanity', size: [0.6, 0.85, 0.46], color: '#d9d4cb', faucet: 'curved' },
   { id: 'bathtub', name: 'Bathtub', shape: 'bathtub', size: [1.7, 0.58, 0.75], color: '#f4f4f2' },
   { id: 'box', name: 'Box', shape: 'box', size: [0.6, 0.6, 0.6], color: '#a0a4ab' },
 ].map((t) => ({ ...t, shape: t.shape as Shape, size: t.size as [number, number, number], variant: (t as { variant?: Variant }).variant, hang: (t as { hang?: HangStyle }).hang, faucet: (t as { faucet?: FaucetStyle }).faucet, finish: (t as { finish?: Finish }).finish, fabrics: (t as { fabrics?: Fabrics }).fabrics, pile: (t as { pile?: Pile }).pile, frame: (t as { frame?: number }).frame, builtIn: true }));
@@ -870,7 +869,7 @@ export function railAt(f: Pick<Furniture, 'hang' | 'size' | 'at' | 'angle'>, rea
 export type HangPlant = 'trailing' | 'pearls' | 'fern' | 'spider' | 'hoya' | 'mixed';
 export const HANG_PLANTS: Record<HangPlant, string> = { mixed: 'Mixed', trailing: 'Pothos', pearls: 'String of pearls', fern: 'Boston fern', spider: 'Spider plant', hoya: 'Hoya' };
 const MIX: Exclude<HangPlant, 'mixed'>[] = ['trailing', 'fern', 'pearls', 'hoya', 'spider'];
-/** Pieces with a tap, and pieces with doors or drawers (and the handle they come with). */
+/** Sinks and basins (drawn without a tap, so your own can go on them), and pieces with doors or drawers (and the handle they come with). */
 export const TAPPED: Shape[] = ['sink', 'vanity', 'basin'];
 export const HANDLED: Partial<Record<Shape, HandleStyle>> = {
   cabinet: 'pull', wallcab: 'pull', drawers: 'knob', console: 'knob', sink: 'pull', vanity: 'pull', counter: 'pull',
@@ -1527,7 +1526,7 @@ function shapeParts(f: PartsOf): Part[] {
       ];
     }
     case 'sink': {
-      // a base cabinet open at the top, the counter with the basin's opening, a steel basin with rounded corners, and the tap behind it
+      // a base cabinet open at the top, the counter with the basin's opening, a steel basin with rounded corners (no tap: add your own)
       const top = 0.04, base = 0.1, deep = 0.2, bw = Math.min(w - 0.16, 0.6), bd = Math.min(d * 0.6, 0.42), bz = 0.03;
       const low = Math.max(base + 0.1, h - top - deep - 0.03), doors = doorsOf(f), dw = (w - 0.04) / doors;
       const parts: Part[] = [
@@ -1539,7 +1538,6 @@ function shapeParts(f: PartsOf): Part[] {
         { kind: 'plate', c: [0, h - top / 2, 0], s: [w, d, top], tone: 1.15, corner: 0.01, hole: [bw / 2, bd / 2, 6], holeAt: [0, -bz], rot: [-Math.PI / 2, 0, 0], worktop: true },
         { kind: 'lathe', c: [0, h - 0.004 - deep / 2, bz], s: [bw / 2, deep, bd / 2], tone: 1, sq: 6, metal: true, profile: [[0, 0], [0.86, 0], [0.95, 0.05], [0.99, 0.25], [1, 1]] },
         { kind: 'cyl', c: [0, h - deep - 0.002, bz], s: [0.035, 0.006, 0.035], tone: 0.3 },
-        ...tap(f.faucet ?? 'straight', 0, h, bz - bd / 2 - 0.045, 0, f.faucet === 'curved' ? 0.13 : 0.2, 0.06 + bd * 0.4),
       ];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + 0.02 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
@@ -1548,24 +1546,22 @@ function shapeParts(f: PartsOf): Part[] {
       return parts;
     }
     case 'basin': {
-      // a boxy basin standing on the counter: straight sides, a flat rim, a flat floor with the drain, and a tall tap behind it
+      // a boxy basin standing on the counter: straight sides, a flat rim, a flat floor with the drain (no tap: add your own)
       const bh = Math.min(0.16, h * 0.5), bd = d - 0.09, z0 = 0.045, inner = 0.13;
       return [
         { kind: 'lathe', c: [0, bh / 2, z0], s: [w / 2, bh, bd / 2], tone: 1.25, sq: 12, profile: [[0.95, 0], [0.985, 0.015], [1, 0.07], [1, 1], [0.955, 1], [0.95, 0.94], [0.945, inner + 0.06], [0.92, inner], [0, inner]] },
         { kind: 'cyl', c: [0, bh * inner + 0.003, z0], s: [0.02, 0.004, 0.02], tone: 1, metal: true },
-        ...tap(f.faucet ?? 'straight', 0, 0, -d / 2 + 0.03, 0, Math.max(bh + 0.06, h - 0.02), 0.04 + bd * 0.3),
       ];
     }
     case 'projector': return projectorParts(f);
     case 'vanity': {
-      // a cabinet with doors, the counter, a basin bowl standing on it (hollow, curving down to the drain) and a low tap
+      // a cabinet with doors, the counter, a basin bowl standing on it (hollow, curving down to the drain); no tap, to add your own
       const top = 0.04, r = Math.min(w, d) * 0.34, rz = r * 0.82, bz = 0.03, doors = doorsOf(f), dw = w / doors;
       const parts: Part[] = [
         { ...box(0, (h - top) / 2, -0.01, w, h - top, d - 0.02, 0.9), round: 0.01, body: true },
         { ...box(0, h - top / 2, 0, w, top, d, 1.15), round: 0.008, worktop: true },
         { kind: 'lathe', c: [0, h + 0.065, bz], s: [r, 0.13, rz], tone: 1.3, sq: 2, profile: [[0.55, 0], [0.8, 0.15], [0.96, 0.5], [1, 0.95], [0.99, 1], [0.93, 1], [0.91, 0.6], [0.76, 0.3], [0.45, 0.13], [0, 0.11]] },
         { kind: 'cyl', c: [0, h + 0.016, bz], s: [0.02, 0.004, 0.02], tone: 1, metal: true },
-        ...tap(f.faucet ?? 'straight', 0, h, bz - rz - 0.035, 0, f.faucet === 'curved' ? 0.1 : 0.17, rz + 0.02),
       ];
       for (let k = 0; k < doors; k++) {
         const cx = -w / 2 + dw * (k + 0.5), hx = handleSide(doors, k) * (dw / 2 - Math.min(0.05, dw * 0.25));
@@ -1972,34 +1968,6 @@ function wallTap(wallX: number, rim: number, w: number): Part[] {
     chrome({ kind: 'cyl', c: [out(reach), hy - 0.075, 0], s: [0.1, 0.018, 0.1], tone: 1 }),
     { kind: 'cyl', c: [out(reach), hy - 0.085, 0], s: [0.088, 0.002, 0.088], tone: 0.55, dark: true },
   ];
-}
-
-/**
- * A tap standing at (x, y, z), its spout reaching `reach` towards `yaw` (0 = the front, +z):
- * straight (a riser, a spout and a lever on top) or curved (a gooseneck arcing over, a lever at the side).
- */
-function tap(style: FaucetStyle, x: number, y: number, z: number, yaw: number, riser: number, reach: number): Part[] {
-  const dx = Math.sin(yaw), dz = Math.cos(yaw), r = 0.012, chrome = (p: Part): Part => ({ ...p, soft: false, metal: true, tone: 1 });
-  const parts: Part[] = [
-    { kind: 'cyl', c: [x, y + 0.006, z], s: [0.026, 0.012, 0.026], tone: 1, metal: true },
-    { kind: 'cyl', c: [x, y + riser / 2, z], s: [r, riser, r], tone: 1, metal: true },
-  ];
-  if (style === 'curved') {
-    const R = reach / 2, top = y + riser;
-    parts.push(
-      { kind: 'torus', c: [x + dx * R, top, z + dz * R], s: [R, r * 0.85, Math.PI], tone: 1, metal: true, rot: [0, Math.atan2(-dz, dx), 0] },
-      { kind: 'cyl', c: [x + dx * reach, top - 0.016, z + dz * reach], s: [r * 1.05, 0.032, r * 1.05], tone: 1, metal: true },
-      chrome(seg([x + dz * 0.012, y + riser * 0.45, z - dx * 0.012], [x + dz * 0.06, y + riser * 0.45 + 0.025, z - dx * 0.06], 0.006, 1)),
-    );
-  } else {
-    const tip: [number, number, number] = [x + dx * reach, y + riser - 0.02, z + dz * reach];
-    parts.push(
-      chrome(seg([x, y + riser - 0.008, z], tip, r * 0.85, 1)),
-      { kind: 'cyl', c: [tip[0], tip[1] - 0.012, tip[2]], s: [r, 0.02, r], tone: 1, metal: true },
-      chrome(seg([x, y + riser, z], [x - dx * 0.055, y + riser + 0.025, z - dz * 0.055], 0.006, 1)),
-    );
-  }
-  return parts;
 }
 
 /** A rail on two brackets off the wall (its back at −z), and what hangs on it. */

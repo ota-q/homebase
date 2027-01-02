@@ -1,35 +1,31 @@
-import { levelName } from '../../lib/planSvg';
 import { Tip, TipButton } from '../Tips';
-import type { Side } from '../../lib/floorplan';
 import { usePlan } from '../../store/usePlan';
 import { VIEW_ONLY } from '../../lib/shareHouse';
 import { SunControls } from '../LightingPanel';
 import { useView, type Display, type ViewMode } from '../../store/useView';
 
-const MODES: [ViewMode, string][] = [['plan', 'Plan'], ['elevation', 'Elevation'], ['3d', '3D']];
+const MODES: [ViewMode, string][] = [['plan', 'Plan'], ['3d', '3D']];
 const VIEWS: [Display, string][] = [['scans', 'Scans'], ['plan', 'Clean'], ['both', 'Both']];
-const SIDES: [Side, string][] = [['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom'], ['left', 'Left']];
 
-/** View: the plan from above (where it's edited), an elevation from one side, or the 3D model. */
+/** View: the plan from above (where it's edited), or the 3D model. */
 export function ViewPanel() {
-  const { mode, display, trimScans, cutaway, walls, ceilings, ceilingOpacity, grid, roomTags, elevSide, elevRoom, set } = useView();
-  const { plan, level, setLevel, setEditing } = usePlan();
+  const { mode, display, trimScans, cutaway, walls, ceilings, ceilingOpacity, grid, roomTags, set } = useView();
+  const { plan, setEditing } = usePlan();
   const pick = (m: ViewMode) => {
     if (m === 'plan' && !plan) return;
     setEditing(m === 'plan');
     set({ mode: m });
   };
-  const rooms = plan?.levels[level]?.rooms ?? [];
   return (
     <section>
       <h2>View<TipButton /></h2>
       {!VIEW_ONLY && <>
-      <div className="seg seg3" role="tablist" aria-label="View mode">
+      <div className="seg" role="tablist" aria-label="View mode">
         {MODES.map(([m, label]) => (
           <button key={m} role="tab" className={mode === m ? 'active' : ''} aria-selected={mode === m} disabled={m !== '3d' && !plan} onClick={() => pick(m)}>{label}</button>
         ))}
       </div>
-      {!plan && <p className="note">Plan and elevation need a floor plan: make one from your scans, or start a blank one, in Settings.</p>}
+      {!plan && <p className="note">Plan needs a floor plan: make one from your scans, or start a blank one, in Settings.</p>}
       </>}
 
       {mode === 'plan' && plan && (
@@ -38,30 +34,6 @@ export function ViewPanel() {
             Double-tap a wall to add a corner. "Add tag" puts in doors, windows, mirrors, railings and stairs; a window put on a door
             goes above it.</Tip>
           <label className="check"><input type="checkbox" checked={grid} onChange={(e) => set({ grid: e.target.checked })} /> Grid (0.5 m, lined up with the walls)</label>
-        </>
-      )}
-
-      {mode === 'elevation' && plan && (
-        <>
-          <div className="seglabel">Looking at</div>
-          <select aria-label="Elevation of" value={elevRoom} onChange={(e) => set({ elevRoom: +e.target.value })}>
-            <option value={-1}>Whole home, from outside</option>
-            {rooms.map((r, i) => <option key={i} value={i}>{r.name ?? (r.kind === 'balcony' ? 'Balcony' : `Room ${i + 1}`)}, from inside</option>)}
-          </select>
-          {plan.levels.length > 1 && elevRoom >= 0 && (
-            <div className="seg seg3" role="tablist" aria-label="Floor" style={{ marginTop: 8 }}>
-              {plan.levels.map((_, i) => (
-                <button key={i} role="tab" className={level === i ? 'active' : ''} aria-selected={level === i} onClick={() => { setLevel(i); set({ elevRoom: -1 }); }}>
-                  {levelName(plan, i).split(' (')[0]}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="seglabel">{elevRoom >= 0 ? 'Wall' : 'Side'} (as the plan shows it)</div>
-          <div className="seg seg4" role="group" aria-label="Side">
-            {SIDES.map(([k, label]) => <button key={k} className={elevSide === k ? 'active' : ''} aria-pressed={elevSide === k} onClick={() => set({ elevSide: k })}>{label}</button>)}
-          </div>
-          <Tip>Heights are true to scale. From inside a room, its furniture stands in front of the wall.</Tip>
         </>
       )}
 

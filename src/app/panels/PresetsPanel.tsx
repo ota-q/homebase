@@ -99,7 +99,7 @@ function ShareHouse() {
   return (
     <>
       <div className="seglabel" style={{ marginTop: 16 }}>Share this house</div>
-      <Tip>Publish the house as it is now: anyone with the link can walk round it in 3D and see the plan and elevations, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and pictures can be seen by anyone with the link, and in the repository, as can your own 3D models placed in the house unless you leave them out below. Your model library itself (the models you haven't placed) is never published. Scans aren't included.</Tip>
+      <Tip>Publish the house as it is now: anyone with the link can walk round it in 3D, but can't change it. Publish again whenever you want the link to show your changes. It's public: the plan, furniture, lights and pictures can be seen by anyone with the link, and in the repository, as can your own 3D models placed in the house unless you leave them out below. Your model library itself (the models you haven't placed) is never published. Scans aren't included.</Tip>
       <div className="row">
         <label htmlFor="sharename">Name</label>
         <input id="sharename" type="text" value={name} onChange={(e) => setName(e.target.value)} />

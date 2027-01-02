@@ -10,9 +10,9 @@ import { LIGHT_COLORS } from '../lib/lamps';
 import { Fragment, useMemo, useState } from 'react';
 import { PLUSHES, type PlushKind } from '../lib/plushies';
 import {
-  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FAUCETS, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, shelfGrid, shelved, MAX_SHELF_ROWS, MAX_SHELF_COLS, type ShelfLayout, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, TAPPED, furnitureParts, sofaSeats,
+  LIES, SCREEN_SIZES, sizedScreen, RUG_SHAPES, PILES, PILE_HEIGHT, pileOf, GLASS_KINDS, type RugShape, type Pile, type GlassKind, fabricPartsOf, FABRICS, DOORED, doorsOf, drawerRows, maxDoors, PROJECTOR_TILT, PROJECTOR_TILTS, MOTIFS, WEAVES, clothOf, railAt, railReach, RAIL_REACH, type Weave, fabricColor, FRAME, HANDLED, TOP_HUNG, toggleDoor, type FridgeDoor, FRONTS, setFront, type Front, shelfGrid, shelved, MAX_SHELF_ROWS, MAX_SHELF_COLS, type ShelfLayout, ikeaDrawn, ikeaDoored, HANDLES, HANGS, HANG_PLANTS, type HangPlant, MIRROR_SHAPES, PLANTS, furnitureParts, sofaSeats,
   OUTLETS, ROUTERS, SIGNS, SIGN_SIZE, SWITCHES, plateSize, type OutletKind, type RouterKind, type SignKind, type SwitchKind,
-  type FabricPart, type Motif, type Textile, type FaucetStyle, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
+  type FabricPart, type Motif, type Textile, type Furniture, type HandleStyle, type HangStyle, type MirrorShape, type PlantKind,
 } from '../lib/furniture';
 import { FINISHES, POTS, type Finish } from '../lib/finishes';
 import { byName } from '../lib/catalogSearch';
@@ -846,7 +846,6 @@ export function PieceOptions({ piece, edit, compact }: { piece: Furniture; edit:
       )}
       {fabricPartsOf(piece).map((k) => <FabricOptions key={k} part={k} piece={piece} edit={edit} compact={compact} />)}
       <ClothOptions piece={piece} edit={edit} compact={compact} />
-      {TAPPED.includes(piece.shape) && <Seg<FaucetStyle> label="Tap" value={piece.faucet ?? 'straight'} options={FAUCETS} onPick={(k) => edit({ faucet: k })} />}
       {DOORED[piece.shape] && !TOP_HUNG.includes(piece.shape) && (
         <>
           <Stepper label={piece.shape === 'drawers' ? 'Drawers across' : 'Doors'} value={doorsOf(piece)} min={1} max={maxDoors(piece.size[0])} auto={piece.doors === undefined}

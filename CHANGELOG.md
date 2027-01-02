@@ -2,6 +2,20 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.5.0 · 2027-01-02: Plan zoom that stays on the plan; no elevation; sinks without taps
+
+### Changed
+
+- **Sinks come without a tap.** The kitchen sink, bathroom sink and countertop sink no longer have a tap drawn on them, so you can add your own. The Tap choice on their cards is gone, and so is "Bathroom sink, curved tap" (the same as the bathroom sink now). The bathtub keeps its wall spout and shower.
+
+### Fixed
+
+- **Pinch to zoom the plan.** On a trackpad, pinching zoomed the whole page (the nav and panel too) instead of the plan, after barely moving the plan. Now a pinch, or the scroll wheel, zooms only the plan, at a speed that gets somewhere.
+
+### Removed
+
+- **Elevation mode.** The View tab has Plan and 3D only. If you last left it on Elevation, it opens in 3D.
+
 ## 1.4.0 · 2027-01-02: A shared house that's only to look at
 
 ### Changed

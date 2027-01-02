@@ -194,7 +194,7 @@ export function PlanEditor() {
   };
   removeRef.current = remove;
 
-  const local = (e: React.PointerEvent | React.WheelEvent) => {
+  const local = (e: React.PointerEvent) => {
     const r = box.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
@@ -446,13 +446,49 @@ export function PlanEditor() {
     }
   };
 
-  const onWheel = (e: React.WheelEvent) => {
-    if (!view) return;
-    handMoved.current = true;
-    const p = local(e), k = Math.exp(-e.deltaY * 0.0015);
-    const scale = Math.min(800, Math.max(8, view.scale * k)), f = scale / view.scale;
-    setView({ scale, ox: p.x - (p.x - view.ox) * f, oy: p.y - (p.y - view.oy) * f });
-  };
+  // Zooming the plan, and only the plan: a trackpad pinch comes as Ctrl + wheel (Safari's as gesture events), which the
+  // browser would take to zoom the whole page, nav and all. So these listen natively, not passively, and stop it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const zoomAt = (cx: number, cy: number, k: number) => {
+      const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+      handMoved.current = true;
+      setView((v) => {
+        if (!v) return v;
+        const scale = Math.min(800, Math.max(8, v.scale * k)), f = scale / v.scale;
+        return { scale, ox: x - (x - v.ox) * f, oy: y - (y - v.oy) * f };
+      });
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      // lines or pages instead of pixels (some mice): as pixels
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      // a pinch sends small steps, so each counts for more than a scroll wheel's
+      zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0015)));
+    };
+    let last = 1;
+    type Gesture = UIEvent & { scale: number; clientX: number; clientY: number };
+    const start = (e: Event) => { e.preventDefault(); last = 1; };
+    const change = (e: Event) => {
+      e.preventDefault();
+      // a two-finger pinch on a touch screen is already zooming through the pointers
+      if (drag.current?.kind === 'pinch') return;
+      const g = e as Gesture, r = el.getBoundingClientRect();
+      zoomAt(g.clientX || r.left + r.width / 2, g.clientY || r.top + r.height / 2, g.scale / last);
+      last = g.scale;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('gesturestart', start, { passive: false } as AddEventListenerOptions);
+    el.addEventListener('gesturechange', change, { passive: false } as AddEventListenerOptions);
+    el.addEventListener('gestureend', start, { passive: false } as AddEventListenerOptions);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('gesturestart', start);
+      el.removeEventListener('gesturechange', change);
+      el.removeEventListener('gestureend', start);
+    };
+  }, [!!view]);
 
   const newLevel = () => {
     const top = plan.levels[plan.levels.length - 1];
@@ -517,7 +553,6 @@ export function PlanEditor() {
           <svg
             width={size.w} height={size.h}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-            onWheel={onWheel}
             onContextMenu={(e) => e.preventDefault()}
             style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
           >

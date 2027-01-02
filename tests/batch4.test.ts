@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Floorplan } from '../src/lib/floorplan';
 import { CATALOG, furnitureParts, placeFurniture, type Furniture } from '../src/lib/furniture';
 import { addItem, moveRoom } from '../src/lib/planEdit';
-import { elevation } from '../src/lib/elevation';
 import { houseModel } from '../src/lib/houseModel';
 import { OVER_DOOR } from '../src/lib/openings';
 
@@ -42,28 +41,6 @@ describe('moving a room', () => {
     expect(q.levels[0].stairs![0].at).toEqual([2, 0.5]);
     expect(q.furniture[0].at).toEqual([3, 1]);
     expect(q.furniture[1].at).toEqual([9, 9]);
-  });
-});
-
-describe('elevations', () => {
-  it('shows the walls facing a side, from outside and inside', () => {
-    const p = plan();
-    const out = elevation(p, 'top');
-    expect(out.empty).toBe(false);
-    expect(out.x1 - out.x0).toBeCloseTo(4, 6);
-    expect(out.y1).toBeCloseTo(2.6, 6);
-    const left = elevation(p, 'left', 0, 0);
-    expect(left.x1 - left.x0).toBeCloseTo(3, 6);
-  });
-  it('draws the room\'s furniture in front of its wall, lifted pieces off the floor', () => {
-    const cab = CATALOG.find((c) => c.id === 'wallcab')!;
-    const p = { ...plan(), furniture: [placeFurniture(cab, 0, [2, 0.3])] };
-    const el = elevation(p, 'top', 0, 0);
-    const parts = el.shapes.filter((s) => s.kind === 'part');
-    expect(parts.length).toBeGreaterThan(0);
-    expect(Math.min(...parts.flatMap((s) => s.pts.map((q) => q[1])))).toBeGreaterThan(1.4);
-    // drawn after (over) the wall
-    expect(el.shapes.findIndex((s) => s.kind === 'part')).toBeGreaterThan(el.shapes.findIndex((s) => s.kind === 'wall'));
   });
 });
 

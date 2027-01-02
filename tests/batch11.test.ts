@@ -10,13 +10,14 @@ const piece = (name: string) => {
 };
 
 describe('countertop sink', () => {
-  it('sits at counter height with a basin and a tap, and the tap can change', () => {
+  it('sits at counter height with a basin and its drain (no tap: you add your own)', () => {
     const f = piece('Countertop sink');
     expect(f.lift).toBeCloseTo(0.9);
     expect(TAPPED).toContain('basin');
     const parts = furnitureParts(f);
     expect(parts.filter((p) => p.kind === 'lathe')).toHaveLength(1);
-    expect(parts.filter((p) => p.metal).length).toBeGreaterThan(2);
+    // only the drain is metal: no tap
+    expect(parts.filter((p) => p.metal)).toHaveLength(1);
     const e = extent(f);
     expect(e.min[1]).toBeGreaterThanOrEqual(-0.01);
   });

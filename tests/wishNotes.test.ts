@@ -54,3 +54,18 @@ describe('the shared house', () => {
     expect(back.plan.furniture.map((x) => x.id)).toEqual(['f', 'g']);
   });
 });
+
+describe('sinks come without a tap (to add your own)', async () => {
+  const { CATALOG, furnitureParts } = await import('../src/lib/furniture');
+  it.each(['sink', 'vanity', 'basin'])('%s', (id) => {
+    const t = CATALOG.find((c) => c.id === id)!;
+    const parts = furnitureParts({ ...t, size: t.size } as never);
+    const h = t.size[1];
+    // nothing stands up above the basin's rim (a tap would), and no curved gooseneck
+    const rim = id === 'vanity' ? h + 0.135 : id === 'basin' ? Math.min(0.16, h * 0.5) + 0.01 : h + 0.01;
+    expect(parts.some((p) => p.kind === 'torus')).toBe(false);
+    // (plates lie turned flat, their height along another axis: left out)
+    expect(Math.max(...parts.filter((p) => !p.rot).map((p) => p.c[1] + p.s[1] / 2))).toBeLessThanOrEqual(rim);
+  });
+  it('the curved-tap bathroom sink is gone from the catalogue', () => expect(CATALOG.some((c) => c.id === 'vanitycurved')).toBe(false));
+});
