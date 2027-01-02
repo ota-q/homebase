@@ -109,6 +109,7 @@ export function IkeaPiece({ f, glow = false }: { f: Furniture; glow?: boolean })
         // metal reflects the room (dimmer at night); wood, cloth and plastic only a little, so lamps and the sun shape them
         const metal = (y.userData.metal as number | undefined) ?? 1;
         y.envMapIntensity = (0.12 + 0.6 * day) * (0.15 + 0.85 * metal);
+        y.userData.ownEnv = true;
       }
     });
   }, [root, glow, day, f.tinted, f.color, f.glowParts, f.lightColor]);

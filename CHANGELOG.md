@@ -2,7 +2,7 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
-## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges
+## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges; metal that follows the light
 
 ### Added
 
@@ -12,6 +12,7 @@ Everything that has changed in Homebase, newest first. Each release lists what y
 ### Changed
 
 - **Softer stairs.** Treads have rounded edges, their noses just over the step below, and the handrails are rounded: the wooden one has softened edges, the metal one is round.
+- **Metal that follows the light.** Door handles, metal doors, rails, chrome, faucets, cabinet pulls and glass no longer shine by themselves in a dark room. Their reflection is turned down with the daylight, so at night they're as dark as the room, lit only by lamps.
 - **Bars stand on a board.** On solid stairs, the bars of a Bars or Wood & bars railing now stand on a board up the side of the steps, in the stairs' own finish, every bar the same length, instead of each standing on the corner of a step. On open stairs they stand on the stringer.
 
 ## 1.0.0 · 2027-01-02: Your own models, kept privately; the version at a glance

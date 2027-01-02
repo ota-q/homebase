@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { kelvinToRGB } from '../lib/kelvin';
 import { sunFor } from '../lib/sun';
 import { sunAt, today } from '../lib/site';
@@ -14,6 +14,39 @@ import { useTool } from '../store/useTool';
 const kColor = (k: number) => new THREE.Color().setRGB(...kelvinToRGB(k), THREE.SRGBColorSpace);
 // a neutral, cool dark backdrop that lifts a little by day
 const NIGHT = new THREE.Color(0x07080a), DAY = new THREE.Color(0x1b1e23);
+
+/** How strongly shiny things reflect the made-up studio room, by how light it is outside. */
+export const envDim = (day: number) => 0.1 + 0.9 * Math.max(0, Math.min(1, day));
+
+/**
+ * Metal and glass (door handles, rails, chrome, faucets, glass) reflect a made-up bright room, which by itself
+ * would make them glow in a dark house. Here every such material in the scene has that reflection turned down
+ * with the daylight, whatever it was given (its own strength kept, and taken again if it's changed). Models
+ * that already follow the daylight themselves (`userData.ownEnv`) are left as they are.
+ */
+export function EnvDaylight() {
+  const dim = envDim(useDaylight()), scene = useThree((s) => s.scene);
+  const last = useRef({ dim: -1, n: 0 });
+  useFrame(() => {
+    const l = last.current;
+    // when the light changes at once; otherwise now and then, for pieces and parts added since
+    if (l.dim === dim && ++l.n % 30) return;
+    l.dim = dim;
+    scene.traverse((o) => {
+      const mats = (o as THREE.Mesh).material;
+      if (!mats) return;
+      for (const m of Array.isArray(mats) ? mats : [mats]) {
+        const x = m as THREE.MeshStandardMaterial;
+        if (!x.envMap || x.userData.ownEnv) continue;
+        // a strength other than the one set here came from the material itself: that's its own
+        if (x.userData.envSet !== x.envMapIntensity) x.userData.envBase = x.envMapIntensity;
+        x.envMapIntensity = (x.userData.envBase as number) * dim;
+        x.userData.envSet = x.envMapIntensity;
+      }
+    });
+  });
+  return null;
+}
 
 /** How light it is outside, 0 (night) to 1 (midday): what the sky fill and reflections follow. */
 export function useDaylight(): number {

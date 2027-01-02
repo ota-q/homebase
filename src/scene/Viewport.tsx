@@ -38,7 +38,7 @@ import { useStitch } from '../store/useStitch';
 import { useTool, ACTION_TOOLS } from '../store/useTool';
 import { armedType } from '../store/useIkea';
 import { Cutaway } from './Cutaway';
-import { Lighting } from './Lighting';
+import { EnvDaylight, Lighting } from './Lighting';
 import { FirstDraw, ShaderWarmup } from './FirstDraw';
 import { ShadowBudget } from './ShadowBudget';
 import { ScanModel } from './ScanModel';
@@ -1219,6 +1219,7 @@ export function Viewport({ onMessage }: { onMessage: (m: string) => void }) {
     >
       <Cutaway height={cutaway} />
       <Lighting target={target} />
+      <EnvDaylight />
       <ShareCamera />
       <ShadowBudget />
       <FirstDraw />
