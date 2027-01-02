@@ -1,3 +1,4 @@
+import { VIEW_ONLY } from '../lib/shareHouse';
 import { useEffect, useState } from 'react';
 import { Tip } from './Tips';
 import { formatHour } from '../lib/sun';
@@ -407,14 +408,15 @@ export function SunControls() {
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
         <output>{formatHour(v.timeOfDay)}</output>
       </div>
-      {!v.site && (
+      {!v.site && !VIEW_ONLY && (
         <div className="row">
           <label htmlFor="dir">Sun from</label>
           <input id="dir" type="range" min={0} max={360} value={v.sunAzimuth} onChange={(e) => v.set({ sunAzimuth: +e.target.value })} />
           <output>{v.sunAzimuth}°</output>
         </div>
       )}
-      <SiteControls />
+      {/* the shared house: only the time; where the home is stays the owner's */}
+      {!VIEW_ONLY && <SiteControls />}
     </>
   );
 }

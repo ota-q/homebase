@@ -2,6 +2,16 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.2.0 · 2027-01-02: The version while it loads; a simpler shared view
+
+### Added
+
+- **The version on the loading screen.** Under the progress bar while the house is being drawn, so you can tell straight away that you're on the latest version without waiting for the house.
+
+### Changed
+
+- **A simpler shared house (the `?house` link).** It always shows the clean house in 3D, with see-through walls to start (quickest to draw, and every room shows at once). The Plan and Elevation modes, the Scans / Clean / Both choice and the "Hide scan" option are gone, and so are the sun direction and location settings: the View panel has just the cutaway, walls, ceilings, grid, room tags and the time of day.
+
 ## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges; notes from cards; doors on the wishlist; a shorter, steadier side panel
 
 ### Added

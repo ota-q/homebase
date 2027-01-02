@@ -2,6 +2,7 @@ import { levelName } from '../../lib/planSvg';
 import { Tip, TipButton } from '../Tips';
 import type { Side } from '../../lib/floorplan';
 import { usePlan } from '../../store/usePlan';
+import { VIEW_ONLY } from '../../lib/shareHouse';
 import { SunControls } from '../LightingPanel';
 import { useView, type Display, type ViewMode } from '../../store/useView';
 
@@ -22,12 +23,14 @@ export function ViewPanel() {
   return (
     <section>
       <h2>View<TipButton /></h2>
+      {!VIEW_ONLY && <>
       <div className="seg seg3" role="tablist" aria-label="View mode">
         {MODES.map(([m, label]) => (
           <button key={m} role="tab" className={mode === m ? 'active' : ''} aria-selected={mode === m} disabled={m !== '3d' && !plan} onClick={() => pick(m)}>{label}</button>
         ))}
       </div>
       {!plan && <p className="note">Plan and elevation need a floor plan: make one from your scans, or start a blank one, in Settings.</p>}
+      </>}
 
       {mode === 'plan' && plan && (
         <>
@@ -65,6 +68,7 @@ export function ViewPanel() {
       {mode === '3d' && (
         <>
           <Tip>Drag to look around; hold a piece of furniture a moment, then drag to move it (a quick drag on it turns the view). Two fingers (or right-drag) pan; pinch or scroll to zoom.</Tip>
+          {!VIEW_ONLY && <>
           <div className="seglabel">Show</div>
           <div className="seg seg3" role="group" aria-label="Show in 3D">
             {VIEWS.map(([v, label]) => (
@@ -73,6 +77,7 @@ export function ViewPanel() {
           </div>
           {!plan && <Tip>Clean is the house rebuilt from the floor plan, without the scans.</Tip>}
           <label className="check"><input type="checkbox" checked={trimScans} onChange={(e) => set({ trimScans: e.target.checked })} /> Hide scan outside the plan</label>
+          </>}
           <div className="row">
             <label htmlFor="cut">Cutaway</label>
             <input id="cut" type="range" min={0.5} max={8} step={0.05} value={cutaway} onChange={(e) => set({ cutaway: +e.target.value })} />
@@ -104,7 +109,7 @@ export function ViewPanel() {
       )}
       {mode === '3d' && (
         <>
-          <div className="seglabel" style={{ marginTop: 12 }}>Sun and time</div>
+          <div className="seglabel" style={{ marginTop: 12 }}>{VIEW_ONLY ? 'Time of day' : 'Sun and time'}</div>
           <SunControls />
         </>
       )}

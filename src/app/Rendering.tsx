@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { BOOT_STEPS, useBoot } from '../scene/FirstDraw';
+import { BUILD, VERSION } from './VersionTag';
 
 /**
  * The screen shown while the house is first drawn: a house drawing itself in lines, and what's being done. It
@@ -35,6 +36,8 @@ export function Rendering() {
       <div className="title">Rendering your home</div>
       <div className="step">{BOOT_STEPS[Math.min(step, BOOT_STEPS.length - 1)]}…</div>
       <div className="bar"><i style={{ width: `${Math.round(8 + share * 92)}%` }} /></div>
+      {/* which version is loading, to see straight away it's the right one */}
+      <div className="ver">v{VERSION}{BUILD ? ` · ${BUILD}` : ''}</div>
     </div>
   );
 }
