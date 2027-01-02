@@ -41,7 +41,9 @@ describe('clean house model', () => {
     let p = addLevel(base(), 2.7);
     p = addStair(p, 0, [2, 1.5]).plan;
     const steps = houseModel(p).solids.filter((s) => s.m === 'stair');
-    expect(steps.length).toBe(15);
+    // each step: the block down to the floor, and a tread on it with rounded edges
+    expect(steps.length).toBe(30);
+    expect(steps.filter((s) => s.round).length).toBe(15);
     expect(Math.max(...steps.map((s) => s.c[1] + s.s[1] / 2))).toBeCloseTo(2.7, 6);
   });
 

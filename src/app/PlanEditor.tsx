@@ -17,7 +17,7 @@ import { usePresets } from '../store/usePresets';
 import { useIkea } from '../store/useIkea';
 import { STAIR_ENTRIES, type Furniture } from '../lib/furniture';
 import { HOLD_MS, snapToGrid } from '../lib/furnitureMove';
-import { StairOptions } from './StairOptions';
+import { StairOptions, StairSize } from './StairOptions';
 import { inOrder, runBetween, straighten } from '../lib/wallRun';
 import { NumberField } from './NumberField';
 import { ItemEditor } from './ItemEditor';
@@ -183,7 +183,7 @@ export function PlanEditor() {
       for (const v of [...sel.corners].sort((a, b) => b - a)) next = deleteVertex(next, sel.ref, v);
       commit(next);
     } else if (sel.kind === 'item') commit(deleteItem(plan, level, sel.id));
-    else if (sel.kind === 'stair') commit(deleteStair(plan, level, sel.id));
+    else if (sel.kind === 'stair') { if (!plan.levels[level]?.stairs?.find((x) => x.id === sel.id)?.locked) commit(deleteStair(plan, level, sel.id)); }
     else if (sel.kind === 'zone') commit(deleteZone(plan, level, sel.id));
     else if (sel.kind === 'vertex') commit(deleteVertex(plan, sel.ref, sel.i));
     else if (sel.kind === 'edge') {
@@ -257,8 +257,9 @@ export function PlanEditor() {
         setSel({ kind: kind === 'i' ? 'item' : 'stair', id });
         drag.current = kind === 'i'
           ? (itemLocked(plan, level, id) ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false } : { kind: 'item', id, base: plan, moved: false, sx: p.x, sy: p.y })
+          : plan.levels[level]?.stairs?.find((x) => x.id === id)?.locked ? { kind: 'pan', sx: p.x, sy: p.y, view, moved: false }
           : { kind: 'stair', id, base: plan, start: toWorld(p.x, p.y), moved: false, sx: p.x, sy: p.y, t0: e.timeStamp };
-        if (kind === 's') holdCue(e.currentTarget as SVGSVGElement);
+        if (kind === 's' && drag.current.kind === 'stair') holdCue(e.currentTarget as SVGSVGElement);
         return;
       }
       const ref: LoopRef = { level, room: +room, loop: +loop };
@@ -736,22 +737,19 @@ function Sheet({ plan, sel, level, onChange, onDelete, onDeleteLevel, onSelect, 
     return (
       <div className="esheet"><TipButton />
         <div className="row">
+          <LockToggle locked={!!st.locked} name="the stairs" onToggle={() => up({ locked: st.locked ? undefined : true })} />
           <b>Stairs</b><span className="mute">{steps} steps of {((st.rise / steps) * 100).toFixed(0)} cm{st.auto ? ' · found in the scans' : ''}</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => onSelect(null)}>Close</button>
         </div>
-        <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
-          <NumberField label="Width" value={st.width} onCommit={(v) => up({ width: Math.max(0.4, v) })} />
-          <NumberField label="Length" value={st.length} onCommit={(v) => up({ length: Math.max(0.5, v) })} />
-          <NumberField label="Climbs" value={st.rise} onCommit={(v) => up({ rise: Math.max(0.2, v) })} />
-        </div>
+        <StairSize plan={plan} level={level} stair={st} onChange={onChange} />
         <div className="row" style={{ marginTop: 6 }}>
-          <button onClick={() => up({ angle: st.angle + Math.PI / 2 })}>Turn 90°</button>
-          <button onClick={() => up({ angle: st.angle + Math.PI })}>Flip</button>
+          <button disabled={!!st.locked} onClick={() => up({ angle: st.angle + Math.PI / 2 })}>Turn 90°</button>
+          <button disabled={!!st.locked} onClick={() => up({ angle: st.angle + Math.PI })}>Flip</button>
           <button onClick={onDelete}>Delete</button>
         </div>
         <StairOptions plan={plan} level={level} stair={st} onChange={onChange} />
-        <Tip>Drag the stairs to move them. The arrow points up.</Tip>
+        <Tip>{st.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : 'Drag the stairs to move them. The arrow points up.'}</Tip>
       </div>
     );
   }

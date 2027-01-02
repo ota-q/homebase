@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { MirrorGlass } from './MirrorGlass';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Floorplan, Pt, WallLook } from '../lib/floorplan';
 import { lookKey, wallTexture } from './wallTextures';
 import { FLOOR_TYPES } from '../lib/floors';
@@ -34,6 +35,12 @@ const LOOK: Record<Material, THREE.MeshStandardMaterialParameters> = {
 /** Depth of a floor's finish layer, m (half an inch): only this much of a floor takes its wood, tile or carpet. */
 const INLAY = 0.0127;
 const SURFACE: Record<Surface['kind'], string> = { floor: '#bfae96', slab: '#bfae96', deck: '#8d7f70', ceiling: '#f3f3f4', zone: '#bfae96' };
+
+/** A box with its edges rounded off by `r`; indexed like the boxes it's merged with. */
+function roundedPart(s: [number, number, number], r: number) {
+  const g = new RoundedBoxGeometry(s[0], s[1], s[2], 2, Math.max(0.001, Math.min(r, Math.min(...s) / 2 - 1e-3)));
+  return g.index ? g : mergeVertices(g);
+}
 
 /** A cylinder filling a box of size `s`, its axis along the box's x or z (door handles). */
 function roundPart(axis: 'x' | 'z', s: [number, number, number]) {
@@ -82,7 +89,7 @@ export function CleanModel({ plan, faded = false, seeThrough = false, near }: { 
     const byMat = new Map<string, THREE.BufferGeometry[]>(), looks = new Map<string, WallLook>();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (const s of solids) {
-      const g = s.poly ? prismPart(s.poly, s.s[1]) : s.cyl ? roundPart(s.cyl, s.s) : new THREE.BoxGeometry(...s.s);
+      const g = s.poly ? prismPart(s.poly, s.s[1]) : s.cyl ? roundPart(s.cyl, s.s) : s.round ? roundedPart(s.s, s.round) : new THREE.BoxGeometry(...s.s);
       g.applyMatrix4(m.compose(new THREE.Vector3(...s.c), q.setFromEuler(e.set(0, s.ry, s.rz ?? 0, 'YZX')), new THREE.Vector3(1, 1, 1)));
       let key = s.m + '|' + (s.color ?? '');
       if (s.look) {

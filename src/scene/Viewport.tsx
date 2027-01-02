@@ -12,7 +12,8 @@ import { landsWhere, onItem, addItem, addStair, deleteItem, deleteStair, edgeLen
 import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItem, type WallItemKind } from '../lib/openings';
 import { NumberField } from '../app/NumberField';
 import { WALL } from '../lib/houseModel';
-import { onStair } from '../lib/stairs';
+import { onStair, stepCount } from '../lib/stairs';
+import { StairOptions, StairSize } from '../app/StairOptions';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
 import type { Stair } from '../lib/openings';
 import { labelPoint } from '../lib/planSvg';
@@ -206,6 +207,8 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       const f = (plan.furniture ?? []).find((x) => x.id === o?.userData.furnitureId);
       if (!f) {
         const hitSt = first && !o && isStairPart(first.object) ? stairAt(plan, first.point) : undefined;
+        // locked stairs stay put: a tap picks them, a drag turns the view
+        if (hitSt && hitSt.st.locked) { useTool.getState().set({ stair: { level: hitSt.level, id: hitSt.st.id }, selected: undefined }); return; }
         if (hitSt) holdThen(ev, () => dragStair(ev, plan, hitSt, controls));
         return;
       }
@@ -503,6 +506,8 @@ function StairLayer({ plan }: { plan: Plan }) {
       if (el.closest('input, textarea, select, [contenteditable]')) return;
       const p = usePlan.getState().plan;
       if (!p) return;
+      // locked: no moving, turning or deleting from the keys
+      if (st.locked && (e.key === 'Delete' || e.key === 'Backspace' || e.key.startsWith('Arrow') || ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey))) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         usePlan.getState().change(deleteStair(p, sel.level, st.id));
@@ -524,18 +529,34 @@ function StairLayer({ plan }: { plan: Plan }) {
 }
 
 function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st: Stair; leaving?: boolean }) {
-  const change = usePlan((s) => s.change);
+  const change = usePlan((s) => s.change), units = useView((s) => s.units);
   const set = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch));
-  const y = (plan.levels[level]?.y ?? 0) + st.rise + 0.35;
+  const [more, setMore] = useState(false);
+  const n = stepCount(st.rise), L = (m: number) => fmtLen(m, units);
+  const y = (plan.levels[level]?.y ?? 0) + st.rise * 0.75;
   return (
-    <Html position={[st.at[0], y, st.at[1]]} center zIndexRange={[20, 0]}>
-      <div className={'chip3d' + (leaving ? ' out' : '')} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-        <span>Stairs</span>
-        <button aria-label="Turn stairs left 90°" onClick={() => set({ angle: st.angle - Math.PI / 2 })}>⟲</button>
-        <button aria-label="Turn stairs right 90°" onClick={() => set({ angle: st.angle + Math.PI / 2 })}>⟳</button>
-        <button aria-label="Flip stairs" onClick={() => set(st.turn ? { turn: st.turn === 'left' ? 'right' : 'left' } : { angle: st.angle + Math.PI })}>Flip</button>
-        <button aria-label="Delete stairs" onClick={() => { change(deleteStair(plan, level, st.id)); useTool.getState().set({ stair: undefined }); }}>Delete</button>
-      </div>
+    <Html position={[st.at[0], y, st.at[1]]} zIndexRange={[20, 0]}>
+      <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(st.width, st.length) * 20)}><Tips>
+        <div className="row"><LockToggle locked={!!st.locked} name="the stairs" onToggle={() => set({ locked: st.locked ? undefined : true })} /><b>Stairs</b><TipButton /><span className="mute">{n} steps</span></div>
+        <dl>
+          <dt>Size</dt><dd>{L(st.width)} × {L(st.length)} · climbs {L(st.rise)}</dd>
+          <dt>Each step</dt><dd>{L(st.rise / n)} up</dd>
+        </dl>
+        <div className="row">
+          <button aria-label="Turn stairs left 90°" disabled={!!st.locked} onClick={() => set({ angle: st.angle - Math.PI / 2 })}>⟲</button>
+          <button aria-label="Turn stairs right 90°" disabled={!!st.locked} onClick={() => set({ angle: st.angle + Math.PI / 2 })}>⟳</button>
+          <button aria-label="Flip stairs" disabled={!!st.locked} onClick={() => set(st.turn ? { turn: st.turn === 'left' ? 'right' : 'left' } : { angle: st.angle + Math.PI })}>Flip</button>
+          <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'Edit'}</button>
+          <button aria-label="Delete stairs" onClick={() => { change(deleteStair(plan, level, st.id)); useTool.getState().set({ stair: undefined }); }}>Delete</button>
+        </div>
+        {more && (
+          <div className="cardopts">
+            <StairSize plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
+            <StairOptions plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
+          </div>
+        )}
+        <Tip>{st.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : 'Hold it a moment, then drag to move it, or use the arrow keys. R turns it.'}</Tip>
+      </Tips></Card3D>
     </Html>
   );
 }

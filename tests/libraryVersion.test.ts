@@ -113,3 +113,26 @@ describe('a glass door frame', () => {
     expect(glassW(0.15)).toBeCloseTo(glassW() - 0.18, 2);
   });
 });
+
+describe('stair railings', () => {
+  const stairPlan = (style: 'solid' | 'open', railing: 'bars' | 'woodbars'): Floorplan => ({ angle: 0, levels: [
+    { y: 0, height: 2.7, rooms: [room(0, 4)], stairs: [{ id: 's', at: [2, 1.5], width: 0.9, length: 3, angle: 0, rise: 2.7, style, railing, wall: 'none' }] },
+    { y: 2.7, height: 2.6, rooms: [room(0, 4)] },
+  ] } as Floorplan);
+  it('stand on a board up the side of solid stairs, every bar the same length', () => {
+    const solids = houseModel(stairPlan('solid', 'woodbars')).solids;
+    const bars = solids.filter((s) => s.m === 'rail' && s.s[0] < 0.02);
+    const lengths = new Set(bars.map((b) => b.s[1].toFixed(3)));
+    expect(bars.length).toBeGreaterThan(20);
+    expect(lengths.size).toBe(1);
+    // the board: one per side, sloping, in the stairs' own finish
+    expect(solids.filter((s) => s.m === 'stair' && s.rz && s.s[2] === 0.04)).toHaveLength(2);
+  });
+  it('have a rounded handrail, and rounded treads', () => {
+    const solids = houseModel(stairPlan('open', 'woodbars')).solids;
+    expect(solids.find((s) => s.m === 'doorWood')?.round).toBeGreaterThan(0);
+    expect(solids.filter((s) => s.m === 'stair' && !s.rz).every((s) => s.round)).toBe(true);
+    const metal = houseModel(stairPlan('open', 'bars')).solids.find((s) => s.m === 'rail' && s.s[0] > 1);
+    expect(metal?.cyl).toBe('x');
+  });
+});

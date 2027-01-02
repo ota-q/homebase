@@ -2,6 +2,18 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.1.0 · 2027-01-02: Stairs with a card, a lock and softer edges
+
+### Added
+
+- **A card for stairs.** Tap a flight in 3D for a card like a piece of furniture's: its size and steps, turn and flip, Delete, and **Edit** for everything else (width, length, how high it climbs, shape, style, finish, railing and colours).
+- **Lock stairs in place.** The padlock on the stairs' card (in 3D, in the Furniture tab and on the plan) keeps them where they are: they can't be dragged, nudged with the arrow keys, turned, resized or deleted with the Delete key. Their look can still change.
+
+### Changed
+
+- **Softer stairs.** Treads have rounded edges, their noses just over the step below, and the handrails are rounded: the wooden one has softened edges, the metal one is round.
+- **Bars stand on a board.** On solid stairs, the bars of a Bars or Wood & bars railing now stand on a board up the side of the steps, in the stairs' own finish, every bar the same length, instead of each standing on the corner of a step. On open stairs they stand on the stringer.
+
 ## 1.0.0 · 2027-01-02: Your own models, kept privately; the version at a glance
 
 ### Added

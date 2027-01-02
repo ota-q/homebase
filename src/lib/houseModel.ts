@@ -12,7 +12,7 @@ import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, 
 export type Material = 'wall' | 'trim' | 'glass' | 'frosted' | 'frame' | 'door' | 'doorWood' | 'doorMetal' | 'mirror' | 'rail' | 'hardware' | 'keyhole' | 'stair' | 'stairConcrete' | 'stairWhite' | 'stairBlack';
 
 /** A box: centre (world), size (along its own x, y, z), tilted `rz` (its x end up) and then turned `ry` around the vertical. `color` repaints it. */
-export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a prism: this footprint (x/z about c) from the bottom of its box to the top, in place of the box */ poly?: Pt[]; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
+export interface Solid { c: [number, number, number]; s: [number, number, number]; ry: number; rz?: number; /** a prism: this footprint (x/z about c) from the bottom of its box to the top, in place of the box */ poly?: Pt[]; /** a cylinder, its axis along its local x or z, `s` its box */ cyl?: 'x' | 'z'; /** its edges rounded off this much, m */ round?: number; m: Material; color?: string; /** a wall's facing, other than paint */ look?: WallLook; /** mirrors: which way (local ±z) faces the room */ face?: 1 | -1; /** the wall it's part of (see WallEdge) */ edge?: string }
 
 /** One wall of a room, as drawn: from a to b along the room's outline, `out` the way out of the room, from y0 up to y1. */
 export interface WallEdge { key: string; a: Pt; b: Pt; out: Pt; y0: number; y1: number }
@@ -564,10 +564,14 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
     const base = yL + f.y0, L = f.length, slope = Math.hypot(Math.max(0, L - run), rise - r), pitch = Math.atan2(rise - r, Math.max(1e-3, L - run));
     for (let k = 0; k < n; k++) {
       const along = -L / 2 + (k + 0.5) * run, top = base + (k + 1) * r;
-      if (style === 'solid') out.push({ c: at(along, 0, (yL + top) / 2), s: [run, top - yL, f.width], ry, m });
-      else {
+      if (style === 'solid') {
+        // the step down to the floor, and on it a tread with softened edges, its nose just over the step below
+        const cap = 0.035;
+        out.push({ c: at(along, 0, (yL + top - cap) / 2), s: [run, top - cap - yL, f.width], ry, m });
+        out.push({ c: at(along - 0.01, 0, top - cap / 2), s: [run + 0.02, cap, f.width + 0.006], ry, m, round: 0.012 });
+      } else {
         const t = style === 'floating' ? 0.07 : 0.045;
-        out.push({ c: at(along, 0, top - t / 2), s: [run + 0.03, t, style === 'open' ? f.width - 0.1 : f.width], ry, m });
+        out.push({ c: at(along, 0, top - t / 2), s: [run + 0.03, t, style === 'open' ? f.width - 0.1 : f.width], ry, m, round: 0.012 });
       }
     }
     if (style === 'open') {
@@ -584,7 +588,20 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
       if (turnSide && fi === 1 && side === -turnSide) continue;
       // fewer than 3 steps below the landing: no railing on either side of that short flight
       if (turnSide && fi === 0 && n < 3) continue;
-      const off = side * (f.width / 2 - 0.02), mid = base + (rise + r) / 2;
+      const mid = base + (rise + r) / 2, tan = Math.tan(pitch), cos = Math.cos(pitch);
+      const barred = railing === 'bars' || railing === 'woodbars';
+      // on solid stairs, bars stand on a board up the side of the steps (a closed stringer), its top a little over
+      // the treads' noses; on open stairs, on the stringer; floating treads, each on its own tread
+      const board = barred && style === 'solid';
+      const off = side * (board ? f.width / 2 + 0.02 : f.width / 2 - 0.02);
+      const nose = (along: number) => mid + r / 2 + along * tan;
+      if (board) {
+        // from the first step (its lower corner at the foot of the stairs, not out in front) to the floor above
+        const h = 0.2, a0 = -L / 2 + Math.min(h * Math.sin(pitch), run / 2 - 0.01), a1 = L / 2 - run, c = (a0 + a1) / 2;
+        out.push({ c: at(c, off, nose(c) + 0.06 - h / 2 / cos), s: [(a1 - a0) / cos, h, 0.04], ry, rz: pitch, m, round: 0.008 });
+      }
+      /** where a bar starts: on the board, on the stringer, or else on the tread it's over */
+      const footAt = (along: number, step: number) => board ? nose(along) + 0.06 : style === 'open' ? mid - 0.12 + 0.125 / cos + along * tan : base + (step + 1) * r;
       if (railing === 'glass' || railing === 'frosted') {
         // one pane, or several along the flight with a small gap between, each tilted with the stairs
         const S = slope + run, n = Math.max(1, Math.round(st.panes ?? 1));
@@ -598,10 +615,12 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
         const gap = Math.max(0.04, st.barGap ?? BAR_GAP), count = Math.max(2, Math.round(L / gap));
         for (let k = 0; k <= count; k++) {
           const along = -L / 2 + run / 2 + ((L - run) * k) / count, step = Math.min(n - 1, Math.max(0, Math.floor((along + L / 2) / run)));
-          const foot = base + (step + 1) * r, head = base + r + (rise - r) * ((along + L / 2 - run / 2) / Math.max(1e-3, L - run)) + 0.9;
+          // up to the underside of the handrail
+          const foot = footAt(along, step), head = mid + 0.925 + along * tan - 0.025 / cos;
           solids.push({ c: at(along, off, (foot + head) / 2), s: [0.018, head - foot, 0.018], ry, m: 'rail', color: BAR_BLACK });
         }
-        solids.push({ c: at(0, off, mid + 0.925), s: [slope + run, 0.05, 0.07], ry, rz: pitch, m: 'doorWood' });
+        // the handrail, its edges rounded for the hand
+        solids.push({ c: at(0, off, mid + 0.925), s: [slope + run, 0.05, 0.07], ry, rz: pitch, m: 'doorWood', round: 0.018 });
         continue;
       }
       else if (railing === 'bars') {
@@ -609,11 +628,11 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
         const gap = Math.max(0.04, st.barGap ?? BAR_GAP), count = Math.max(2, Math.round(L / gap));
         for (let k = 0; k <= count; k++) {
           const along = -L / 2 + run / 2 + ((L - run) * k) / count, step = Math.min(n - 1, Math.max(0, Math.floor((along + L / 2) / run)));
-          const foot = base + (step + 1) * r, head = base + r + (rise - r) * ((along + L / 2 - run / 2) / Math.max(1e-3, L - run)) + 0.9;
+          const foot = footAt(along, step), head = mid + 0.92 + along * tan - 0.02 / cos;
           out.push({ c: at(along, off, (foot + head) / 2), s: [0.018, head - foot, 0.018], ry, m: 'rail' });
         }
       } else for (let k = 0; k < n; k += 3) out.push({ c: at(-L / 2 + (k + 0.5) * run, off, base + (k + 1) * r + 0.45), s: [0.03, 0.9, 0.03], ry, m: 'rail' });
-      out.push({ c: at(0, off, mid + 0.92), s: [slope + run, 0.04, 0.04], ry, rz: pitch, m: 'rail' });
+      out.push({ c: at(0, off, mid + 0.92), s: [slope + run, 0.042, 0.042], ry, rz: pitch, m: 'rail', cyl: 'x' });
     }
   });
   const ld = shape.landing;
@@ -626,7 +645,7 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
     }
   } else if (ld) {
     const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
-    out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m });
+    out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m, ...(style === 'solid' ? {} : { round: 0.012 }) });
   }
 }
 

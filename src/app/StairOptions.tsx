@@ -3,6 +3,20 @@ import { hasWinders, landingSteps, stepCount } from '../lib/stairs';
 import { BAR_GAP, STAIR_FINISHES, STAIR_STYLES, type Stair, type StairFinish, type StairStyle } from '../lib/openings';
 import { updateStair } from '../lib/planEdit';
 import { stairRailColor } from '../lib/houseModel';
+import { NumberField } from './NumberField';
+
+/** A flight's size: width, length and how high it climbs (held while it's locked). */
+export function StairSize({ plan, level, stair, onChange }: { plan: Floorplan; level: number; stair: Stair; onChange: (p: Floorplan) => void }) {
+  const up = (patch: Partial<Stair>) => onChange(updateStair(plan, level, stair.id, patch));
+  if (stair.locked) return <p className="note">Locked: it stays where it is, at its size. Unlock it (the padlock) to move, turn or resize it.</p>;
+  return (
+    <div className="row" style={{ marginTop: 6, alignItems: 'flex-end' }}>
+      <NumberField label="Width" value={stair.width} onCommit={(v) => up({ width: Math.max(0.4, v) })} />
+      <NumberField label="Length" value={stair.length} onCommit={(v) => up({ length: Math.max(0.5, v) })} />
+      <NumberField label="Climbs" value={stair.rise} onCommit={(v) => up({ rise: Math.max(0.2, v) })} />
+    </div>
+  );
+}
 
 const RAILINGS = { glass: 'Glass', frosted: 'Frosted', bars: 'Bars', woodbars: 'Wood & bars', rail: 'Handrail', none: 'None' } as const;
 const TURNS = { straight: 'Straight', left: 'Turn left', right: 'Turn right' } as const;

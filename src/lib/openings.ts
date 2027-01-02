@@ -130,6 +130,8 @@ export interface Stair {
   color?: string;
   /** Paint for the railings and handrails; unset: the home's rail colour, or one that stands out from the treads. */
   railColor?: string;
+  /** Locked in place: it can't be dragged, nudged, turned or resized (its look can still change). */
+  locked?: boolean;
   auto?: boolean;
 }
 

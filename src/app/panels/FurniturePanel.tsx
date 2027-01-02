@@ -18,9 +18,9 @@ import { FINISHES } from '../../lib/finishes';
 import { deleteStair, updateStair } from '../../lib/planEdit';
 import { levelName } from '../../lib/planSvg';
 import { stepCount } from '../../lib/stairs';
-import { StairOptions } from '../StairOptions';
+import { StairOptions, StairSize } from '../StairOptions';
+import { LockToggle } from '../LockToggle';
 import { PieceOptions } from '../PieceOptions';
-import { NumberField } from '../NumberField';
 import { addLampKind, FIXTURE_KINDS, LightsList, SelectedLamp } from '../LightingPanel';
 import { LampThumb } from '../LampThumb';
 import { FIXTURES } from '../../lib/lamps';
@@ -221,24 +221,23 @@ export function FurniturePanel() {
   );
 }
 
-/** The selected stairs: size, turn, shape and look. */
+/** The selected stairs: size, turn, shape and look, and a lock. */
 function StairEditor({ plan, level, st }: { plan: Plan; level: number; st: Stair }) {
   const change = usePlan((s) => s.change), set = useTool((s) => s.set);
   const up = (patch: Partial<Stair>) => change(updateStair(plan, level, st.id, patch) as Plan);
   const n = stepCount(st.rise);
-  const field = (label: string, k: 'width' | 'length' | 'rise', min: number) => <NumberField label={label} value={st[k]} min={min} onCommit={(v) => up({ [k]: v })} />;
   return (
     <>
-      <div className="seglabel" style={{ marginTop: 14 }}>Selected: stairs · {n} steps of {((st.rise / n) * 100).toFixed(0)} cm</div>
-      <div className="row">{field('Width', 'width', 0.4)}{field('Length', 'length', 0.5)}{field('Climbs', 'rise', 0.2)}</div>
+      <div className="seglabel" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 6 }}><LockToggle locked={!!st.locked} name="the stairs" onToggle={() => up({ locked: st.locked ? undefined : true })} />Selected: stairs · {n} steps of {((st.rise / n) * 100).toFixed(0)} cm</div>
+      <StairSize plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
       <div className="btnrow">
-        <button className="pill" onClick={() => up({ angle: st.angle - Math.PI / 2 })}>⟲ 90°</button>
-        <button className="pill" onClick={() => up({ angle: st.angle + Math.PI / 2 })}>⟳ 90°</button>
-        <button className="pill" onClick={() => up(st.turn ? { turn: st.turn === 'left' ? 'right' : 'left' } : { angle: st.angle + Math.PI })}>Flip</button>
+        <button className="pill" disabled={!!st.locked} onClick={() => up({ angle: st.angle - Math.PI / 2 })}>⟲ 90°</button>
+        <button className="pill" disabled={!!st.locked} onClick={() => up({ angle: st.angle + Math.PI / 2 })}>⟳ 90°</button>
+        <button className="pill" disabled={!!st.locked} onClick={() => up(st.turn ? { turn: st.turn === 'left' ? 'right' : 'left' } : { angle: st.angle + Math.PI })}>Flip</button>
         <button className="pill" onClick={() => { change(deleteStair(plan, level, st.id) as Plan); set({ stair: undefined }); }}>Delete</button>
       </div>
       <StairOptions plan={plan} level={level} stair={st} onChange={(p) => change(p as Plan)} />
-      <Tip>Drag the stairs to move them, in 3D or on the plan. R turns them; Delete removes them.</Tip>
+      <Tip>{st.locked ? 'Locked: it stays where it is. Unlock it (the padlock) to move it.' : 'Drag the stairs to move them, in 3D or on the plan. R turns them; Delete removes them.'}</Tip>
     </>
   );
 }
