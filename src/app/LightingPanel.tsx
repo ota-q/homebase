@@ -404,7 +404,7 @@ export function SunControls() {
   return (
     <>
       <div className="row">
-        <label htmlFor="time">Time</label>
+        <label htmlFor="time" className={VIEW_ONLY ? 'sr' : undefined}>Time</label>
         <input id="time" type="range" min={0} max={24} step={0.25} value={v.timeOfDay} onChange={(e) => v.set({ timeOfDay: +e.target.value })} />
         <output>{formatHour(v.timeOfDay)}</output>
       </div>

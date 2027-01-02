@@ -109,8 +109,10 @@ export function ViewPanel() {
       )}
       {mode === '3d' && (
         <>
-          <div className="seglabel" style={{ marginTop: 12 }}>{VIEW_ONLY ? 'Time of day' : 'Sun and time'}</div>
-          <SunControls />
+          {VIEW_ONLY
+            // the shared house has only the time: on the same line as its heading
+            ? <div className="timeofday"><div className="seglabel">Time of day</div><SunControls /></div>
+            : <><div className="seglabel" style={{ marginTop: 12 }}>Sun and time</div><SunControls /></>}
         </>
       )}
     </section>

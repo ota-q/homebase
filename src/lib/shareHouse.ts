@@ -57,9 +57,27 @@ export function toBase64(text: string): string {
   return btoa(bin);
 }
 
-/** What goes in the file: the house, with where it is on the map only if asked. */
+/**
+ * The house without the wishlist: which pieces, lights and doors aren't bought yet stays in the owner's browser,
+ * so in the shared house they're just there, like everything else.
+ */
+export function withoutWishes(house: SharedHouse): SharedHouse {
+  const plan = house.plan as SharedHouse['plan'] & { furniture?: { wish?: boolean }[] };
+  const drop = <T extends { wish?: boolean }>(x: T): T => { if (!x.wish) return x; const { wish: _w, ...rest } = x; return rest as T; };
+  return {
+    ...house,
+    plan: {
+      ...plan,
+      levels: plan.levels.map((l) => ({ ...l, rooms: l.rooms.map((r) => (r.items ? { ...r, items: r.items.map(drop) } : r)) })),
+      ...(plan.furniture ? { furniture: plan.furniture.map(drop) } : {}),
+    },
+    ...(house.lamps ? { lamps: house.lamps.map(drop) } : {}),
+  };
+}
+
+/** What goes in the file: the house, with where it is on the map only if asked (and never the wishlist). */
 export function sharedFile(house: SharedHouse, withSite: boolean): string {
-  const { site, ...rest } = house;
+  const { site, ...rest } = withoutWishes(house);
   return JSON.stringify({ format: SHARE_FORMAT, version: 1, preset: withSite && site ? { ...rest, site } : rest });
 }
 
@@ -89,5 +107,6 @@ export async function loadShared(fetcher: typeof fetch = fetch): Promise<SharedH
   const res = await fetcher(`./house.json?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) return undefined;
   const data = (await res.json()) as { format?: string; preset?: SharedHouse };
-  return data.format === SHARE_FORMAT && data.preset?.plan?.levels ? data.preset : undefined;
+  // (a file published before the wishlist was left out still has it: dropped here too)
+  return data.format === SHARE_FORMAT && data.preset?.plan?.levels ? withoutWishes(data.preset) : undefined;
 }

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
-import { setZone, zoneAt } from '../lib/zones';
+import { inZone, setZone, zoneAt } from '../lib/zones';
 import { landsWhere, onItem, addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
 import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItem, type WallItemKind } from '../lib/openings';
 import { NumberField } from '../app/NumberField';
@@ -878,7 +878,11 @@ function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
       plan.levels.flatMap((l, li) =>
         l.rooms
           .filter((r) => r.name || r.kind === 'balcony')
-          .map((r, ri) => ({ key: `${li}-${ri}`, text: r.name || 'Balcony', at: labelPoint(r.outline, r.holes), y: l.y + 0.05 })),
+          .map((r, ri) => ({ key: `${li}-${ri}`, text: r.name || 'Balcony', at: labelPoint(r.outline, r.holes), y: l.y + 0.05 }))
+          // named floor zones too (an open-plan room split into kitchen, living room and so on), each in its middle;
+          // a room's own name gives way where it would sit in one of them
+          .filter((n) => !(l.zones ?? []).some((z) => z.name && inZone(z, n.at)))
+          .concat((l.zones ?? []).filter((z) => z.name).map((z) => ({ key: `${li}-z${z.id}`, text: z.name!, at: labelPoint(z.outline, []), y: l.y + 0.05 }))),
       ),
     [plan],
   );

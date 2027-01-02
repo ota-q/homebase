@@ -42,3 +42,15 @@ describe('a note stuck on a thing', () => {
     expect(noteAt(base, house, [])).toEqual([9, 9, 9]);
   });
 });
+
+describe('the shared house', () => {
+  it('never carries the wishlist', async () => {
+    const { sharedFile, withoutWishes } = await import('../src/lib/shareHouse');
+    const f = { id: 'f', name: 'Sofa', wish: true } as unknown as Furniture;
+    const house = { name: 'Home', plan: { ...plan(true), furniture: [f, { ...f, id: 'g', wish: undefined }] }, lamps: [{ id: 'l', wish: true } as unknown as Lamp] };
+    const out = sharedFile(house as never, false);
+    expect(out).not.toContain('"wish"');
+    const back = withoutWishes(house as never) as unknown as { plan: { furniture: Furniture[] } };
+    expect(back.plan.furniture.map((x) => x.id)).toEqual(['f', 'g']);
+  });
+});

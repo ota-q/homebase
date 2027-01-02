@@ -2,6 +2,17 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.3.0 · 2027-01-02: Zone names in 3D; the wishlist kept private
+
+### Added
+
+- **Zone names as room tags.** Named floor zones (a kitchen, a living room or a nook inside an open-plan room) get a name tag in 3D like a room does. A room's own tag gives way where it would sit inside one of its zones.
+
+### Changed
+
+- **The wishlist stays yours.** Publishing the house leaves out which pieces, lights and doors are on the wishlist, and the shared house (`?house`) shows them like everything else: solid, with no stars or sparkles. This also applies to a house published before this change.
+- **Time of day on one line in the shared house.** The slider sits beside its heading, without a separate "Time" label.
+
 ## 1.2.0 · 2027-01-02: The version while it loads; a simpler shared view
 
 ### Added
