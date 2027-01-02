@@ -2,6 +2,23 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.6.0 · 2027-01-02: Tags that stay on their floor; Upload in View; a tidier sidebar
+
+### Changed
+
+- **Room tags stay on their floor.** A tag is hidden while a floor or a solid ceiling is between it and you, so from above you see only the tags of the storey on top (and of rooms open to the sky, like a double-height living room or the balcony). Look in from the side and they all come back.
+- **Upload is part of View.** Adding and stitching scans moved to a **Scans** card under View, so there's one tab fewer.
+- **The sidebar reads in sections.** Cards sit a little further apart, and inside a card a fine line separates each section.
+- **Landing treads are rounded** like the rest of the steps: the pie-slice steps and the square landing have the same softened edges now (solid stairs get a rounded tread on top).
+
+### Fixed
+
+- **Cards no longer slide under the tool rail.** A card near the left edge stops beside the rail (and beside the side panel when it's open).
+
+### Removed
+
+- **"New doors and windows start at"** in Settings. A door or window's own **Use as default size** still sets the size new ones start at.
+
 ## 1.5.0 · 2027-01-02: Plan zoom that stays on the plan; no elevation; sinks without taps
 
 ### Changed

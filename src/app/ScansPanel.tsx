@@ -9,7 +9,7 @@ export function ScansPanel({ onMessage }: { onMessage: (m: string) => void }) {
 
   return (
     <section>
-      <h2>Upload<TipButton /></h2>
+      <h2>Scans<TipButton /></h2>
       <label className="pill filepick on">
         Add scans (.glb)
       <input

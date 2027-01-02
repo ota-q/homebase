@@ -6,14 +6,15 @@ import { NotesLayer } from './StickyNotes';
 import { useNotes } from '../store/useNotes';
 import { Tip, TipButton, Tips } from '../app/Tips';
 import * as THREE from 'three';
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { planMask } from '../lib/planMask';
 import { inZone, setZone, zoneAt } from '../lib/zones';
+import { covered } from '../lib/tagCover';
 import { landsWhere, onItem, addItem, addStair, deleteItem, deleteStair, edgeLength, findItem, paintWall, setWallLook, gridOrigin, inRoom, itemNear, itemOnRay, levelAt, loopOf, nearestWall, setRoom, updateItem, updateStair } from '../lib/planEdit';
 import { DOOR_SWING, ITEM_DEFAULTS, slideOf, type WallItem, type WallItemKind } from '../lib/openings';
 import { NumberField } from '../app/NumberField';
-import { WALL } from '../lib/houseModel';
+import { houseModel, WALL } from '../lib/houseModel';
 import { onStair, stepCount } from '../lib/stairs';
 import { StairOptions, StairSize } from '../app/StairOptions';
 import { toggleDoor, STAIR_ENTRIES } from '../lib/furniture';
@@ -641,7 +642,7 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
 
 /**
  * A card beside something in 3D. It sits to the right of its anchor, `gap` pixels out; when that would put any of it
- * outside the 3D view (zoomed in close, or near an edge) it slides back in, clear of the side panel too.
+ * outside the 3D view (zoomed in close, or near an edge) it slides back in, clear of the tool rail and side panel too.
  */
 function Card3D({ leaving, gap, children }: { leaving?: boolean; gap: number; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -653,8 +654,10 @@ function Card3D({ leaving, gap, children }: { leaving?: boolean; gap: number; ch
       const el = ref.current, canvas = document.querySelector('canvas');
       if (!el || !canvas) return;
       const r = el.getBoundingClientRect(), v = canvas.getBoundingClientRect(), m = 10;
-      const side = document.getElementById('side'), s = side && side.offsetParent ? side.getBoundingClientRect() : undefined;
-      const left = Math.max(v.left, s && s.right < v.left + v.width / 2 ? s.right : v.left) + m, right = v.right - m, top = v.top + m, bottom = v.bottom - m;
+      // clear of the tool rail, and of the side panel while it's showing (not tucked away)
+      const side = document.getElementById('side'), s = side && side.offsetParent && !side.classList.contains('hidden') ? side.getBoundingClientRect() : undefined;
+      const rail = document.querySelector('.rail')?.getBoundingClientRect();
+      const left = Math.max(v.left, rail && rail.right < v.left + v.width / 2 ? rail.right : v.left, s && s.right < v.left + v.width / 2 ? s.right : v.left) + m, right = v.right - m, top = v.top + m, bottom = v.bottom - m;
       // where the card would be without the shift
       const x = r.left - shift.current[0], y = r.top - shift.current[1];
       let dx = 0, dy = 0;
@@ -894,7 +897,7 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
   );
 }
 
-/** Room names (and "Balcony") floating just above each floor. */
+/** Room names (and "Balcony") floating just above each floor, hidden while a floor or ceiling is in the way. */
 function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
   const names = useMemo(
     () =>
@@ -909,11 +912,32 @@ function RoomNames({ plan, cutaway }: { plan: Plan }  & { cutaway: number }) {
       ),
     [plan],
   );
+  // what can hide a tag: the floors of the storeys above it, and solid ceilings (translucent ones show tags through),
+  // only where they're drawn (under the cutaway)
+  const ceilings = useView((s) => s.ceilings);
+  const surfaces = useMemo(() => houseModel(plan).surfaces, [plan]);
+  const covers = useMemo(
+    () => surfaces.filter((f) => f.y < cutaway && f.kind !== 'zone' && (f.kind !== 'ceiling' || ceilings === 'solid')),
+    [surfaces, cutaway, ceilings],
+  );
+  const shown = names.filter((n) => n.y < cutaway);
+  // hidden while something's in the way, looked at each frame as the view moves (straight on the tags' own
+  // elements: they're drawn apart from the scene, so a state change here would only show a frame later)
+  const camera = useThree((s) => s.camera);
+  useFrame(() => {
+    const c: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z];
+    for (const n of shown) {
+      const el = document.querySelector<HTMLElement>(`[data-tag="${n.key}"]`)?.parentElement;
+      if (!el) continue;
+      const hide = covered(c, [n.at[0], n.y + 0.1, n.at[1]], covers);
+      if ((el.style.visibility === 'hidden') !== hide) el.style.visibility = hide ? 'hidden' : '';
+    }
+  });
   return (
     <>
-      {names.filter((n) => n.y < cutaway).map((n) => (
+      {shown.map((n) => (
         <Html key={n.key} position={[n.at[0], n.y, n.at[1]]} center zIndexRange={[5, 0]} className="roomname">
-          {n.text}
+          <span data-tag={n.key}>{n.text}</span>
         </Html>
       ))}
     </>

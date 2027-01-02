@@ -640,15 +640,20 @@ function stairs(st: Stair, yL: number, solids: Solid[], lvl: PlanLevel, homeRail
   });
   const ld = shape.landing;
   if (shape.winders) {
-    // pie-slice steps round the corner, each a step up: solid to the floor, or a tread alone
+    // pie-slice steps round the corner, each a step up: solid to the floor, or a tread alone; their treads' edges
+    // softened like the flights' (solid ones: a rounded tread on top of the block, as on the straight steps)
+    const cap = 0.035;
     for (const wd of shape.winders) {
-      const top = yL + wd.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
+      const top = yL + wd.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : cap;
       const o = wd.poly[0], xs = wd.poly.map((q) => q[0]), zs = wd.poly.map((q) => q[1]);
-      out.push({ c: [o[0], top - t / 2, o[1]], s: [Math.max(...xs) - Math.min(...xs), t, Math.max(...zs) - Math.min(...zs)], ry: 0, poly: wd.poly.map((q) => [q[0] - o[0], q[1] - o[1]] as Pt), m });
+      const poly = wd.poly.map((q) => [q[0] - o[0], q[1] - o[1]] as Pt), w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs);
+      if (style === 'solid') out.push({ c: [o[0], (yL + top - cap) / 2, o[1]], s: [w, top - cap - yL, d], ry: 0, poly, m });
+      out.push({ c: [o[0], top - t / 2, o[1]], s: [w, t, d], ry: 0, poly, m, round: 0.012 });
     }
   } else if (ld) {
-    const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : top - yL;
-    out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m, ...(style === 'solid' ? {} : { round: 0.012 }) });
+    const top = yL + ld.top, t = style === 'floating' ? 0.07 : style === 'open' ? 0.05 : 0.035;
+    if (style === 'solid') out.push({ c: [ld.at[0], (yL + top - t) / 2, ld.at[1]], s: [ld.size, top - t - yL, ld.size], ry: -ld.angle, m });
+    out.push({ c: [ld.at[0], top - t / 2, ld.at[1]], s: [ld.size, t, ld.size], ry: -ld.angle, m, round: 0.012 });
   }
 }
 

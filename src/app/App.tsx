@@ -78,7 +78,7 @@ export function App() {
     }
     loadPlan().then(() => {
       // nothing saved yet: say where to start
-      if (!usePlan.getState().plan && !useScans.getState().scans.length) setMessage('Add your scans with Upload, or start a blank plan in Settings.');
+      if (!usePlan.getState().plan && !useScans.getState().scans.length) setMessage('Add your scans in View (under Scans), or start a blank plan in Settings.');
     }).catch(console.error);
     loadPresets().catch(console.error);
     load().catch((e) => {
@@ -122,8 +122,7 @@ export function App() {
         <aside id="side" aria-label={`${tool} panel`} className={tuck === 'shown' ? undefined : tuck}>
           <button className="xclose" aria-label="Hide panel" onClick={() => pick(tool)}>×</button>
           <Tips>
-          {tool === 'upload' && <ScansPanel onMessage={setMessage} />}
-          {tool === 'view' && <ViewPanel />}
+          {tool === 'view' && <><ViewPanel />{!VIEW_ONLY && <ScansPanel onMessage={setMessage} />}</>}
           {tool === 'walls' && <WallsPanel />}
           {tool === 'floors' && <FloorsPanel />}
           {tool === 'furniture' && <FurniturePanel />}

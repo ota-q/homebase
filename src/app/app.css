@@ -504,3 +504,14 @@ details.sectfold { margin-top: 10px; }
 .timeofday { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .timeofday .seglabel { margin: 0; white-space: nowrap; }
 .timeofday .row { flex: 1; margin: 0; }
+
+/* the sidebar: cards a little further apart, and inside a card a hairline between its sections (each one that starts
+   with a heading or folds away), so they read apart without making the card longer */
+#side section { margin-bottom: 14px; }
+#side section .seglabel, #side section details.fold {
+  border-top: 0.25pt solid rgba(255, 255, 255, .5); padding-top: 12px; margin-top: 14px;
+}
+/* not where a section begins the card, nor headings set inline beside their control, nor the ones inside a row */
+#side section > h2 + .seglabel, #side section > .seglabel:first-child, #side section > details.fold:first-child,
+#side .timeofday .seglabel, #side .row .seglabel, #side label .seglabel { border-top: 0; padding-top: 0; }
+#side .timeofday .seglabel { margin-top: 0; }

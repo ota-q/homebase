@@ -1,9 +1,7 @@
-import { NumberField } from '../NumberField';
 import { Tip, TipButton, Tips } from '../Tips';
 import { UNITS, type Units } from '../../lib/units';
 import { useDev } from '../../store/useDev';
 import { levelName, planSvg } from '../../lib/planSvg';
-import { ITEM_DEFAULTS, WALL_KINDS } from '../../lib/openings';
 import { usePlan } from '../../store/usePlan';
 import { useScans } from '../../store/useScans';
 import { useView } from '../../store/useView';
@@ -21,7 +19,6 @@ export function SettingsPanel() {
         <HomeType />
         <PlanSource />
       </section>
-      <TagSizes />
       <PresetsPanel />
       <DevToggle />
     </>
@@ -104,39 +101,6 @@ function HomeType() {
         </>
       )}
     </>
-  );
-}
-
-/** The sizes new doors, windows… start at. */
-function TagSizes() {
-  const { itemSizes, setItemSize } = useView();
-  return (
-    <section>
-      <div className="seglabel">New doors and windows start at</div>
-      <table className="sizes">
-        <thead><tr><th /><th>Width</th><th>Height</th><th>Sill</th><th /></tr></thead>
-        <tbody>
-          {WALL_KINDS.filter((k) => k !== 'railing').map((k) => {
-            const cur = itemSizes[k] ?? ITEM_DEFAULTS[k];
-            const put = (patch: Partial<typeof cur>) => {
-              const next = { width: cur.width, height: cur.height, sill: cur.sill, ...patch };
-              if (Object.values(next).every((v) => Number.isFinite(v) && v >= 0)) setItemSize(k, next);
-            };
-            return (
-              <tr key={k}>
-                <td>{ITEM_DEFAULTS[k].label}</td>
-                {(['width', 'height', 'sill'] as const).map((f) => (
-                  <td key={f}>
-                    <NumberField className="bare" label={`${ITEM_DEFAULTS[k].label} ${f}`} value={cur[f]} min={0} onCommit={(v) => put({ [f]: v })} />
-                  </td>
-                ))}
-                <td>{itemSizes[k] && <button className="link" onClick={() => setItemSize(k, undefined)} aria-label={`Reset ${ITEM_DEFAULTS[k].label}`}>reset</button>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
   );
 }
 
