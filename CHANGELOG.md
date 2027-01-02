@@ -2,6 +2,13 @@
 
 Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
+## 1.4.0 · 2027-01-02: A shared house that's only to look at
+
+### Changed
+
+- **Nothing in the shared house can be changed.** On the `?house` link, tapping a piece, door, window or the stairs shows a card with just its name and size: no padlock, ☆ or note button, and no turn, Edit, Delete or other controls. Dragging, the arrow keys, R, Delete and undo do nothing there, and neither do light changes.
+- **Room tags start off in the shared house.** Visitors can still turn them on in the View panel.
+
 ## 1.3.0 · 2027-01-02: Zone names in 3D; the wishlist kept private
 
 ### Added

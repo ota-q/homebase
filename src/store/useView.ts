@@ -1,4 +1,5 @@
 import { keep } from '../lib/keepStorage';
+import { VIEW_ONLY } from '../lib/shareHouse';
 import type { Units } from '../lib/units';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -87,6 +88,8 @@ const LAMP_MERGE_MS = 600;
 let lampEditAt = 0, lampHeld = false, holdStart = false;
 /** Change the lamps: into the plan, or here with an undo step (none while merging into the last one). */
 function withLamps(s: Pick<ViewState, 'lamps' | 'lampPast'>, lamps: Lamp[], force = false): Partial<ViewState> {
+  // the shared house's lights are only to look at: no light is added, moved, changed or taken out
+  if (VIEW_ONLY) return { lamps: s.lamps };
   const now = Date.now(), merge = lampHeld ? !holdStart : !force && now - lampEditAt < LAMP_MERGE_MS;
   lampEditAt = now; holdStart = false;
   if (lampSink.write?.(lamps, merge)) return { lamps };
@@ -158,12 +161,14 @@ export const useView = create<ViewState>()(
       lampPast: [],
       lampFuture: [],
       undoLamps: () => set((s) => {
+        if (VIEW_ONLY) return {};
         const prev = s.lampPast.at(-1);
         if (!prev) return {};
         lampEditAt = 0;
         return { lamps: prev, lampPast: s.lampPast.slice(0, -1), lampFuture: [s.lamps, ...s.lampFuture], selectedLamp: stillThere(prev, s.selectedLamp) };
       }),
       redoLamps: () => set((s) => {
+        if (VIEW_ONLY) return {};
         const next = s.lampFuture[0];
         if (!next) return {};
         lampEditAt = 0;

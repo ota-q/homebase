@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { LockToggle, NoteToggle, WishToggle } from '../app/LockToggle';
 import { useThingNote } from './StickyNotes';
+import { VIEW_ONLY } from '../lib/shareHouse';
 import { NotesLayer } from './StickyNotes';
 import { useNotes } from '../store/useNotes';
 import { Tip, TipButton, Tips } from '../app/Tips';
@@ -536,6 +537,8 @@ function StairChip({ plan, level, st, leaving }: { plan: Plan; level: number; st
   const n = stepCount(st.rise), L = (m: number) => fmtLen(m, units);
   const note = useThingNote('stair', st.id, [st.at[0], (plan.levels[level]?.y ?? 0) + st.rise * 0.6, st.at[1]], level);
   const y = (plan.levels[level]?.y ?? 0) + st.rise * 0.75;
+  if (VIEW_ONLY) return <ViewCard at={[st.at[0], y, st.at[1]]} gap={Math.max(28, Math.hypot(st.width, st.length) * 20)} leaving={leaving} title="Stairs" sub={`${n} steps`}
+    facts={[['Size', `${L(st.width)} × ${L(st.length)} · climbs ${L(st.rise)}`], ['Each step', `${L(st.rise / n)} up`]]} />;
   return (
     <Html position={[st.at[0], y, st.at[1]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(st.width, st.length) * 20)}><Tips>
@@ -606,6 +609,8 @@ function LampCard({ l, leaving }: { l: Lamp; leaving?: boolean }) {
   const turn = (by: number) => useView.getState().updateLamp(l.id, turnLamp(l, lampTurn(l, planAngle) + by, planAngle, snap));
   const plan = usePlan((s) => s.plan);
   const note = useThingNote('lamp', l.id, [l.position[0], l.position[1] + 0.2, l.position[2]], plan ? levelAt(plan, l.position[1]) : 0);
+  if (VIEW_ONLY) return <ViewCard at={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} gap={Math.max(28, Math.hypot(size[0], size[2]) * 20)} leaving={leaving}
+    title={l.name} sub={(l.group ? `${l.group} · ` : '') + FIXTURES[l.fixture ?? 'bulb'].label} />;
   return (
     <Html position={[l.position[0], base + (l.position[1] + c[1] + size[1] / 2 - base) * k, l.position[2]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, Math.hypot(size[0], size[2]) * 20)}><Tips>
@@ -673,7 +678,18 @@ function Card3D({ leaving, gap, children }: { leaving?: boolean; gap: number; ch
   );
 }
 
-/** A padlock: locks a piece or light in place, or unlocks it. */
+/** The shared house's card: what a thing is and its size, and nothing to change (the house is only to look at). */
+function ViewCard({ at, gap, leaving, title, sub, facts = [] }: { at: [number, number, number]; gap: number; leaving?: boolean; title: string; sub?: string; facts?: [string, string][] }) {
+  return (
+    <Html position={at} zIndexRange={[20, 0]}>
+      <Card3D leaving={leaving} gap={gap}>
+        <div className="row"><b>{title}</b>{sub && <span className="mute">{sub}</span>}</div>
+        {facts.length > 0 && <dl>{facts.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>}
+      </Card3D>
+    </Html>
+  );
+}
+
 /** By the selected piece: what it is, its size, how high it hangs, how far it is from the nearest wall; turn or delete it. */
 function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: boolean }) {
   const snap = useView((s) => s.snap) || 15, units = useView((s) => s.units);
@@ -686,6 +702,8 @@ function PieceChip({ plan, f, leaving }: { plan: Plan; f: Furniture; leaving?: b
   // beside the piece, a little above its middle, so the card doesn't hide it
   const r = Math.hypot(f.size[0], f.size[2]) / 2;
   const y = (plan.levels[f.level]?.y ?? 0) + (f.lift ?? 0) + laidSize(f)[1] * 0.75;
+  if (VIEW_ONLY) return <ViewCard at={[f.at[0], y, f.at[1]]} gap={Math.max(28, r * 40)} leaving={leaving} title={f.name}
+    facts={[['Size', `${L(laidSize(f)[0])} × ${L(laidSize(f)[2])} · ${L(laidSize(f)[1])} high`], ...((f.lift ?? 0) > 0.01 ? [['Off the floor', L(f.lift!)] as [string, string]] : [])]} />;
   return (
     <Html position={[f.at[0], y, f.at[1]]} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, r * 40)}><Tips>
@@ -832,6 +850,11 @@ function ItemCard({ plan, level, id, at, leaving }: { plan: Plan; level: number;
   const it = f.item, door = it.kind === 'door' || it.kind === 'barn' || it.kind === 'sliding';
   const up = (patch: Parameters<typeof updateItem>[3]) => change(updateItem(plan, level, id, { ...patch, auto: false }));
   const swing = it.swing ?? DOOR_SWING;
+  if (VIEW_ONLY) {
+    const L = (m: number) => fmtLen(m, useView.getState().units);
+    return <ViewCard at={at} gap={Math.max(28, it.width * 30)} leaving={leaving} title={ITEM_DEFAULTS[it.kind].label} sub={plan.levels[level].rooms[f.room]?.name ?? ''}
+      facts={[['Size', `${L(it.width)} wide · ${L(it.height)} high`], ...(it.kind !== 'railing' && it.sill > 0.01 ? [[it.kind === 'window' || it.kind === 'mirror' ? 'Sill' : 'From floor', L(it.sill)] as [string, string]] : [])]} />;
+  }
   return (
     <Html position={at} zIndexRange={[20, 0]}>
       <Card3D leaving={leaving} gap={Math.max(28, it.width * 30)}><Tips>

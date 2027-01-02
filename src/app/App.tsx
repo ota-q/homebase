@@ -72,7 +72,7 @@ export function App() {
       if (useTool.getState().tool !== 'view') useTool.setState({ tool: 'view' });
       // always the clean house in 3D: no scans to show, and no plan or elevation to work on; walls start
       // see-through (quickest to draw, and it shows every room at once); the visitor can still change them
-      useView.getState().set({ mode: '3d', display: 'plan', walls: 'see' });
+      useView.getState().set({ mode: '3d', display: 'plan', walls: 'see', roomTags: false });
       useScans.setState({ loaded: true });
       loadPlan().then(() => { const e = usePlan.getState().error; if (e) setMessage(e); }).catch(console.error);
       return;

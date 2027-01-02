@@ -158,6 +158,8 @@ export const usePlan = create<PlanState>((set, get) => ({
     if (!editing && v.mode === 'plan') v.set({ mode: '3d' });
   },
   change(next) {
+    // the shared house is only to look at: nothing in it changes
+    if (VIEW_ONLY) return;
     const cur = get().plan;
     if (!cur || next === cur) return;
     // a throw blanket stays on the piece it lies on, wherever that goes
@@ -166,6 +168,7 @@ export const usePlan = create<PlanState>((set, get) => ({
     saveSoon(plan);
   },
   amend(next) {
+    if (VIEW_ONLY) return;
     const cur = get().plan;
     if (!cur || next === cur) return;
     // a throw blanket stays on the piece it lies on, wherever that goes
@@ -174,6 +177,7 @@ export const usePlan = create<PlanState>((set, get) => ({
     saveSoon(plan);
   },
   undo() {
+    if (VIEW_ONLY) return;
     const { past, plan, future } = get();
     if (!past.length || !plan) return;
     const prev = past[past.length - 1];
@@ -181,6 +185,7 @@ export const usePlan = create<PlanState>((set, get) => ({
     saveSoon(prev);
   },
   redo() {
+    if (VIEW_ONLY) return;
     const { past, plan, future } = get();
     if (!future.length || !plan) return;
     const next = future[0];
