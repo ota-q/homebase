@@ -147,7 +147,7 @@ export function FurniturePanel() {
             <small>{c.size.map((v) => Math.round(v * 100)).join(' × ')} cm{c.lift ? (MOUNTED.includes(c.shape) ? ' · on the wall' : ` · ${Math.round(c.lift * 100)} cm up`) : ''}</small>
             {c.url && <a className="src" href={c.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} aria-label={`Open the ${c.name} product page`}>↗</a>}
             {!c.builtIn && (
-              <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); void removeFromCatalog(c.id); }}>×</span>
+              <span className="del" role="button" aria-label={`Remove ${c.name} from the catalogue`} onClick={(e) => { e.stopPropagation(); if (c.library && !confirm(`Remove ${c.name} from your model library? It goes from every browser of yours (pieces already placed keep it here).`)) return; removeFromCatalog(c.id).catch((err) => alert(err instanceof Error ? err.message : String(err))); }}>×</span>
             )}
           </button>
         ); })}

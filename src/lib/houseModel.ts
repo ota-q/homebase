@@ -1,7 +1,7 @@
 import type { FloorFinish } from './floors';
 import { signedArea, type Floorplan, type HomeStyle, type PlanLevel, type PlanRoom, type Pt, type WallLook } from './floorplan';
 import { stairShape } from './stairs';
-import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
+import { BAR_GAP, HARDWARE_FINISHES, cutsWall, paneCounts, slideOf, stackItems, stileOf, type Stair, type StairFinish, type WallItem, DOOR_SWING } from './openings';
 
 /**
  * The clean house as simple solids, from the plan alone (no scan needed): walls with their doors,
@@ -409,11 +409,11 @@ function itemSolids(it: WallItem, box: BoxFn, leaf: LeafFn, indoor: boolean) {
         const W = it.width - 0.01, B = y0 + 0.01, T = y1 - 0.005;
         const leafM: Material = it.make === 'wood' ? 'doorWood' : it.make === 'metal' ? 'doorMetal' : 'door';
         if (it.make === 'glass') {
-          // a glass leaf: a slim frame round one big pane
-          const s = 0.06;
+          // a glass leaf: a frame round one big pane, as wide as it's set (wide enough, the handle goes through wood)
+          const s = stileOf(it), low = Math.max(0.1, s);
           part(0, s, B, T, 'frame', 0.04, col); part(W - s, W, B, T, 'frame', 0.04, col);
-          part(s, W - s, B, B + 0.1, 'frame', 0.04, col); part(s, W - s, T - s, T, 'frame', 0.04, col);
-          part(s, W - s, B + 0.1, T - s, 'glass', 0.012, undefined);
+          part(s, W - s, B, B + low, 'frame', 0.04, col); part(s, W - s, T - s, T, 'frame', 0.04, col);
+          part(s, W - s, B + low, T - s, 'glass', 0.012, undefined);
         } else part(0, W, B, T, leafM, 0.04, col);
         // a handle on the far edge, on both faces
         doorHandle(it, W, y0 + 1.0, (w0, w1, b, t, m, depth, off, cyl) => part(w0, w1, b, t, m, depth, m === 'hardware' ? HARDWARE_FINISHES[it.hardwareFinish ?? 'steel'][1] : undefined, off, cyl));

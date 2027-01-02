@@ -1,7 +1,7 @@
 import type { Floorplan, WallItem, WallItemKind } from '../lib/floorplan';
 import { Tip } from './Tips';
 import { LockToggle } from './LockToggle';
-import { BAR_GAP, DOOR_HARDWARE, HARDWARE_FINISHES, type DoorHardware, type HardwareFinish, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, type DoorMake } from '../lib/openings';
+import { BAR_GAP, DOOR_HARDWARE, HARDWARE_FINISHES, type DoorHardware, type HardwareFinish, DOOR_MAKES, DOOR_SWING, ITEM_DEFAULTS, PANE_STYLES, WALL_KINDS, paneCounts, slideOf, stileOf, STILE_MIN, STILE_MAX, type DoorMake } from '../lib/openings';
 import { edgeLength, findItem, loopOf, updateItem } from '../lib/planEdit';
 import { fmtLen } from '../lib/units';
 import { useView } from '../store/useView';
@@ -91,6 +91,12 @@ export function DoorOptions({ it, up }: { it: WallItem; up: (patch: Partial<Wall
           <button key={m} className={(it.make ?? 'painted') === m ? 'active' : ''} onClick={() => up({ make: m === 'painted' ? undefined : m })}>{DOOR_MAKES[m]}</button>
         ))}
       </div>
+      {it.make === 'glass' && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <NumberField label="Frame" value={stileOf(it)} onCommit={(v) => up({ stile: Math.max(STILE_MIN, Math.min(STILE_MAX, v)) })} />
+          <span className="note" style={{ margin: 0 }}>round the glass; 10 cm or more puts the handle in the wood</span>
+        </div>
+      )}
       <div className="seglabel">Handle</div>
       <div className="seg seg4" role="group" aria-label="Door handle">
         {(Object.keys(DOOR_HARDWARE) as DoorHardware[]).map((h) => (

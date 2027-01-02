@@ -1,4 +1,4 @@
-import { cpSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -20,8 +20,11 @@ const build = (() => {
   try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'unknown'; }
 })();
 
+// the release number (package.json), shown under the view pad
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(build) },
+  define: { __BUILD__: JSON.stringify(build), __VERSION__: JSON.stringify(version) },
   // Relative base: the built site works from any folder, e.g. GitHub Pages at /<repo>/.
   base: './',
   plugins: [

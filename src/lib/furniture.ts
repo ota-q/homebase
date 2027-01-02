@@ -466,6 +466,8 @@ export interface FurnitureType {
   glowParts?: string[];
   /** The colour of the light it gives (#rrggbb), instead of its own or warm white. */
   lightColor?: string;
+  /** One of your own models kept in your private library (see modelLibrary), not just in this browser. */
+  library?: boolean;
   light?: PieceLight;
   media?: string;
   seats?: number;

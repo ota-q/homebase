@@ -1,8 +1,22 @@
 # Changelog
 
-Everything that has changed in Room Planner, newest first. Each release lists what you'll notice when you use it.
+Everything that has changed in Homebase, newest first. Each release lists what you'll notice when you use it; its number is the one shown under the view pad.
 
-## Unreleased
+## 1.0.0 · 2027-01-02: Your own models, kept privately; the version at a glance
+
+### Added
+
+- **Your model library, kept private.** With your GitHub token in this browser, the 3D models you upload go into a private repository of yours (`homebase-library`) instead of only this browser. Every browser with your token sees them in the Furniture catalogue and can add or remove them. Without the token nothing is read or shown. The Furniture tab says where your models are kept, can make the repository for you, and can move models kept only in one browser into it. A model comes down to a browser the first time it's needed, and stays there.
+- **Publish without your models.** Share this house has a new checkbox, **Include my own 3D models that are in the house**. Untick it and the shared house shows a plain box the size of each instead, so your models stay private. Your library itself is never published.
+- **The version, always in view.** Under the view pad, bottom right: the version number and the build. Tap it for what's changed, release by release, with the one you're on marked. Releases now have numbers: this is 1.0.0, and the earlier ones are numbered 0.1.0 to 0.9.0.
+- **A wider or narrower side panel.** Drag the panel's right edge. The handle is invisible until the pointer is over it, when it glows white. The width is kept; double-click the edge to put it back.
+- **Glass door frames can be wider.** A glass door's card has a Frame width (3 to 25 cm; it was a fixed 6 cm). From 10 cm the handle goes through the wood, not the glass.
+
+### Fixed
+
+- **Pieces stuck against an inside wall.** A piece poking through an inside wall couldn't be grabbed (the wall took the tap) and couldn't be moved (every move was refused while it didn't fit its room), by drag or by arrow keys. Now a tap on a piece just behind a wall grabs the piece, and a piece that pokes out can be moved anywhere that doesn't push it further out: back into its room, along the wall, or fully into the next room.
+
+## 0.9.0 · 2027-01-01: Projects and notes, box shapes, new materials, track lights, winder stairs
 
 ### Fixed
 - **Cards stay on screen**: a piece's, light's or door's card moves to the other side, or slides back in, rather than running off the edge of the view when you're zoomed in close. It keeps clear of the side panel too.
@@ -261,7 +275,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - Walls, floors and ceilings no longer flicker while you turn, pan or zoom where two rooms share a wall or meet at a corner.
 - An uploaded picture now always shows in its frame (and a frameless canvas wraps the picture round its edges); a picked picture keeps its own colours.
 
-## 2026-12-20: Walls tab, doors in 3D, mirrors, pictures, kitchen, units
+## 0.8.0 · 2026-12-20: Walls tab, doors in 3D, mirrors, pictures, kitchen, units
 
 ### Added
 - **Walls tab** (under View): tap a wall, door, window or opening in 3D and change it right there. For a wall: length, height, paint for that side, and a new window, door, sliding or barn door, opening, mirror or railing where you tapped. For a door or window: its kind, size, place, panes, swing and colour. Every door and window is also listed, to pick ones that are hard to tap.
@@ -284,7 +298,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - Stairs left from an earlier version could not be picked to delete. Every flight is now listed under Furniture → Stairs, with Delete, and taps in any tab pick stairs and pieces.
 - **Dev mode** (Settings → Developer, or add `?dev` to the address): press **Tag**, tap any spot in the app (a button, a panel, a place in 3D or on the plan) and write what should change there. Notes show as numbered pins and in a list, where you can edit them, mark them done, send them to GitHub as an issue, copy them to paste into a chat, or download them. Each note records the spot, what the app was showing and which version it was.
 
-## 2026-12-14: Views, elevations, stairs as objects, finishes, plants, panes and paint
+## 0.7.0 · 2026-12-14: Views, elevations, stairs as objects, finishes, plants, panes and paint
 
 ### Added
 - **View tab with three modes**: **Plan** (the floor plan from above, where you edit it), **Elevation** and **3D**. Plan and Elevation sit beside the open panel, so the tabs stay in reach.
@@ -321,7 +335,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - An upper floor's wood, tile or carpet showed on the ceiling below it (and under mezzanines). A floor's finish is now only its top layer, about 13 mm (half an inch); underneath, the slab shows the ceiling paint.
 - A window could overlap a door. A window on a door now goes above it, like a transom, as wide as the door. Plans that already had one overlapping are drawn the same way.
 
-## 2026-12-14: Paint, lamps, mezzanines, doors and windows
+## 0.6.0 · 2026-12-14: Paint, lamps, mezzanines, doors and windows
 
 ### Added
 - **Paint & style tool** (Paint, in the left rail): pick a paint colour, then tap a wall to paint that room, tap a door or window frame, the stairs, the trim or a piece of furniture. You can also set colours for the whole home: walls, ceilings, trim and skirting, window and door frames, doors, and railings. Each room and each piece of furniture can be repainted from a list.
@@ -349,7 +363,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - Floors with a finish (wood, tile and so on) showed black or plain white in the Clean view.
 - Stairs added in the plan editor didn't draw on the plan.
 
-## 2026-12-14: Product links, floors, sun, condo mode, stairs
+## 0.5.0 · 2026-12-14: Product links, floors, sun, condo mode, stairs
 
 ### Added
 - **Furniture from a product link**: paste the link to a product page and the piece's size, shape and colour are read from the page with Claude, using your own API key. The key is kept in your browser only and sent only to api.anthropic.com. Without a key you can paste the dimensions text instead (for example 84" W x 38" D x 33" H). New shapes: sectional, stool, bench, lamp.
@@ -365,7 +379,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ### Removed
 - The fine-tune arrow pad and Snap under stitching.
 
-## 2026-12-13: Tags, clean rebuild, furniture, presets, new look
+## 0.4.0 · 2026-12-13: Tags, clean rebuild, furniture, presets, new look
 
 ### Added
 - Detection and hand tagging of windows, doors (single, sliding glass, barn), mirrors, railings, stairs and balconies (Label tool and plan editor).
@@ -377,7 +391,7 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 ### Changed
 - Neutral cool black theme.
 
-## 2026-12-13: Storeys and the plan editor
+## 0.3.0 · 2026-12-13: Storeys and the plan editor
 
 ### Added
 - A floor plan for each storey (lofts are detected), built from walkable floor so mirror reflections and views through windows are left out. Each wall has its own height, so railings show as low walls.
@@ -385,12 +399,12 @@ Everything that has changed in Room Planner, newest first. Each release lists wh
 - Full-screen plan editor: drag corners and walls, type lengths and heights, add or delete corners, rooms, columns and floors, with undo and redo. What the scans saw is shown underneath.
 - Option to hide the parts of the scans outside the plan.
 
-## 2026-12-13: Auto-stitch and clean floor plans
+## 0.2.0 · 2026-12-13: Auto-stitch and clean floor plans
 
 ### Added
 - Auto-stitch lines up all shown scans with no tapping. Results are graded good, check or not moved, with Undo.
 - Clean floor plan from the scans: straight walls, shown as a 3D wall model (Scans / Clean / Both) and as a 2D drawing with wall lengths and areas, which you can download.
 
-## 2026-12-13: First version
+## 0.1.0 · 2026-12-13: First version
 
 - Room Planner as a static web app that installs on your phone and works offline. It is hosted on GitHub Pages and loads GLB and OBJ scans.

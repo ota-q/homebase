@@ -27,6 +27,15 @@ export function fits(plan: Floorplan, f: Furniture, room: number): boolean {
   return c.every((p) => inRoom(r, p)) && inRoom(r, f.at);
 }
 
+/** How far a piece reaches out of a room: the summed distance of its corners (and middle) outside it, m; 0 when it fits. */
+export function outside(plan: Floorplan, f: Furniture, room: number): number {
+  const r = plan.levels[f.level]?.rooms[room];
+  if (!r) return 0;
+  const loops = [r.outline, ...r.holes];
+  const edgeDist = (p: Pt) => Math.min(...loops.flatMap((l) => l.map((a, i) => segDist(p, a, l[(i + 1) % l.length]))));
+  return [...footprint(f, 0.01), f.at].reduce((sum, p) => sum + (inRoom(r, p) ? 0 : edgeDist(p)), 0);
+}
+
 /** Snaps a point to a 0.1 m grid in the plan's turned frame, starting from `origin` (turned frame) so it lines up with the walls. */
 export function snapToGrid(p: Pt, planAngle: number, step = 0.1, origin: Pt = [0, 0]): Pt {
   const [x, z] = rot(p[0], p[1], -planAngle);
@@ -88,6 +97,16 @@ export function moveWithin(plan: Floorplan, f: Furniture, to: Pt, room: number):
   if (room < 0) {
     const r = roomAt(plan, f.level, to);
     return r < 0 || fits(plan, { ...f, at: to }, r) ? to : f.at;
+  }
+  // a piece that doesn't fit where it is (pushed into a wall, or the room was redrawn round it) moves freely as long
+  // as it gets no further out of its room: otherwise every move would be refused and it would be stuck
+  const here = outside(plan, f, room);
+  if (here > 0) {
+    if (fits(plan, { ...f, at: to }, room)) return to;
+    // or it's come right into another room
+    const other = roomAt(plan, f.level, to);
+    if (other >= 0 && other !== room && fits(plan, { ...f, at: to }, other)) return to;
+    return outside(plan, { ...f, at: to }, room) <= here + 1e-6 ? to : f.at;
   }
   const tryAt = (p: Pt) => fits(plan, { ...f, at: p }, room);
   if (tryAt(to)) return to;

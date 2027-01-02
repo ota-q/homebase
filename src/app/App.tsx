@@ -16,6 +16,8 @@ import { ViewPanel } from './panels/ViewPanel';
 import { FurniturePanel } from './panels/FurniturePanel';
 import { FloorsPanel } from './panels/FloorsPanel';
 import { SettingsPanel } from './panels/SettingsPanel';
+import { VersionTag } from './VersionTag';
+import { SideGrip } from './SideGrip';
 import { ProjectsPanel } from './panels/ProjectsPanel';
 import { DevMode } from './DevMode';
 import { useEditKeys } from './useEditKeys';
@@ -107,6 +109,7 @@ export function App() {
         <Viewport onMessage={setMessage} />
         {message && mode === '3d' && <div id="status" role="status"><span>{message}</span></div>}
         {mode === '3d' && <ViewPad />}
+        <VersionTag />
       </main>
       {mode === 'plan' && plan && <PlanEditor />}
       {mode === 'elevation' && plan && <ElevationView />}
@@ -128,6 +131,7 @@ export function App() {
           </Tips>
         </aside>
       )}
+      {panel && <SideGrip key={tool} />}
     </div>
   );
 }

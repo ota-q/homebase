@@ -110,7 +110,15 @@ function FurnitureLayer({ plan }: { plan: Plan }) {
       ray.setFromCamera(toNdc(ev), camera);
       const cut = useView.getState().cutaway;
       const hits = ray.intersectObject(scene, true).filter((h) => h.point.y <= cut + 1e-3 && isShown(h.object) && (h.object as THREE.Mesh).isMesh && !(h.object.userData.noHit) && !throughGhost(h.object, live.current.tool));
-      return useTool.getState().armed ? hits[0] : inBox(hits);
+      if (useTool.getState().armed) return hits[0];
+      // a piece pushed into a wall: a press where it pokes through lands on the wall first. Just behind the wall
+      // (through its thickness and a little more), the piece is what was meant
+      const first = hits[0];
+      if (first && !pieceOf(first.object) && first.object.userData.material === 'wall' && picks(live.current.tool)) {
+        const piece = hits.find((h) => pieceOf(h.object) && h.distance - first.distance < 0.4);
+        if (piece) return inBox(hits.slice(hits.indexOf(piece)));
+      }
+      return inBox(hits);
     };
     type Orbit = { enabled: boolean; mouseButtons: { LEFT: THREE.MOUSE | -1 }; touches: { ONE: THREE.TOUCH | -1 } } | null;
     let panning = false;

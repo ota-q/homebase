@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ikeaUrl, modelPath } from '../lib/ikea';
 import { loader } from './loadGlb';
 import { blobOf, isOwn, sharedModelPath } from '../lib/ownModels';
+import { canUseLibrary, downloadModel } from '../lib/modelLibrary';
 import { VIEW_ONLY } from '../lib/shareHouse';
 import { db } from '../db/db';
 
@@ -46,6 +47,14 @@ async function ownModelBytes(blobId: string): Promise<ArrayBuffer> {
   if (!VIEW_ONLY) {
     const kept = await db.blobs.get(blobId);
     if (kept) return kept.data;
+    // one of your models from your private library, not in this browser yet: fetched once, then kept here
+    if (canUseLibrary()) {
+      try {
+        const data = await downloadModel(blobId);
+        await db.blobs.put({ id: blobId, data });
+        return data;
+      } catch { /* not in the library: try the published copy */ }
+    }
   }
   const res = await fetch('./' + sharedModelPath(blobId));
   if (!res.ok) throw new Error(`No model ${blobId}`);

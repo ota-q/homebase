@@ -52,6 +52,8 @@ export interface WallItem {
   slide?: number;
   /** Doors: what the leaf is made of; unset = painted. */
   make?: DoorMake;
+  /** Glass doors: how wide the frame round the pane is, m (unset: 6 cm). Wider leaves room for a handle bored through it. */
+  stile?: number;
   /** Doors: the handle (unset = a plain pull bar) and its finish (unset = brushed steel). */
   hardware?: DoorHardware;
   hardwareFinish?: HardwareFinish;
@@ -62,6 +64,11 @@ export interface WallItem {
   /** Railings with bars: space between bars, m. */
   barGap?: number;
 }
+
+/** A glass door's frame round its pane, m: as drawn when unset, and the narrowest and widest it can be. */
+export const STILE = 0.06, STILE_MIN = 0.03, STILE_MAX = 0.25;
+/** A glass door's frame width, kept to what fits its leaf (the pane never narrower than 10 cm). */
+export const stileOf = (it: Pick<WallItem, 'stile' | 'width'>) => Math.max(STILE_MIN, Math.min(STILE_MAX, (it.width - 0.11) / 2, it.stile ?? STILE));
 
 export type DoorMake = 'painted' | 'wood' | 'glass' | 'metal';
 export type DoorHardware = 'bar' | 'lever' | 'knob' | 'entry';

@@ -4,10 +4,19 @@ import { newId, type CatalogEntry, type HousePreset } from '../db/schema';
 import { CATALOG, type FurnitureType } from '../lib/furniture';
 import { usePlan } from './usePlan';
 import { useView } from './useView';
+import { VIEW_ONLY } from '../lib/shareHouse';
+import { addToLibrary, canUseLibrary, entryOf, fetchIndex, modelOf, removeFromLibrary } from '../lib/modelLibrary';
 
 interface PresetState {
   presets: HousePreset[];
   catalog: FurnitureType[];
+  /** Your own models from your private library (only with your GitHub token), and how reaching it went. */
+  library: FurnitureType[];
+  libraryStatus: { state: 'off' | 'loading' | 'ok' | 'error'; msg?: string };
+  /** Read the library again (it's read once when the app opens). */
+  syncLibrary: () => Promise<void>;
+  /** Put an uploaded model in the library; gives its catalogue id. */
+  addToLibrary: (t: Omit<FurnitureType, 'id' | 'builtIn'>, blob: string, data: ArrayBuffer) => Promise<string>;
   load: () => Promise<void>;
   /** Save the current house (plan, furniture, lighting) under a name. */
   save: (name: string) => Promise<void>;
@@ -39,9 +48,30 @@ const FORMAT = 'room-planner-house';
 export const usePresets = create<PresetState>((set, get) => ({
   presets: [],
   catalog: CATALOG,
+  library: [],
+  libraryStatus: { state: 'off' },
   async load() {
     const [presets, custom] = await Promise.all([db.presets.orderBy('createdAt').reverse().toArray(), db.catalog.toArray()]);
-    set({ presets, catalog: [...CATALOG, ...custom] });
+    // a model in the library is shown once, as the library's
+    const inLib = new Set(get().library.map((t) => t.ikea));
+    set({ presets, catalog: [...CATALOG, ...custom.filter((c) => !c.ikea || !inLib.has(c.ikea)), ...get().library] });
+    if (get().libraryStatus.state === 'off') void get().syncLibrary();
+  },
+  async syncLibrary() {
+    if (VIEW_ONLY || !canUseLibrary()) return set({ libraryStatus: { state: 'off' } });
+    set({ libraryStatus: { state: 'loading' } });
+    try {
+      const idx = await fetchIndex();
+      set({ library: idx.models.map(entryOf), libraryStatus: { state: 'ok' } });
+    } catch (e) {
+      set({ libraryStatus: { state: 'error', msg: e instanceof Error ? e.message : String(e) } });
+    }
+    await get().load();
+  },
+  async addToLibrary(t, blob, data) {
+    await addToLibrary(modelOf(t, blob), data);
+    await get().syncLibrary();
+    return 'lib:' + blob;
   },
   async save(name) {
     const snap = snapshot();
@@ -94,6 +124,12 @@ export const usePresets = create<PresetState>((set, get) => ({
     return entry.id;
   },
   async removeFromCatalog(id) {
+    if (id.startsWith('lib:')) {
+      // from the library: gone from every browser of yours
+      await removeFromLibrary(id.slice(4));
+      await get().syncLibrary();
+      return;
+    }
     await db.catalog.delete(id);
     await get().load();
   },
